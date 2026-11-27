@@ -13,6 +13,9 @@ import AddSpaceView from '@/views/space/AddSpaceView.vue'
 import MySpaceView from '@/views/space/MySpaceView.vue'
 import SpaceDetailView from '@/views/space/SpaceDetailView.vue'
 import SpaceUserManageView from '@/views/space/SpaceUserManageView.vue'
+import TagExploreView from '@/views/TagExploreView.vue'
+import VectorManageView from '@/views/admin/VectorManageView.vue'
+import GraphManageView from '@/views/admin/GraphManageView.vue'
 /**
  * 路由配置
  */
@@ -69,6 +72,22 @@ const router = createRouter({
 
 
   {
+    path: '/tag-explore',
+    name: '标签探索',
+    component: TagExploreView,
+  },
+  {
+    path: '/admin/vectorManage',
+    name: '向量索引管理',
+    component: VectorManageView,
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },
+  {
+    path: '/admin/graphManage',
+    name: '图谱同步管理',
+    component: GraphManageView,
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },  {
     path: '/admin/userManage',
     name: '用户管理',
     component: UserManageView,

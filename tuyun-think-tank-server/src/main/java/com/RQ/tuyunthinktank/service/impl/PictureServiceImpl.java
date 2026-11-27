@@ -31,6 +31,7 @@ import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureSubmissionService;
+import com.RQ.tuyunthinktank.service.PictureIndexSyncService;
 import com.RQ.tuyunthinktank.service.SpaceService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -89,6 +90,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     private PicturePermissionService picturePermissionService;
     @Resource
     private PictureSubmissionService pictureSubmissionService;
+
+    @Resource
+    private PictureIndexSyncService pictureIndexSyncService;
     @Resource
     private TransactionTemplate transactionTemplate;
     @Resource
@@ -165,6 +169,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
         invalidatePictureDetailCache(updatePicture.getId());
         invalidatePictureListCache();
+        pictureIndexSyncService.enqueueAfterCommit(updatePicture.getId(), updatePicture.getRevision(),
+                PictureIndexSyncService.allTargets());
     }
 
     /**
@@ -761,6 +767,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         fileManage.clearPictureFile(oldPicture);
         invalidatePictureDetailCache(pictureId);
         invalidatePictureListCache();
+        pictureIndexSyncService.enqueueAfterCommit(pictureId, oldPicture.getRevision(),
+                PictureIndexSyncService.allTargets());
     }
 
     /**

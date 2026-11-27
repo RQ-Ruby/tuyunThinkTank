@@ -310,3 +310,211 @@ export async function uploadPictureByUrlUsingPost(
     ...(options || {}),
   })
 }
+/** 关键词搜索 POST /api/search/keyword */
+export async function searchKeywordUsingPost(
+  body: API.KeywordSearchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponsePagePictureMatchVO_>('/api/search/keyword', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 画面描述语义搜索 POST /api/search/semantic */
+export async function searchSemanticUsingPost(
+  body: API.SemanticSearchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponsePagePictureMatchVO_>('/api/search/semantic', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 上传参考图搜索 POST /api/search/similar */
+export async function searchSimilarUsingPost(
+  file: File,
+  body: API.SimilarSearchRequest,
+  options?: { [key: string]: any }
+) {
+  const formData = new FormData()
+  formData.append('file', file)
+  Object.keys(body).forEach((key) => {
+    const value = (body as Record<string, any>)[key]
+    if (value === undefined || value === null) {
+      return
+    }
+    if (Array.isArray(value)) {
+      value.forEach((item) => formData.append(key, String(item)))
+    } else {
+      formData.append(key, String(value))
+    }
+  })
+
+  return request<API.BaseResponsePagePictureMatchVO_>('/api/search/similar', {
+    method: 'POST',
+    data: formData,
+    requestType: 'form',
+    ...(options || {}),
+  })
+}
+
+/** 按已有图片查找相似作品 POST /api/search/similar/by-id */
+export async function searchSimilarByIdUsingPost(
+  body: API.SimilarSearchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponsePagePictureMatchVO_>('/api/search/similar/by-id', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 获取主题相关推荐 GET /api/graph/recommend */
+export async function getGraphRecommendationsUsingGet(
+  params: { pictureId: string | number; limit?: number },
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseGraphRecommendationVO_>('/api/graph/recommend', {
+    method: 'GET',
+    params: {
+      ...params,
+    },
+    ...(options || {}),
+  })
+}
+
+/** 标签/分类连续探索 POST /api/graph/explore */
+export async function exploreGraphUsingPost(
+  body: API.GraphExploreRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseGraphExploreVO_>('/api/graph/explore', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/**
+ * 向量索引管理列表 POST /api/admin/vector/list
+ * 依赖后端实现三期索引管理接口；当前前端已按最小分页契约预留。
+ */
+export async function listVectorIndexUsingPost(
+  body: API.VectorIndexQueryRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponsePageVectorIndexVO_>('/api/admin/vector/list', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/**
+ * 重新计算向量索引 POST /api/admin/vector/reindex
+ * 依赖后端实现三期索引管理接口；传入空 pictureIds 表示按筛选范围重算。
+ */
+export async function reindexVectorUsingPost(
+  body: API.IndexBatchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseBoolean_>('/api/admin/vector/reindex', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/**
+ * 重试失败向量任务 POST /api/admin/vector/retry
+ * 依赖后端实现三期索引管理接口。
+ */
+export async function retryVectorIndexUsingPost(
+  body: API.IndexBatchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseBoolean_>('/api/admin/vector/retry', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+/**
+ * 图谱同步列表 POST /api/admin/graph/list
+ * 依赖后端实现四期图谱管理接口；当前前端已按最小分页契约预留。
+ */
+export async function listGraphSyncUsingPost(
+  body: API.GraphSyncQueryRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponsePageGraphSyncVO_>('/api/admin/graph/list', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/**
+ * 重新同步图片图谱 POST /api/admin/graph/sync
+ * 依赖后端实现四期图谱管理接口。
+ */
+export async function syncGraphUsingPost(
+  body: API.IndexBatchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseBoolean_>('/api/admin/graph/sync', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/**
+ * 全量补齐/重建图谱 POST /api/admin/graph/rebuild
+ * 依赖后端实现四期图谱管理接口。
+ */
+export async function rebuildGraphUsingPost(
+  body: API.IndexBatchRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseBoolean_>('/api/admin/graph/rebuild', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}

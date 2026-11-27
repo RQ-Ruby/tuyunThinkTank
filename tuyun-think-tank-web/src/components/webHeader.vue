@@ -105,8 +105,17 @@ const originItems = [
     key: '/admin/spaceManage',
     label: '空间管理',
     title: '空间管理',
-  }
-  ,
+  },
+  {
+    key: '/admin/vectorManage',
+    label: '向量索引',
+    title: '向量索引',
+  },
+  {
+    key: '/admin/graphManage',
+    label: '图谱同步',
+    title: '图谱同步',
+  },
 
   {
     key: 'others',

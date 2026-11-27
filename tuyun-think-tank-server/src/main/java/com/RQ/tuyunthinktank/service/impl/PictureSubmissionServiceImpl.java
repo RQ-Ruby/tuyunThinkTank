@@ -19,6 +19,7 @@ import com.RQ.tuyunthinktank.model.enums.PictureSubmissionStatusEnum;
 import com.RQ.tuyunthinktank.model.vo.PictureSubmissionVO;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureSubmissionService;
+import com.RQ.tuyunthinktank.service.PictureIndexSyncService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -60,6 +61,9 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
 
     @Resource
     private VisionAiApi visionAiApi;
+
+    @Resource
+    private PictureIndexSyncService pictureIndexSyncService;
 
     /**
      * name: 创建图片提交记录
@@ -170,6 +174,8 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         ThrowUtils.throwIf(inserted != 1, ErrorCode.OPERATION_ERROR, "图片审核状态更新失败");
         boolean saved = this.save(submission);
         ThrowUtils.throwIf(!saved, ErrorCode.OPERATION_ERROR, "提交记录保存失败");
+        pictureIndexSyncService.enqueueAfterCommit(lockedPicture.getId(), lockedPicture.getRevision(),
+                PictureIndexSyncService.allTargets());
         return submission;
     }
 
@@ -234,6 +240,8 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
                 .set(Picture::getReviewTime, now);
         int updatedPicture = pictureMapper.update(null, pictureUpdate);
         ThrowUtils.throwIf(updatedPicture != 1, ErrorCode.OPERATION_ERROR, "图片审核状态更新失败");
+        pictureIndexSyncService.enqueueAfterCommit(picture.getId(), picture.getRevision(),
+                PictureIndexSyncService.allTargets());
     }
 
     @Override

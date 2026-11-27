@@ -31,7 +31,12 @@
               {{ picture.category ?? '默认' }}
             </a-descriptions-item>
             <a-descriptions-item label="标签">
-              <a-tag v-for="tag in picture.tags" :key="tag">
+              <a-tag
+                v-for="tag in picture.tags"
+                :key="tag"
+                class="tag-link"
+                @click="goTagExplore(tag)"
+              >
                 {{ tag }}
               </a-tag>
             </a-descriptions-item>
@@ -95,6 +100,76 @@
         </a-card>
       </a-col>
     </a-row>
+
+    <section class="recommend-section">
+      <div class="recommend-heading">
+        <div>
+          <span class="recommend-kicker">主题推荐</span>
+          <h3>主题相关</h3>
+          <p>根据共同标签与分类发现同主题作品，点击卡片可进入详情。</p>
+        </div>
+        <a-button type="link" @click="loadRecommendations">刷新推荐</a-button>
+      </div>
+      <a-spin :spinning="relatedLoading">
+        <div v-if="relatedRecommendations.length" class="recommend-rail">
+          <a-card
+            v-for="item in relatedRecommendations"
+            :key="item.picture?.id"
+            :bordered="false"
+            hoverable
+            class="related-card"
+            @click="openRecommendation(item)"
+          >
+            <img
+              :src="item.picture?.thumbnailUrl ?? item.picture?.url"
+              :alt="item.picture?.name ?? '主题相关图片'"
+              class="related-image"
+              loading="lazy"
+            />
+            <div class="related-copy">
+              <strong>{{ item.picture?.name ?? '相关作品' }}</strong>
+              <span>{{ getRecommendationReason(item) }}</span>
+            </div>
+          </a-card>
+        </div>
+        <a-empty v-else-if="!relatedLoading" description="暂时没有主题相关作品" />
+      </a-spin>
+    </section>
+
+    <section class="recommend-section">
+      <div class="recommend-heading">
+        <div>
+          <span class="recommend-kicker">画面相似</span>
+          <h3>画面相似</h3>
+          <p>使用当前图片的画面特征查找视觉上接近的作品。</p>
+        </div>
+        <a-button type="link" @click="loadSimilarPictures">刷新相似图</a-button>
+      </div>
+      <a-spin :spinning="similarLoading">
+        <div v-if="similarPictures.length" class="recommend-rail">
+          <a-card
+            v-for="item in similarPictures"
+            :key="item.picture?.id"
+            :bordered="false"
+            hoverable
+            class="related-card"
+            @click="openSimilarPicture(item)"
+          >
+            <img
+              :src="item.picture?.thumbnailUrl ?? item.picture?.url"
+              :alt="item.picture?.name ?? '相似图片'"
+              class="related-image"
+              loading="lazy"
+            />
+            <div class="related-copy">
+              <strong>{{ item.picture?.name ?? '相似作品' }}</strong>
+              <span>{{ getMatchReason(item) }}</span>
+            </div>
+          </a-card>
+        </div>
+        <a-empty v-else-if="!similarLoading" description="暂时没有相似画面" />
+      </a-spin>
+    </section>
   </div>
 </template>
 
@@ -102,7 +177,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { deletePictureUsingPost, getPictureVoByIdUsingGet } from '@/api/pictureController'
+import {
+  deletePictureUsingPost,
+  getGraphRecommendationsUsingGet,
+  getPictureVoByIdUsingGet,
+  searchSimilarByIdUsingPost,
+} from '@/api/pictureController'
 import { addFavoriteUsingPost, removeFavoriteUsingPost, checkFavoriteUsingGet } from '@/api/pictureFavoriteController'
 import { message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
@@ -163,6 +243,10 @@ const props = defineProps<{
   id: string | number  // 声明一个名为 id 的 prop，支持字符串或数字类型
 }>()
 const picture = ref<API.PictureVO>({})
+const relatedRecommendations = ref<API.GraphPictureMatchVO[]>([])
+const similarPictures = ref<API.PictureMatchVO[]>([])
+const relatedLoading = ref(false)
+const similarLoading = ref(false)
 
 // 收藏功能
 const isFavorite = ref(false)
@@ -238,10 +322,92 @@ const fetchPictureDetail = async () => {
   }
 }
 
+const normalizeSimilarRecords = (payload: any): API.PictureMatchVO[] => {
+  const container = payload?.data ?? payload
+  const records = Array.isArray(container)
+    ? container
+    : container?.records ?? container?.list ?? []
+  return (Array.isArray(records) ? records : []).map((item: any) => {
+    if (item?.picture) return item as API.PictureMatchVO
+    if (item?.id) return { ...item, picture: item } as API.PictureMatchVO
+    return item as API.PictureMatchVO
+  })
+}
+
+const loadRecommendations = async () => {
+  const pictureId = picture.value.id
+  if (!pictureId) return
+  relatedLoading.value = true
+  try {
+    const res = await getGraphRecommendationsUsingGet({ pictureId, limit: 6 })
+    if (res.data.code === 0 && res.data.data) {
+      relatedRecommendations.value = res.data.data.records ?? []
+    } else {
+      relatedRecommendations.value = []
+    }
+  } catch (error) {
+    console.warn('[PictureInformationView] 主题推荐加载失败', error)
+    relatedRecommendations.value = []
+  } finally {
+    relatedLoading.value = false
+  }
+}
+
+const loadSimilarPictures = async () => {
+  const pictureId = picture.value.id
+  if (!pictureId) return
+  similarLoading.value = true
+  try {
+    const res = await searchSimilarByIdUsingPost({ pictureId, limit: 6 })
+    if (res.data.code === 0 && res.data.data !== undefined) {
+      similarPictures.value = normalizeSimilarRecords(res.data.data)
+    } else {
+      similarPictures.value = []
+    }
+  } catch (error) {
+    console.warn('[PictureInformationView] 相似图片加载失败', error)
+    similarPictures.value = []
+  } finally {
+    similarLoading.value = false
+  }
+}
+
+const getRecommendationReason = (item: API.GraphPictureMatchVO) => {
+  const tags = item.sharedTags ?? []
+  const categories = item.sharedCategories ?? []
+  const parts: string[] = []
+  if (tags.length) parts.push(`共同标签：${tags.join('、')}`)
+  if (categories.length) parts.push(`共同分类：${categories.join('、')}`)
+  return item.reason || parts.join(' · ') || '主题相关'
+}
+
+const getMatchReason = (item: API.PictureMatchVO) => {
+  const score = item.score ?? item.similarity
+  const scoreText =
+    score === undefined || score === null
+      ? ''
+      : `相似度 ${Math.round(Number(score) <= 1 ? Number(score) * 100 : Number(score))}%`
+  const reason = item.matchReason || item.reason || item.highlight
+  return [scoreText, reason].filter(Boolean).join(' · ') || '画面相似'
+}
+
+const openRecommendation = (item: API.GraphPictureMatchVO) => {
+  const id = item.picture?.id
+  if (id) router.push(`/picture/${id}`)
+}
+
+const openSimilarPicture = (item: API.PictureMatchVO) => {
+  const id = item.picture?.id
+  if (id) router.push(`/picture/${id}`)
+}
+
+const goTagExplore = (tag: string) => {
+  router.push({ path: '/tag-explore', query: { tags: tag } })
+}
 onMounted(async () => {
   const visible = await fetchPictureDetail()
   if (visible) {
-    await checkFavorite()
+    await Promise.all([checkFavorite(), loadRecommendations(), loadSimilarPictures()])
   }
 })
 
@@ -380,4 +546,115 @@ a-tag {
   background: rgba(255, 77, 79, 0.1);
 }
 
+.recommend-section {
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid rgba(65, 99, 153, 0.08);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 10px 28px rgba(53, 78, 118, 0.06);
+}
+
+.recommend-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.recommend-heading h3 {
+  margin: 0;
+  color: #24334d;
+  font-size: 23px;
+}
+
+.recommend-heading p {
+  margin: 7px 0 0;
+  color: #8a96a9;
+  font-size: 12px;
+}
+
+.recommend-kicker {
+  display: block;
+  margin-bottom: 6px;
+  color: #3577e8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+}
+
+.recommend-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.related-card {
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fbfcff;
+}
+
+.related-card :deep(.ant-card-body) {
+  padding: 0;
+}
+
+.related-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: #eef2f7;
+}
+
+.related-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 86px;
+  padding: 13px;
+}
+
+.related-copy strong {
+  overflow: hidden;
+  color: #26344c;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.related-copy span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #7a879b;
+  font-size: 12px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tag-link {
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .recommend-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .recommend-section {
+    padding: 18px;
+  }
+
+  .recommend-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .recommend-rail {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

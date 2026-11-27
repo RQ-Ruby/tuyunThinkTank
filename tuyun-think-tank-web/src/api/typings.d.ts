@@ -641,6 +641,216 @@ declare namespace API {
     userRole?: string
   }
 
+  type BaseResponsePagePictureMatchVO_ = {
+    code?: number
+    data?: PagePictureMatchVO_
+    message?: string
+  }
+
+  type BaseResponseListPictureMatchVO_ = {
+    code?: number
+    data?: PictureMatchVO[]
+    message?: string
+  }
+
+  type BaseResponseGraphRecommendationVO_ = {
+    code?: number
+    data?: GraphRecommendationVO
+    message?: string
+  }
+
+  type BaseResponseGraphExploreVO_ = {
+    code?: number
+    data?: GraphExploreVO
+    message?: string
+  }
+
+  type BaseResponsePageVectorIndexVO_ = {
+    code?: number
+    data?: PageVectorIndexVO_
+    message?: string
+  }
+
+  type BaseResponsePageGraphSyncVO_ = {
+    code?: number
+    data?: PageGraphSyncVO_
+    message?: string
+  }
+
+  type PagePictureMatchVO_ = {
+    current?: number
+    pages?: number
+    records?: PictureMatchVO[]
+    size?: number
+    total?: number
+  }
+
+  type PageVectorIndexVO_ = {
+    current?: number
+    pages?: number
+    records?: VectorIndexVO[]
+    size?: number
+    total?: number
+  }
+
+  type PageGraphSyncVO_ = {
+    current?: number
+    pages?: number
+    records?: GraphSyncVO[]
+    size?: number
+    total?: number
+  }
+
+  type KeywordSearchRequest = {
+    searchText?: string
+    keyword?: string
+    category?: string
+    tags?: string[]
+    spaceId?: string
+    current?: number
+    pageSize?: number
+  }
+
+  type SemanticSearchRequest = {
+    query?: string
+    searchText?: string
+    spaceId?: string
+    category?: string
+    tags?: string[]
+    current?: number
+    pageSize?: number
+  }
+
+  type SimilarSearchRequest = {
+    pictureId?: string
+    spaceId?: string
+    category?: string
+    tags?: string[]
+    current?: number
+    pageSize?: number
+    limit?: number
+  }
+
+  type PictureMatchVO = {
+    picture?: PictureVO
+    pictureId?: string
+    score?: number
+    similarity?: number
+    matchReason?: string
+    reason?: string
+    category?: string
+    sharedTags?: string[]
+    highlight?: string
+  }
+
+  type GraphPictureMatchVO = {
+    picture?: PictureVO
+    sharedTags?: string[]
+    sharedCategories?: string[]
+    score?: number
+    reason?: string
+  }
+
+  type GraphTagCountVO = {
+    key?: string
+    name?: string
+    count?: number
+    type?: string
+  }
+
+  type GraphRecommendationVO = {
+    records?: GraphPictureMatchVO[]
+    message?: string
+  }
+
+  type GraphExploreTagVO = {
+    name?: string
+    tag?: string
+    count?: number
+    relatedTags?: string[]
+    relatedTagNames?: string[]
+  }
+
+  type GraphExploreRequest = {
+    tags?: string[]
+    category?: string
+    orientation?: string
+    spaceId?: string
+    current?: number
+    pageSize?: number
+  }
+
+  type GraphExploreVO = {
+    records?: GraphPictureMatchVO[]
+    relatedTags?: GraphTagCountVO[]
+    relatedCategories?: GraphTagCountVO[]
+    current?: number
+    pageSize?: number
+    total?: number
+    message?: string
+    truncated?: boolean
+  }
+
+  type VectorIndexVO = {
+    id?: string
+    pictureId?: string
+    picture?: PictureVO
+    spaceId?: string
+    spaceName?: string
+    revision?: number
+    model?: string
+    modelVersion?: string
+    status?: string
+    error?: string
+    updatedAt?: string
+    updatedTime?: string
+    createTime?: string
+  }
+
+  type GraphSyncVO = {
+    pictureId?: string
+    pictureName?: string
+    spaceId?: string
+    spaceName?: string
+    picture?: PictureVO
+    desiredRevision?: number
+    processedRevision?: number
+    revision?: number
+    status?: string
+    statusText?: string
+    error?: string
+    errorMessage?: string
+    updateTime?: string
+    updatedAt?: string
+    updatedTime?: string
+    stale?: boolean
+    relationCount?: number
+    tags?: string[]
+    category?: string
+  }
+
+  type VectorIndexQueryRequest = {
+    current?: number
+    pageSize?: number
+    status?: string
+    spaceId?: string
+    modelVersion?: string
+    searchText?: string
+  }
+
+  type GraphSyncQueryRequest = {
+    current?: number
+    pageSize?: number
+    status?: string
+    spaceId?: string
+    searchText?: string
+  }
+
+  type IndexBatchRequest = {
+    pictureIds?: Array<string | number>
+    pictureId?: string | number
+    force?: boolean
+  }
   type UserVO = {
     createTime?: string
     id?: string

@@ -81,26 +81,64 @@
         </a-button>
       </div>
 
+      <div class="search-mode-row">
+        <a-radio-group v-model:value="searchMode" button-style="solid" @change="onModeChange">
+          <a-radio-button value="keyword">关键词</a-radio-button>
+          <a-radio-button value="semantic">画面描述</a-radio-button>
+          <a-radio-button value="similar">以图搜图</a-radio-button>
+        </a-radio-group>
+        <span class="mode-note">{{ modeHint }}</span>
+      </div>
+
       <div class="search-row">
         <a-input-search
+          v-if="searchMode === 'keyword'"
           v-model:value="searchParams.searchText"
           size="large"
           enter-button="搜索"
-          placeholder="搜索图片名称，例如：城市、海岸、建筑、咖啡..."
+          placeholder="搜索图片名称、标签或简介，例如：城市、海岸、建筑、咖啡..."
           @search="doSearch"
         />
-        <div class="search-hint">
+        <a-input-search
+          v-else-if="searchMode === 'semantic'"
+          v-model:value="semanticQuery"
+          size="large"
+          enter-button="搜索"
+          placeholder="描述你想要的画面，例如：黄昏下的校园长廊、安静的海边"
+          @search="doSearch"
+        />
+        <div v-else class="similar-upload-row">
+          <input
+            ref="referenceFileInput"
+            type="file"
+            accept="image/*"
+            class="hidden-file-input"
+            @change="onReferenceFileChange"
+          />
+          <a-button type="primary" size="large" @click="chooseReferenceFile">
+            <PictureOutlined />
+            选择参考图
+          </a-button>
+          <span v-if="referenceFile" class="selected-file">{{ referenceFile.name }}</span>
+          <span v-else class="search-hint">选择一张本地图片，系统会返回画面相似的作品</span>
+        </div>
+        <div v-if="searchMode !== 'similar'" class="search-hint">
           <SearchOutlined />
-          支持名称搜索、分类切换与多标签筛选
+          {{ searchHint }}
         </div>
       </div>
 
-      <a-tabs v-model:activeKey="selectedCategory" class="category-tabs" @change="doSearch">
+      <a-tabs
+        v-if="searchMode === 'keyword'"
+        v-model:activeKey="selectedCategory"
+        class="category-tabs"
+        @change="doSearch"
+      >
         <a-tab-pane key="all" tab="全部" />
         <a-tab-pane v-for="category in categoryList" :key="category" :tab="category" force-render />
       </a-tabs>
 
-      <div v-if="tagList.length" class="tag-filter">
+      <div v-if="searchMode === 'keyword' && tagList.length" class="tag-filter">
         <span class="tag-filter-label">灵感标签</span>
         <a-space wrap :size="[8, 8]">
           <a-checkable-tag
@@ -122,10 +160,10 @@
           <span v-if="selectedCategory !== 'all'" class="result-filter">· {{ selectedCategory }}</span>
           <span v-if="selectedTags.length" class="result-filter">· {{ selectedTags.join(' / ') }}</span>
         </div>
-        <span class="result-note">实时更新 · 审核通过的公开精选</span>
+        <span class="result-note">{{ resultNote }}</span>
       </div>
 
-      <PictureList :dataList="dataList" :loading="loading" />
+      <PictureList :dataList="dataList" :loading="loading" :matchMap="matchMap" />
 
       <a-empty
         v-if="!loading && dataList.length === 0"
@@ -180,10 +218,14 @@ import {
 } from '@ant-design/icons-vue'
 import {
   listPictureTagCategoryUsingGet,
-  listPictureVoByPageUsingPost,
+  searchKeywordUsingPost,
+  searchSemanticUsingPost,
+  searchSimilarUsingPost,
 } from '@/api/pictureController'
 import PictureList from '@/components/PictureList.vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
+
+type SearchMode = 'keyword' | 'semantic' | 'similar'
 
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
@@ -193,9 +235,13 @@ const tagList = ref<string[]>([])
 const selectedCategory = ref('all')
 const selectedTags = ref<string[]>([])
 const dataList = ref<API.PictureVO[]>([])
+const matchMap = ref<Record<string, API.PictureMatchVO>>({})
 const total = ref(0)
-const libraryTotal = ref(0)
 const loading = ref(true)
+const searchMode = ref<SearchMode>('keyword')
+const semanticQuery = ref('')
+const referenceFile = ref<File>()
+const referenceFileInput = ref<HTMLInputElement>()
 
 const searchParams = reactive<API.PictureQueryRequest>({
   current: 1,
@@ -204,14 +250,224 @@ const searchParams = reactive<API.PictureQueryRequest>({
   sortOrder: 'descend',
 })
 
+const hasActiveFilter = computed(() => {
+  if (searchMode.value === 'keyword') {
+    return (
+      selectedCategory.value !== 'all' ||
+      selectedTags.value.length > 0 ||
+      !!searchParams.searchText?.trim()
+    )
+  }
+  if (searchMode.value === 'semantic') {
+    return !!semanticQuery.value.trim()
+  }
+  return !!referenceFile.value
+})
+
 const heroPictures = computed(() => dataList.value.slice(0, 4))
-const totalDisplay = computed(() => (total.value > 0 ? `${total.value}` : '100+'))
+const totalDisplay = computed(() =>
+  total.value > 0 || hasActiveFilter.value ? `${total.value}` : '100+',
+)
 const categoryCountDisplay = computed(() => `${categoryList.value.length || 5}`)
 const tagCountDisplay = computed(() => `${tagList.value.length || 9}`)
-const hasActiveFilter = computed(
-  () => selectedCategory.value !== 'all' || selectedTags.value.length > 0 || !!searchParams.searchText,
+const modeHint = computed(() => {
+  if (searchMode.value === 'keyword') return '按标题、标签、分类与简介综合匹配'
+  if (searchMode.value === 'semantic') return '用自然语言描述画面，查找语义相近的作品'
+  return '选择参考图，按画面特征查找相似作品'
+})
+const searchHint = computed(() =>
+  searchMode.value === 'keyword'
+    ? '支持名称、标签、分类和简介联合排序'
+    : '画面描述会转换为向量，不需要完全复述图片文字',
 )
+const resultNote = computed(() => {
+  if (searchMode.value === 'keyword') return '实时更新 · 审核通过的公开精选'
+  if (searchMode.value === 'semantic') return '语义匹配 · 仅返回当前可见作品'
+  return '画面相似 · 参考图不会发布到图库'
+})
 
+const normalizeMatchRecords = (payload: any) => {
+  const container = payload?.data ?? payload
+  const records = Array.isArray(container)
+    ? container
+    : container?.records ?? container?.list ?? []
+  return {
+    records: (Array.isArray(records) ? records : []).map((item: any) => {
+      if (item?.picture) return item as API.PictureMatchVO
+      if (item?.id) {
+        return { ...item, picture: item } as API.PictureMatchVO
+      }
+      return item as API.PictureMatchVO
+    }),
+    total: Number(container?.total ?? (Array.isArray(records) ? records.length : 0)),
+  }
+}
+
+const applySearchResult = (payload: any) => {
+  const { records, total: resultTotal } = normalizeMatchRecords(payload)
+  const nextMap: Record<string, API.PictureMatchVO> = {}
+  const nextData: API.PictureVO[] = []
+  records.forEach((item) => {
+    const picture = item.picture
+    if (!picture?.id) return
+    nextData.push(picture)
+    nextMap[String(picture.id)] = item
+  })
+  dataList.value = nextData
+  matchMap.value = nextMap
+  total.value = resultTotal
+}
+
+const fetchData = async () => {
+  if (searchMode.value === 'semantic' && !semanticQuery.value.trim()) {
+    dataList.value = []
+    matchMap.value = {}
+    total.value = 0
+    loading.value = false
+    return
+  }
+  if (searchMode.value === 'similar' && !referenceFile.value) {
+    dataList.value = []
+    matchMap.value = {}
+    total.value = 0
+    loading.value = false
+    return
+  }
+
+  loading.value = true
+  try {
+    const current = searchParams.current ?? 1
+    const pageSize = searchParams.pageSize ?? 12
+    let res
+
+    if (searchMode.value === 'keyword') {
+      const params: API.KeywordSearchRequest = {
+        searchText: searchParams.searchText?.trim() || undefined,
+        category: selectedCategory.value === 'all' ? undefined : selectedCategory.value,
+        tags: selectedTags.value.length ? [...selectedTags.value] : [],
+        current,
+        pageSize,
+      }
+      res = await searchKeywordUsingPost(params)
+    } else if (searchMode.value === 'semantic') {
+      res = await searchSemanticUsingPost({
+        query: semanticQuery.value.trim(),
+        current,
+        pageSize,
+      })
+    } else {
+      const file = referenceFile.value
+      if (!file) return
+      res = await searchSimilarUsingPost(file, {
+        current,
+        pageSize,
+        limit: pageSize,
+      })
+    }
+
+    if (res.data.code === 0 && res.data.data !== undefined) {
+      applySearchResult(res.data.data)
+    } else {
+      dataList.value = []
+      matchMap.value = {}
+      total.value = 0
+      message.error(res.data.message || '搜索失败')
+    }
+  } catch (error) {
+    const err = error as any
+    console.error('[HomeView] fetchData failed', error)
+    dataList.value = []
+    matchMap.value = {}
+    total.value = 0
+    message.error('网络异常，搜索失败')
+  } finally {
+    loading.value = false
+  }
+}
+
+const doSearch = () => {
+  if (searchMode.value === 'semantic' && !semanticQuery.value.trim()) {
+    message.warning('请先描述想找的画面')
+    return
+  }
+  if (searchMode.value === 'similar' && !referenceFile.value) {
+    message.warning('请先选择一张参考图')
+    return
+  }
+  searchParams.current = 1
+  fetchData()
+}
+
+const onModeChange = () => {
+  searchParams.current = 1
+  dataList.value = []
+  matchMap.value = {}
+  total.value = 0
+  if (searchMode.value === 'keyword' || (searchMode.value === 'semantic' && semanticQuery.value.trim())) {
+    fetchData()
+  }
+}
+
+const chooseReferenceFile = () => {
+  referenceFileInput.value?.click()
+}
+
+const onReferenceFileChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  referenceFile.value = input.files?.[0]
+  if (referenceFile.value) {
+    doSearch()
+  }
+}
+
+const toggleTag = (tag: string, checked: boolean) => {
+  if (checked && !selectedTags.value.includes(tag)) {
+    selectedTags.value = [...selectedTags.value, tag]
+  } else if (!checked) {
+    selectedTags.value = selectedTags.value.filter((item) => item !== tag)
+  }
+  doSearch()
+}
+
+const resetFilters = () => {
+  searchMode.value = 'keyword'
+  selectedCategory.value = 'all'
+  selectedTags.value = []
+  searchParams.searchText = ''
+  semanticQuery.value = ''
+  referenceFile.value = undefined
+  if (referenceFileInput.value) {
+    referenceFileInput.value.value = ''
+  }
+  doSearch()
+}
+
+const onPageChange = (page: number, pageSize: number) => {
+  searchParams.current = page
+  searchParams.pageSize = pageSize
+  fetchData()
+}
+
+const scrollToGallery = () => {
+  document.getElementById('gallerySection')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const goUpload = () => {
+  if (loginUserStore.loginUser.id) {
+    router.push('/add_picture')
+    return
+  }
+  message.info('登录后即可上传作品')
+  router.push({ path: '/user/login', query: { redirect: '/add_picture' } })
+}
+
+const openPicture = (picture: API.PictureVO) => {
+  router.push(`/picture/${picture.id}`)
+}
+
+onMounted(async () => {
+  await Promise.all([getTagCategoryOptions(), fetchData()])
+})
 const features = [
   {
     title: '高质量精选图库',
@@ -247,84 +503,6 @@ const getTagCategoryOptions = async () => {
   }
 }
 
-const fetchData = async () => {
-  loading.value = true
-  try {
-    const params: API.PictureQueryRequest = {
-      ...searchParams,
-      tags: selectedTags.value.length ? [...selectedTags.value] : [],
-    }
-    if (selectedCategory.value !== 'all') {
-      params.category = selectedCategory.value
-    } else {
-      delete params.category
-    }
-    const res = await listPictureVoByPageUsingPost(params)
-    if (res.data.code === 0 && res.data.data) {
-      dataList.value = res.data.data.records ?? []
-      total.value = Number(res.data.data.total ?? 0)
-      if (!hasActiveFilter.value) {
-        libraryTotal.value = total.value
-      }
-    } else {
-      message.error(res.data.message || '获取图片失败')
-    }
-  } catch (error) {
-    const err = error as any
-    console.error('[HomeView] fetchData failed ' + JSON.stringify({ message: err?.message, code: err?.code, status: err?.response?.status, data: err?.response?.data, url: err?.config?.url }))
-    message.error('网络异常，图片加载失败')
-  } finally {
-    loading.value = false
-  }
-}
-
-const doSearch = () => {
-  searchParams.current = 1
-  fetchData()
-}
-
-const toggleTag = (tag: string, checked: boolean) => {
-  if (checked && !selectedTags.value.includes(tag)) {
-    selectedTags.value = [...selectedTags.value, tag]
-  } else if (!checked) {
-    selectedTags.value = selectedTags.value.filter((item) => item !== tag)
-  }
-  doSearch()
-}
-
-const resetFilters = () => {
-  selectedCategory.value = 'all'
-  selectedTags.value = []
-  searchParams.searchText = ''
-  doSearch()
-}
-
-const onPageChange = (page: number, pageSize: number) => {
-  searchParams.current = page
-  searchParams.pageSize = pageSize
-  fetchData()
-}
-
-const scrollToGallery = () => {
-  document.getElementById('gallerySection')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
-const goUpload = () => {
-  if (loginUserStore.loginUser.id) {
-    router.push('/add_picture')
-    return
-  }
-  message.info('登录后即可上传作品')
-  router.push({ path: '/user/login', query: { redirect: '/add_picture' } })
-}
-
-const openPicture = (picture: API.PictureVO) => {
-  router.push(`/picture/${picture.id}`)
-}
-
-onMounted(async () => {
-  await Promise.all([getTagCategoryOptions(), fetchData()])
-})
 </script>
 
 <style scoped>
@@ -641,6 +819,73 @@ onMounted(async () => {
   font-weight: 600;
 }
 
+.search-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  max-width: 1120px;
+  margin: 0 auto 16px;
+}
+
+.search-mode-row :deep(.ant-radio-group) {
+  padding: 4px;
+  border: 1px solid rgba(65, 100, 158, 0.1);
+  border-radius: 14px;
+  background: #f7f9fd;
+}
+
+.search-mode-row :deep(.ant-radio-button-wrapper) {
+  border: 0 !important;
+  border-radius: 10px !important;
+  color: #60708c;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+.search-mode-row :deep(.ant-radio-button-wrapper-checked) {
+  color: #fff;
+  background: linear-gradient(96deg, #3069e8, #16a58d);
+}
+
+.mode-note {
+  color: #8a96a9;
+  font-size: 12px;
+}
+
+.search-row {
+  max-width: 1120px;
+  margin: 0 auto 20px;
+}
+
+.similar-upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px dashed rgba(62, 100, 162, 0.28);
+  border-radius: 15px;
+  background: rgba(248, 250, 255, 0.86);
+}
+
+.similar-upload-row .search-hint {
+  margin-top: 0;
+}
+
+.hidden-file-input {
+  display: none;
+}
+
+.selected-file {
+  overflow: hidden;
+  max-width: min(560px, 70vw);
+  color: #3f5475;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .search-row {
   max-width: 1120px;
   margin: 0 auto 20px;

@@ -43,6 +43,12 @@
             <p class="picture-introduction" :title="picture.introduction ?? ''">
               {{ picture.introduction ?? '一张值得被收藏与分享的视觉灵感。' }}
             </p>
+            <div v-if="getMatch(picture.id)" class="match-info">
+              <span v-if="getMatchScore(picture.id) !== undefined" class="match-score">
+                {{ formatMatchScore(getMatchScore(picture.id)) }}
+              </span>
+              <span class="match-reason">{{ getMatchReason(picture.id) }}</span>
+            </div>
             <div class="picture-tags">
               <a-tag v-for="tag in (picture.tags ?? []).slice(0, 3)" :key="tag" class="tag-item">
                 {{ tag }}
@@ -75,15 +81,48 @@ interface Props {
   loading: boolean
   showStatus?: boolean
   showReviewActions?: boolean
+  matchMap?: Record<string, API.PictureMatchVO>
 }
 
-defineProps<Props>()
+const props = defineProps<Props>()
 const emit = defineEmits<{
   viewReview: [picture: API.PictureVO]
   editPicture: [picture: API.PictureVO]
 }>()
 
 const router = useRouter()
+
+const getMatch = (id?: string) => {
+  const match = id ? props.matchMap?.[String(id)] : undefined
+  if (!match) return undefined
+  // 首页浏览模式返回的是“图库精选”，不展示无意义的 0% 匹配分。
+  if (String(match.matchReason ?? match.reason ?? '').includes('图库精选')
+      && (match.score === undefined || Number(match.score) === 0)) {
+    return undefined
+  }
+  return match
+}
+
+const getMatchScore = (id?: string) => {
+  const match = getMatch(id)
+  return match?.score ?? match?.similarity
+}
+
+const formatMatchScore = (score?: number) => {
+  if (score === undefined || score === null || Number.isNaN(Number(score))) {
+    return ''
+  }
+  const value = Number(score)
+  return value <= 1 ? `相似度 ${Math.round(value * 100)}%` : `匹配分 ${Math.round(value)}`
+}
+
+const getMatchReason = (id?: string) => {
+  const match = getMatch(id)
+  if (!match) return ''
+  return match.matchReason || match.reason || match.highlight || (match.sharedTags?.length
+    ? `共同标签：${match.sharedTags.join('、')}`
+    : '命中图库内容')
+}
 
 const doPicture = (picture: API.PictureVO) => {
   router.push(`/picture/${picture.id}`)
@@ -217,6 +256,31 @@ const doPicture = (picture: API.PictureVO) => {
   line-height: 1.65;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.match-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 9px;
+  font-size: 11px;
+}
+
+.match-score {
+  flex: none;
+  padding: 3px 7px;
+  color: #1677ff;
+  font-weight: 700;
+  border-radius: 999px;
+  background: #edf4ff;
+}
+
+.match-reason {
+  overflow: hidden;
+  color: #73829a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .picture-tags {
