@@ -4,7 +4,7 @@
       <div>
         <span class="page-kicker">CONTENT REVIEW</span>
         <h2>图片管理</h2>
-        <p>审核公开图片、维护元数据，并快速进入创建或批量导入流程。</p>
+        <p>审核全部图片、维护元数据，并快速进入创建或批量导入流程。</p>
       </div>
       <a-space wrap>
         <a-button type="primary" href="/add_picture" target="_blank">创建图片</a-button>
@@ -50,7 +50,7 @@
 
     <a-card :bordered="false" class="table-card">
       <div class="table-summary">
-        <span>共 <strong>{{ total }}</strong> 张公开图片</span>
+        <span>共 <strong>{{ total }}</strong> 张图片</span>
         <span>状态说明：待审核 / 通过 / 拒绝</span>
       </div>
 
@@ -113,21 +113,11 @@
           <template v-else-if="column.key === 'action'">
             <a-space wrap :size="2">
               <a-button
-                v-if="record.reviewStatus !== PIC_REVIEW_STATUS_ENUM.PASS"
                 type="link"
                 size="small"
-                @click="doReview(record, PIC_REVIEW_STATUS_ENUM.PASS)"
+                @click="openSubmissionDrawer(record)"
               >
-                通过
-              </a-button>
-              <a-button
-                v-if="record.reviewStatus !== PIC_REVIEW_STATUS_ENUM.REJECT"
-                type="link"
-                size="small"
-                danger
-                @click="doReview(record, PIC_REVIEW_STATUS_ENUM.REJECT)"
-              >
-                拒绝
+                提交记录
               </a-button>
               <a-button type="link" size="small" :href="`/add_picture?id=${record.id}`" target="_blank">
                 编辑
@@ -138,6 +128,58 @@
         </template>
       </a-table>
     </a-card>
+
+    <a-drawer
+      v-model:open="submissionDrawerOpen"
+      :title="`提交记录 · ${selectedPicture?.name ?? ''}`"
+      width="760"
+    >
+      <a-spin :spinning="submissionLoading">
+        <a-empty v-if="!submissionLoading && submissions.length === 0" description="暂无提交记录" />
+        <a-table
+          v-else
+          :columns="submissionColumns"
+          :data-source="submissions"
+          :pagination="false"
+          row-key="id"
+          size="small"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'version'">
+              第 {{ record.version }} 次提交
+            </template>
+            <template v-else-if="column.key === 'status'">
+              <a-tag :color="getSubmissionStatusColor(record.status)">
+                {{ PICTURE_SUBMISSION_STATUS_MAP[record.status ?? -1] ?? '未知' }}
+              </a-tag>
+            </template>
+            <template v-else-if="column.key === 'submittedAt'">
+              {{ record.submittedAt ? dayjs(record.submittedAt).format('MM-DD HH:mm') : '-' }}
+            </template>
+            <template v-else-if="column.key === 'reviewInfo'">
+              <div>{{ record.reviewerName || '-' }}</div>
+              <small>{{ record.reviewMessage || '-' }}</small>
+            </template>
+          </template>
+        </a-table>
+
+        <a-card v-if="pendingSubmission" title="审核当前提交" size="small" style="margin-top: 20px">
+          <a-form layout="vertical">
+            <a-form-item label="审核意见" required>
+              <a-textarea v-model:value="reviewForm.reviewMessage" :rows="3" placeholder="请填写通过或退回原因" />
+            </a-form-item>
+            <a-space>
+              <a-button type="primary" :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.PASS)">
+                通过
+              </a-button>
+              <a-button danger :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.REJECT)">
+                退回
+              </a-button>
+            </a-space>
+          </a-form>
+        </a-card>
+      </a-spin>
+    </a-drawer>
   </div>
 </template>
 
@@ -149,11 +191,13 @@ import {
   deletePictureUsingPost,
   doPictureReviewUsingPost,
   listPictureByPageUsingPost,
+  listPictureSubmissionsUsingGet,
 } from '@/api/pictureController'
 import {
   PIC_REVIEW_STATUS_ENUM,
   PIC_REVIEW_STATUS_MAP,
   PIC_REVIEW_STATUS_OPTIONS,
+  PICTURE_SUBMISSION_STATUS_MAP,
 } from '@/constants/picyure'
 import { formatSize } from '@/util'
 
@@ -168,6 +212,22 @@ const columns = [
 
 const dataList = ref<API.Picture[]>([])
 const total = ref(0)
+const submissions = ref<API.PictureSubmissionVO[]>([])
+const selectedPicture = ref<API.Picture>()
+const submissionDrawerOpen = ref(false)
+const submissionLoading = ref(false)
+const reviewing = ref(false)
+const reviewForm = reactive({ reviewMessage: '' })
+
+const submissionColumns = [
+  { title: '提交版本', key: 'version', width: 120 },
+  { title: '状态', key: 'status', width: 150 },
+  { title: '提交人', dataIndex: 'submittedByName', key: 'submittedByName', width: 120 },
+  { title: '提交时间', key: 'submittedAt', width: 130 },
+  { title: '审核人 / 意见', key: 'reviewInfo', width: 240 },
+]
+
+const pendingSubmission = computed(() => submissions.value.find((item) => item.status === 0))
 
 const searchParams = reactive<API.PictureQueryRequest>({
   current: 1,
@@ -186,10 +246,7 @@ const paging = computed(() => ({
 
 const fetchData = async () => {
   try {
-    const res = await listPictureByPageUsingPost({
-      ...searchParams,
-      nullSpaceId: true,
-    })
+    const res = await listPictureByPageUsingPost(searchParams)
     if (res.data.code === 0 && res.data.data) {
       dataList.value = res.data.data.records ?? []
       total.value = Number(res.data.data.total ?? 0)
@@ -237,18 +294,63 @@ const doDelete = async (id: string) => {
   }
 }
 
-const doReview = async (record: API.Picture, reviewStatus: number) => {
-  const reviewMessage = reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? '审核通过' : '审核拒绝'
-  const res = await doPictureReviewUsingPost({
-    id: record.id,
-    reviewStatus,
-    reviewMessage,
-  })
-  if (res.data.code === 0) {
-    message.success('审核操作成功')
-    await fetchData()
-  } else {
-    message.error('审核操作失败：' + res.data.message)
+const getSubmissionStatusColor = (status?: number) => {
+  if (status === 1) return 'green'
+  if (status === 2) return 'red'
+  if (status === 3) return 'default'
+  return 'orange'
+}
+
+const openSubmissionDrawer = async (record: API.Picture) => {
+  selectedPicture.value = record
+  submissionDrawerOpen.value = true
+  reviewForm.reviewMessage = ''
+  submissionLoading.value = true
+  submissions.value = []
+  try {
+    const res = await listPictureSubmissionsUsingGet({ pictureId: record.id as string })
+    if (res.data.code === 0) {
+      submissions.value = res.data.data ?? []
+    } else {
+      message.error('获取提交记录失败：' + res.data.message)
+    }
+  } catch {
+    message.error('获取提交记录失败')
+  } finally {
+    submissionLoading.value = false
+  }
+}
+
+const doReview = async (reviewStatus: number) => {
+  if (!pendingSubmission.value) {
+    message.warning('当前没有待审核的提交版本')
+    return
+  }
+  if (!reviewForm.reviewMessage.trim()) {
+    message.warning('请填写审核意见')
+    return
+  }
+  reviewing.value = true
+  try {
+    const res = await doPictureReviewUsingPost({
+      id: selectedPicture.value?.id,
+      submissionId: pendingSubmission.value.id,
+      reviewStatus,
+      reviewMessage: reviewForm.reviewMessage.trim(),
+    })
+    if (res.data.code === 0) {
+      message.success(reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? '审核通过' : '已退回')
+      await fetchData()
+      if (selectedPicture.value) {
+        await openSubmissionDrawer(selectedPicture.value)
+      }
+    } else {
+      message.error('审核操作失败：' + res.data.message)
+    }
+  } catch {
+    message.error('审核操作失败')
+  } finally {
+    reviewing.value = false
   }
 }
 

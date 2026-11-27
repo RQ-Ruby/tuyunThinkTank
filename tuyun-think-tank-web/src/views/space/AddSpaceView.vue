@@ -23,7 +23,7 @@
           <a-input v-model:value="formData.spaceName" placeholder="请输入空间名称" />
         </a-form-item>
 
-        <a-form-item label="空间级别" name="spaceLevel">
+        <a-form-item v-if="!isEdit" label="空间级别" name="spaceLevel">
           <a-select
             v-model:value="formData.spaceLevel"
             :options="SPACE_LEVEL_OPTIONS"
@@ -47,8 +47,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
   addSpaceUsingPost,
-  getSpaceByIdUsingGet,
-  updateSpaceUsingPost,
+  editSpaceUsingPost,
+  getSpaceVoByIdUsingGet,
 } from '@/api/spaceController'
 import { SPACE_LEVEL_OPTIONS, SPACE_TYPE_ENUM } from '@/constants/space'
 
@@ -83,7 +83,7 @@ onMounted(async () => {
 const fetchSpaceDetail = async (id: string) => {
   loading.value = true
   try {
-    const res = await getSpaceByIdUsingGet({ id })
+    const res = await getSpaceVoByIdUsingGet({ id })
     if (res.data.code === 0 && res.data.data) {
       formData.spaceName = res.data.data.spaceName
       formData.spaceLevel = res.data.data.spaceLevel
@@ -102,14 +102,13 @@ const handleSubmit = async (values: API.SpaceAddRequest) => {
   loading.value = true
   try {
     if (isEdit.value && spaceId.value) {
-      const res = await updateSpaceUsingPost({
+      const res = await editSpaceUsingPost({
         id: spaceId.value,
-        ...formData,
         ...values,
       })
       if (res.data.code === 0) {
         message.success('修改成功')
-        router.push('/admin/spaceManage')
+        router.push(`/space/${spaceId.value}`)
       } else {
         message.error('修改失败，' + res.data.message)
       }

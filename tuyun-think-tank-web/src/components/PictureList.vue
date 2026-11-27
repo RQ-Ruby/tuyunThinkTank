@@ -15,6 +15,18 @@
                 loading="lazy"
               />
               <span class="category-pill">{{ picture.category ?? '精选' }}</span>
+              <span
+                v-if="showStatus && picture.isDraft === 1"
+                class="status-pill status-draft"
+              >草稿</span>
+              <span
+                v-else-if="showStatus && picture.reviewStatus === 0"
+                class="status-pill status-review"
+              >待审核</span>
+              <span
+                v-else-if="showStatus && picture.reviewStatus === 2"
+                class="status-pill status-reject"
+              >已退回</span>
             </div>
           </template>
 
@@ -45,6 +57,7 @@ import { useRouter } from 'vue-router'
 interface Props {
   dataList: API.PictureVO[]
   loading: boolean
+  showStatus?: boolean
 }
 
 defineProps<Props>()
@@ -107,6 +120,29 @@ const doPicture = (picture: API.PictureVO) => {
   border-radius: 999px;
   background: rgba(17, 30, 52, 0.65);
   backdrop-filter: blur(8px);
+}
+
+.status-pill {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 5px 10px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+}
+
+.status-draft {
+  background: rgba(245, 158, 11, 0.9);
+}
+
+.status-review {
+  background: rgba(59, 130, 246, 0.9);
+}
+
+.status-reject {
+  background: rgba(239, 68, 68, 0.9);
 }
 
 .picture-copy {

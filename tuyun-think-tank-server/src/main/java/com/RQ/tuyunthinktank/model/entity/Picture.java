@@ -137,6 +137,11 @@ public class Picture {
      */
     private Date reviewTime;
 
+    /**
+     * 图片内容修订号，每次编辑或替换文件后递增
+     */
+    private Integer revision;
+
 
     //    序列化版本号，防止反序列化时出现错误
     @TableField(exist = false)

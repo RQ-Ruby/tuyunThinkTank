@@ -62,7 +62,7 @@
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, watchEffect, onUnmounted } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { uploadPictureUsingPost } from '@/api/pictureController'
 import { message } from 'ant-design-vue'
 import PictureEditWebSocket from '@/util/PictureEditWebSocket'
@@ -75,6 +75,7 @@ interface Props {
   picture?: API.PictureVO
   spaceId?: string
   space?: API.SpaceVO
+  editable?: boolean
   onSuccess?: (newPicture: API.PictureVO) => void
 }
 
@@ -94,9 +95,13 @@ const isTeamSpace = computed(() => {
 
 // 正在编辑的用户
 const editingUser = ref<API.UserVO>()
+const socketReady = ref(false)
 
 // 可以编辑
 const canEdit = computed(() => {
+  if (props.editable === false) {
+    return false
+  }
   // 不是团队空间，则默认可编辑
   if (!isTeamSpace.value) {
     return true
@@ -106,7 +111,7 @@ const canEdit = computed(() => {
 
 // 可以进入编辑状态
 const canEnterEdit = computed(() => {
-  return isTeamSpace.value && !editingUser.value
+  return isTeamSpace.value && !editingUser.value && socketReady.value
 })
 
 // 可以退出编辑状态
@@ -124,6 +129,7 @@ const initWebsocket = () => {
     websocket.disconnect()
     websocket = null
   }
+  socketReady.value = false
 
   // 团队空间才初始化
   if (!isTeamSpace.value || !props.picture?.id) {
@@ -137,6 +143,11 @@ const initWebsocket = () => {
   // 监听连接成功事件
   websocket.on('open', () => {
     console.log('WebSocket 连接成功')
+    socketReady.value = true
+  })
+
+  websocket.on('close', () => {
+    socketReady.value = false
   })
 
   // 监听通知消息
@@ -184,17 +195,29 @@ const initWebsocket = () => {
     message.info(msg.message)
     editingUser.value = undefined
   })
+
+  websocket.on(PICTURE_EDIT_MESSAGE_TYPE_ENUM.SAVE, (msg) => {
+    console.log('收到图片保存消息：', msg)
+    message.info(msg.message)
+  })
 }
 
-watchEffect(() => {
-  initWebsocket()
-})
+watch(
+  () => props.picture?.id,
+  () => {
+    if (open.value) {
+      initWebsocket()
+    }
+  },
+)
 
 onUnmounted(() => {
   // 断开连接
   if (websocket) {
     websocket.disconnect()
+    websocket = null
   }
+  socketReady.value = false
   editingUser.value = undefined
 })
 
@@ -296,6 +319,7 @@ const handleUpload = async ({ file }: { file: File }) => {
     // 如果是编辑已有图片，添加图片ID
     if (props.picture?.id) {
       params.id = props.picture.id
+      params.spaceId = props.spaceId
     }
 
     // 如果有图片名称，使用原名称或生成新名称
@@ -330,6 +354,7 @@ const open = ref(false)
 // 打开弹窗
 const openModal = () => {
   open.value = true
+  initWebsocket()
 }
 
 // 关闭弹窗
@@ -338,7 +363,9 @@ const closeModal = () => {
   // 断开连接
   if (websocket) {
     websocket.disconnect()
+    websocket = null
   }
+  socketReady.value = false
   editingUser.value = undefined
 }
 

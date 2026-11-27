@@ -54,6 +54,8 @@ public class PictureEditHandler extends TextWebSocketHandler {
         pictureEditResponseMessage.setUser(userService.getUserVO(user));
         // 广播给同一张图片的用户
         broadcastToPicture(pictureId, pictureEditResponseMessage);
+        // 新连接需要立即知道当前是否已有人占用编辑状态
+        sendCurrentEditorState(session, pictureId);
     }
 
     @Override
@@ -98,15 +100,20 @@ public class PictureEditHandler extends TextWebSocketHandler {
 
     public void handleEnterEditMessage(PictureEditRequestMessage pictureEditRequestMessage, WebSocketSession session, User user, Long pictureId) throws Exception {
         // 没有用户正在编辑该图片，才能进入编辑
-        if (!pictureEditingUsers.containsKey(pictureId)) {
-            // 设置当前用户为编辑用户
-            pictureEditingUsers.put(pictureId, user.getId());
+        Long existingEditor = pictureEditingUsers.putIfAbsent(pictureId, user.getId());
+        if (existingEditor == null) {
             PictureEditResponseMessage pictureEditResponseMessage = new PictureEditResponseMessage();
             pictureEditResponseMessage.setType(PictureEditMessageTypeEnum.ENTER_EDIT.getValue());
             String message = String.format("%s开始编辑图片", user.getUserName());
             pictureEditResponseMessage.setMessage(message);
             pictureEditResponseMessage.setUser(userService.getUserVO(user));
             broadcastToPicture(pictureId, pictureEditResponseMessage);
+        } else if (!existingEditor.equals(user.getId())) {
+            PictureEditResponseMessage pictureEditResponseMessage = new PictureEditResponseMessage();
+            pictureEditResponseMessage.setType(PictureEditMessageTypeEnum.ERROR.getValue());
+            pictureEditResponseMessage.setMessage("图片正在被其他成员编辑，请稍后再试");
+            pictureEditResponseMessage.setUser(userService.getUserVO(user));
+            sendToSession(session, pictureEditResponseMessage);
         }
     }
 
@@ -128,6 +135,36 @@ public class PictureEditHandler extends TextWebSocketHandler {
             // 广播给除了当前客户端之外的其他用户，否则会造成重复编辑
             broadcastToPicture(pictureId, pictureEditResponseMessage, session);
         }
+    }
+
+    /**
+     * 广播图片保存结果，让同一张图片的其他协作者收到更新提醒
+     */
+    public void handleSaveMessage(PictureEditRequestMessage pictureEditRequestMessage, WebSocketSession session,
+                                  User user, Long pictureId) throws Exception {
+        Long editingUserId = pictureEditingUsers.get(pictureId);
+        if (editingUserId == null || !editingUserId.equals(user.getId())) {
+            return;
+        }
+        PictureEditResponseMessage pictureEditResponseMessage = new PictureEditResponseMessage();
+        pictureEditResponseMessage.setType(PictureEditMessageTypeEnum.SAVE.getValue());
+        pictureEditResponseMessage.setMessage(String.format("%s保存了图片，请重新打开编辑窗口查看最新内容", user.getUserName()));
+        pictureEditResponseMessage.setUser(userService.getUserVO(user));
+        pictureEditResponseMessage.setPictureId(pictureId);
+        broadcastToPicture(pictureId, pictureEditResponseMessage, session);
+    }
+
+    /**
+     * HTTP 保存事务成功后由服务端广播更新通知，避免依赖客户端在断线前发送消息
+     */
+    public void broadcastPictureSaved(Long pictureId, User user, Integer pictureRevision) throws Exception {
+        PictureEditResponseMessage response = new PictureEditResponseMessage();
+        response.setType(PictureEditMessageTypeEnum.SAVE.getValue());
+        response.setMessage(String.format("%s保存了图片，请重新打开编辑窗口查看最新内容", user.getUserName()));
+        response.setUser(userService.getUserVO(user));
+        response.setPictureId(pictureId);
+        response.setPictureRevision(pictureRevision);
+        broadcastToPicture(pictureId, response);
     }
 
     public void handleExitEditMessage(PictureEditRequestMessage pictureEditRequestMessage, WebSocketSession session, User user, Long pictureId) throws Exception {
@@ -166,7 +203,13 @@ public class PictureEditHandler extends TextWebSocketHandler {
                     continue;
                 }
                 if (session.isOpen()) {
-                    session.sendMessage(textMessage);
+                    try {
+                        synchronized (session) {
+                            session.sendMessage(textMessage);
+                        }
+                    } catch (Exception e) {
+                        log.warn("WebSocket 消息发送失败，pictureId={}", pictureId, e);
+                    }
                 }
             }
         }
@@ -175,5 +218,37 @@ public class PictureEditHandler extends TextWebSocketHandler {
     // 全部广播
     private void broadcastToPicture(Long pictureId, PictureEditResponseMessage pictureEditResponseMessage) throws Exception {
         broadcastToPicture(pictureId, pictureEditResponseMessage, null);
+    }
+
+    private void sendCurrentEditorState(WebSocketSession session, Long pictureId) throws Exception {
+        Long editingUserId = pictureEditingUsers.get(pictureId);
+        if (editingUserId == null) {
+            return;
+        }
+        User editingUser = userService.getById(editingUserId);
+        if (editingUser == null) {
+            pictureEditingUsers.remove(pictureId);
+            return;
+        }
+        PictureEditResponseMessage response = new PictureEditResponseMessage();
+        response.setType(PictureEditMessageTypeEnum.ENTER_EDIT.getValue());
+        response.setMessage(String.format("%s正在编辑图片", editingUser.getUserName()));
+        response.setUser(userService.getUserVO(editingUser));
+        response.setPictureId(pictureId);
+        sendToSession(session, response);
+    }
+
+    private void sendToSession(WebSocketSession session, PictureEditResponseMessage response) throws Exception {
+        if (!session.isOpen()) {
+            return;
+        }
+        ObjectMapper objectMapper = new ObjectMapper();
+        SimpleModule module = new SimpleModule();
+        module.addSerializer(Long.class, ToStringSerializer.instance);
+        module.addSerializer(Long.TYPE, ToStringSerializer.instance);
+        objectMapper.registerModule(module);
+        synchronized (session) {
+            session.sendMessage(new TextMessage(objectMapper.writeValueAsString(response)));
+        }
     }
 }

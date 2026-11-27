@@ -6,6 +6,9 @@ import com.RQ.tuyunthinktank.manage.websocket.model.PictureEditMessageTypeEnum;
 import com.RQ.tuyunthinktank.manage.websocket.model.PictureEditRequestMessage;
 import com.RQ.tuyunthinktank.manage.websocket.model.PictureEditResponseMessage;
 import com.RQ.tuyunthinktank.model.entity.User;
+import com.RQ.tuyunthinktank.model.entity.Picture;
+import com.RQ.tuyunthinktank.service.PicturePermissionService;
+import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.lmax.disruptor.WorkHandler;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +16,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.CloseStatus;
 
 import javax.annotation.Resource;
 
@@ -27,12 +31,23 @@ public class PictureEditEventWorkHandler implements WorkHandler<PictureEditEvent
     @Resource
     private UserService userService;
 
+    @Resource
+    private PictureService pictureService;
+
+    @Resource
+    private PicturePermissionService picturePermissionService;
+
     @Override
     public void onEvent(PictureEditEvent event) throws Exception {
         PictureEditRequestMessage pictureEditRequestMessage = event.getPictureEditRequestMessage();
         WebSocketSession session = event.getSession();
         User user = event.getUser();
         Long pictureId = event.getPictureId();
+        Picture picture = pictureService.getById(pictureId);
+        if (picture == null || !picturePermissionService.canEdit(picture, user)) {
+            session.close(CloseStatus.POLICY_VIOLATION);
+            return;
+        }
         // 获取到消息类别
         String type = pictureEditRequestMessage.getType();
         PictureEditMessageTypeEnum pictureEditMessageTypeEnum = PictureEditMessageTypeEnum.getEnumByValue(type);
@@ -55,6 +70,9 @@ public class PictureEditEventWorkHandler implements WorkHandler<PictureEditEvent
                 break;
             case EXIT_EDIT:
                 pictureEditHandler.handleExitEditMessage(pictureEditRequestMessage, session, user, pictureId);
+                break;
+            case SAVE:
+                pictureEditHandler.handleSaveMessage(pictureEditRequestMessage, session, user, pictureId);
                 break;
             default:
                 PictureEditResponseMessage pictureEditResponseMessage = new PictureEditResponseMessage();

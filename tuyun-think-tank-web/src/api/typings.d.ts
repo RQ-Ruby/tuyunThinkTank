@@ -95,6 +95,12 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponseListPictureSubmissionVO_ = {
+    code?: number
+    data?: PictureSubmissionVO[]
+    message?: string
+  }
+
   type BaseResponseSpace_ = {
     code?: number
     data?: Space
@@ -278,6 +284,7 @@ declare namespace API {
     editTime?: string
     id?: string
     introduction?: string
+    isDraft?: number
     isDelete?: number
     name?: string
     picFormat?: string
@@ -289,6 +296,7 @@ declare namespace API {
     reviewStatus?: number
     reviewTime?: string
     reviewerId?: string
+    revision?: number
     spaceId?: string
     spaceType?: string
     tags?: string
@@ -309,6 +317,8 @@ declare namespace API {
     id?: string
     introduction?: string
     name?: string
+    submitReview?: boolean
+    submissionRequestId?: string
     tags?: string[]
   }
 
@@ -317,6 +327,7 @@ declare namespace API {
     current?: number
     id?: string
     introduction?: string
+    isDraft?: number
     name?: string
     nullSpaceId?: boolean
     pageSize?: number
@@ -340,6 +351,7 @@ declare namespace API {
     id?: string
     reviewMessage?: string
     reviewStatus?: number
+    submissionId?: string
   }
 
   type PictureTagCategory = {
@@ -362,12 +374,18 @@ declare namespace API {
     url?: string
   }
 
+  type PictureSubmitRequest = {
+    pictureId?: string
+    requestId?: string
+  }
+
   type PictureVO = {
     category?: string
     createTime?: string
     editTime?: string
     id?: string
     introduction?: string
+    isDraft?: number
     name?: string
     permissionList?: string[]
     picColor?: string
@@ -376,6 +394,9 @@ declare namespace API {
     picScale?: number
     picSize?: number
     picWidth?: number
+    reviewMessage?: string
+    reviewStatus?: number
+    revision?: number
     spaceId?: string
     tags?: string[]
     thumbnailUrl?: string
@@ -383,6 +404,27 @@ declare namespace API {
     url?: string
     user?: UserVO
     userId?: string
+  }
+
+  type PictureSubmissionVO = {
+    id?: string
+    pictureId?: string
+    requestId?: string
+    version?: number
+    pictureRevision?: number
+    status?: number
+    snapshotName?: string
+    snapshotUrl?: string
+    snapshotIntroduction?: string
+    snapshotCategory?: string
+    snapshotTags?: string
+    submittedBy?: string
+    submittedByName?: string
+    submittedAt?: string
+    reviewerId?: string
+    reviewerName?: string
+    reviewedAt?: string
+    reviewMessage?: string
   }
 
   type Space = {

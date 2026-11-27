@@ -8,6 +8,7 @@
         :picture="picture"
         :spaceId="spaceId"
         :space="space"
+        :editable="canEditPicture"
         :onSuccess="onCropSuccess"
       />
     </div>
@@ -31,11 +32,18 @@
       </a-tab-pane>
     </a-tabs>
 <!--图片编辑   -->
-    <a-button :icon="h(EditOutlined)" @click="doEditPicture">编辑图片</a-button>
+    <a-space v-if="picture" style="margin-bottom: 16px">
+      <a-tag v-if="picture.isDraft === 1" color="orange">草稿</a-tag>
+      <a-tag v-else-if="picture.reviewStatus === 0" color="orange">待审核</a-tag>
+      <a-tag v-else-if="picture.reviewStatus === 1" color="green">已通过</a-tag>
+      <a-tag v-else-if="picture.reviewStatus === 2" color="red">已退回</a-tag>
+      <span v-if="picture.reviewMessage" class="review-message">{{ picture.reviewMessage }}</span>
+    </a-space>
+    <a-button v-if="canEditPicture" :icon="h(EditOutlined)" @click="doEditPicture">编辑图片</a-button>
 <!--AI扩图    -->
     <AiOutPicture ref="imageOutPictureRef" :picture="picture" :on-success="onImageOutSuccess" />
-    <a-button type="primary" @click="doImageOut">AI扩图</a-button>
-    <a-form layout="vertical" v-if="picture" :model="pictureForm" @finish="handleSubmit">
+    <a-button v-if="canEditPicture" type="primary" @click="doImageOut">AI扩图</a-button>
+    <a-form layout="vertical" v-if="picture" :model="pictureForm">
 <!--      name属性用于标识表单元素的名称，在提交表单时会被提交到服务器-->
       <a-form-item label="名称" name="name">
         <a-input v-model:value="pictureForm.name" placeholder="请输入名称" />
@@ -64,7 +72,12 @@
         />
       </a-form-item>
       <a-form-item>
-        <a-button type="primary" html-type="submit" style="width: 100%">创建</a-button>
+        <a-space style="width: 100%">
+          <a-button style="min-width: 140px" @click="handleSave(false)">保存草稿</a-button>
+          <a-button type="primary" style="min-width: 140px" :loading="saving" @click="handleSave(true)">
+            {{ picture.isDraft === 1 ? '提交审核' : '保存并重新提交' }}
+          </a-button>
+        </a-space>
       </a-form-item>
     </a-form>
   </div>
@@ -82,12 +95,14 @@ import UrlPictureUpload from '@/components/UrlPictureUpload.vue'
 import CorpPicture from '@/components/CorpPicture.vue'
 import { EditOutlined } from '@ant-design/icons-vue'
 import AiOutPicture from "@/components/AiOutPicture.vue";
+import { useLoginUserStore } from '@/stores/useLoginUserStore'
 // 上传方式
 const uploadType = ref<string>('file')
 
 // 正确初始化路由实例
 const route = useRoute()
 const router = useRouter()
+const loginUserStore = useLoginUserStore()
 // 空间 id
 const spaceId = computed<string | undefined>(() => {
   const querySpaceId = route.query?.spaceId
@@ -110,16 +125,30 @@ const picture = ref<API.PictureVO>()
  * 空间信息
  */
 const space = ref<API.SpaceVO>()
+const saving = ref(false)
+
+const canEditPicture = computed(() => {
+  const currentPicture = picture.value
+  if (!currentPicture) {
+    return false
+  }
+  if (currentPicture.userId && currentPicture.userId === loginUserStore.loginUser.id) {
+    return true
+  }
+  const permissionList = currentPicture.permissionList ?? space.value?.permissionList ?? []
+  return permissionList.includes('picture:edit')
+})
 /*
  * 上传成功后返回的图片，以及回显图片名称
  */
 // newPicture：这是函数的参数名称（变量名），表示传入的对象。你可以随意命名，例如data、img等。
 // API.PictureVO；这是 类型注解**，强制要求newPicture必须是API.PictureVO类型的对象（否则代码会报错）。
 const onSuccess = (newPicture: API.PictureVO) => {
-  // 赋值给pictureForm对象的picture属性
   picture.value = newPicture
-  // 赋值给pictureForm对象的name属性
   pictureForm.name = newPicture.name
+  pictureForm.introduction = newPicture.introduction
+  pictureForm.category = newPicture.category
+  pictureForm.tags = newPicture.tags
 }
 /**
  * 路由跳转组件
@@ -140,6 +169,7 @@ const doEditPicture = () => {
 // 图片编辑成功事件
 const onCropSuccess = (newPicture: API.PictureVO) => {
   picture.value = newPicture
+  pictureForm.name = pictureForm.name || newPicture.name
 }
 
 // -----------图片AI扩图弹窗引用------
@@ -154,6 +184,7 @@ const doImageOut = async () => {
 // 图片AI扩图成功事件
 const onImageOutSuccess = (newPicture: API.PictureVO) => {
   picture.value = newPicture
+  pictureForm.name = pictureForm.name || newPicture.name
 }
 
 
@@ -168,25 +199,44 @@ const onImageOutSuccess = (newPicture: API.PictureVO) => {
  * async 关键字：声明异步函数，内部可使用 await 等待异步操作（如API请求）
  * values: any：接收表单数据的参数,any 表示任意类型
  */
-const handleSubmit = async (values: any) => {
+const handleSave = async (submitReview: boolean) => {
+  if (saving.value) {
+    return
+  }
   const pictureId = picture.value?.id
   if (!pictureId) {
     return
   }
-  //await：等待异步操作，暂停当前代码执行，等待服务器返回结果，避免页面卡死。
-  const res = await editPictureUsingPost({
-    id: pictureId,
-    //...values → 图片填写的表单数据（如新标题、描述等），... 是展开运算符，表示合并所有字段
-    ...values,
-  })
-  if (res.data.code === 0 && res.data.data) {
-    message.success('创建成功')
-    // 跳转到图片详情页
-    router.push({
-      path: `/picture/${pictureId}`,
+  if (!pictureForm.name?.trim()) {
+    message.warning('请填写图片名称')
+    return
+  }
+  saving.value = true
+  try {
+    const submissionRequestId = submitReview
+      ? (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`)
+      : undefined
+    const res = await editPictureUsingPost({
+      id: pictureId,
+      ...pictureForm,
+      submitReview,
+      submissionRequestId,
     })
-  } else {
-    message.error('创建失败，' + res.data.message)
+    if (res.data.code === 0 && res.data.data) {
+      if (submitReview) {
+        message.success(picture.value?.isDraft === 1 ? '已提交审核' : '已保存并重新提交审核')
+        router.push(`/picture/${pictureId}`)
+      } else {
+        message.success('草稿已保存')
+        router.push(spaceId.value ? `/space/${spaceId.value}` : '/my_uploads')
+      }
+    } else {
+      message.error('保存失败：' + res.data.message)
+    }
+  } catch (error: any) {
+    message.error('保存失败：' + error.message)
+  } finally {
+    saving.value = false
   }
 }
 interface SelectOption {

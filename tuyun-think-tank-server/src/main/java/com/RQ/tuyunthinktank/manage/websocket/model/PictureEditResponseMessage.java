@@ -29,4 +29,14 @@ public class PictureEditResponseMessage {
      * 用户信息
      */
     private UserVO user;
+
+    /**
+     * 图片 id
+     */
+    private Long pictureId;
+
+    /**
+     * 图片修订号
+     */
+    private Integer pictureRevision;
 }

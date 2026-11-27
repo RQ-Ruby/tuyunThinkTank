@@ -17,9 +17,9 @@ import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import com.RQ.tuyunthinktank.manage.auth.SpaceUserAuthManager;
-import com.RQ.tuyunthinktank.manage.auth.StpKit;
 import com.RQ.tuyunthinktank.manage.auth.annotation.SaSpaceCheckPermission;
 import com.RQ.tuyunthinktank.manage.auth.model.SpaceUserPermissionConstant;
+import com.RQ.tuyunthinktank.manage.websocket.PictureEditHandler;
 import com.RQ.tuyunthinktank.model.dto.picture.*;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.Space;
@@ -29,15 +29,17 @@ import com.RQ.tuyunthinktank.model.enums.UserRoleEnum;
 import com.RQ.tuyunthinktank.model.vo.PictureTagCategory;
 import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PictureService;
+import com.RQ.tuyunthinktank.service.PicturePermissionService;
+import com.RQ.tuyunthinktank.service.PictureSubmissionService;
 import com.RQ.tuyunthinktank.service.SpaceService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.beans.BeanUtils;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,7 +47,6 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.Arrays;
-import java.util.Date;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -70,6 +71,12 @@ public class PictureController {
     private AliYunAiApi aliYunAiApi;
     @Resource
     private SpaceUserAuthManager spaceUserAuthManager;
+    @Resource
+    private PicturePermissionService picturePermissionService;
+    @Resource
+    private PictureSubmissionService pictureSubmissionService;
+    @Resource
+    private PictureEditHandler pictureEditHandler;
 
     @Resource
     private TuyunProperties tuyunProperties;
@@ -89,6 +96,7 @@ public class PictureController {
         User loginUser = userService.getLoginUser(request);
         String fileUrl = pictureUploadRequest.getUrl();
         PictureVO pictureVO = pictureService.uploadPicture(fileUrl, pictureUploadRequest, loginUser);
+        notifyPictureSaved(pictureVO, loginUser);
         return ResultUtils.success(pictureVO);
     }
 
@@ -104,6 +112,7 @@ public class PictureController {
                                                  HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
         PictureVO pictureVO = pictureService.uploadPicture(file, pictureUploadRequest, loginUser);
+        notifyPictureSaved(pictureVO, loginUser);
         return ResultUtils.success(pictureVO);
     }
 
@@ -161,12 +170,14 @@ public class PictureController {
         ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
 
         pictureService.validPicture(picture);
+        picture.setRevision(oldPicture.getRevision() == null ? 1 : oldPicture.getRevision() + 1);
         //4.补充审核参数
         pictureService.setPictureReviewStatus(picture, loginUser);
         // 6. 执行更新操作
         boolean result = pictureService.updateById(picture);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "图片更新失败");
         pictureService.invalidatePictureDetailCache(picture.getId());
+        pictureService.invalidatePictureListCache();
 
         log.info("图片更新成功 ID:{} 操作者:{}", picture.getId(), loginUser.getId());
         return ResultUtils.success(true);
@@ -199,31 +210,9 @@ public class PictureController {
         // 查询缓存 / 数据库
         Picture picture = pictureService.getPictureByIdWithCache(id);
         ThrowUtils.throwIf(picture == null, ErrorCode.NOT_FOUND_ERROR);
-        // 公共图片允许游客查看；草稿和未过审图片仅作者与管理员可见
-        User loginUser = null;
-        try {
-            loginUser = userService.getLoginUser(request);
-        } catch (BusinessException ignored) {
-            // 游客访问公共图库时没有登录态是正常情况
-        }
-        boolean isOwner = loginUser != null && picture.getUserId().equals(loginUser.getId());
-        boolean isAdmin = loginUser != null && UserRoleEnum.ADMIN.getValue().equals(loginUser.getUserRole());
-        if (picture.getSpaceId() == null && !isOwner && !isAdmin) {
-            ThrowUtils.throwIf(Integer.valueOf(1).equals(picture.getIsDraft())
-                            || !Integer.valueOf(PictureReviewStatusEnum.PASS.getValue()).equals(picture.getReviewStatus()),
-                    ErrorCode.NOT_FOUND_ERROR, "图片不存在");
-        }
-
-        // 空间图片必须登录且有查看权限
-        Space space = null;
-        Long spaceId = picture.getSpaceId();
-        if (spaceId != null) {
-            ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR);
-            boolean hasPermission = StpKit.SPACE.hasPermission(SpaceUserPermissionConstant.PICTURE_VIEW);
-            ThrowUtils.throwIf(!hasPermission, ErrorCode.NO_AUTH_ERROR);
-            space = spaceService.getById(spaceId);
-            ThrowUtils.throwIf(space == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
-        }
+        User loginUser = getLoginUserOrNull(request);
+        picturePermissionService.assertCanView(picture, loginUser);
+        Space space = picture.getSpaceId() == null ? null : spaceService.getById(picture.getSpaceId());
         List<String> permissionList = spaceUserAuthManager.getPermissionList(space, loginUser);
         PictureVO pictureVO = pictureService.getPictureVO(picture, request);
         pictureVO.setPermissionList(permissionList);
@@ -262,15 +251,15 @@ public class PictureController {
         ThrowUtils.throwIf(size > tuyunProperties.getBatch().getMaxPageSize(), ErrorCode.PARAMS_ERROR, "单页数量超过配置限制");
         // 空间权限校验
         Long spaceId = pictureQueryRequest.getSpaceId();
+        User loginUser = getLoginUserOrNull(request);
 // 公开图库
         if (spaceId == null) {
             // 普通用户默认只能查看已过审的公开数据
             pictureQueryRequest.setReviewStatus(PictureReviewStatusEnum.PASS.getValue());
+            pictureQueryRequest.setIsDraft(0);
             pictureQueryRequest.setNullSpaceId(true);
         } else {
-            // 私有/团队空间，通过 Sa-Token 校验权限
-            boolean hasPermission = StpKit.SPACE.hasPermission(SpaceUserPermissionConstant.PICTURE_VIEW);
-            ThrowUtils.throwIf(!hasPermission, ErrorCode.NO_AUTH_ERROR);
+            picturePermissionService.assertCanViewSpace(spaceId, loginUser);
         }
 
         // 查询数据库
@@ -278,10 +267,34 @@ public class PictureController {
                 pictureService.getQueryWrapper(pictureQueryRequest));
         // 获取脱敏数据（包含关联用户信息）
         Page<PictureVO> voPage = pictureService.getPictureVOPage(picturePage);
+        List<Picture> visiblePictures = picturePermissionService.filterViewable(picturePage.getRecords(), loginUser);
+        if (visiblePictures.size() != picturePage.getRecords().size()) {
+            Page<Picture> visiblePage = new Page<>(current, size, visiblePictures.size());
+            visiblePage.setRecords(visiblePictures);
+            voPage = pictureService.getPictureVOPage(visiblePage);
+        }
 
         // 修改日志记录方式（移除登录用户依赖）
         log.info("图片分页查询成功 当前页:{}", current);
         return ResultUtils.success(voPage);
+    }
+
+    /**
+     * 分页获取当前用户上传的图片，包含草稿和退回版本
+     */
+    @PostMapping("/my/list/page")
+    public BaseResponse<Page<PictureVO>> listMyPictureByPage(@RequestBody PictureQueryRequest pictureQueryRequest,
+                                                             HttpServletRequest request) {
+        ThrowUtils.throwIf(pictureQueryRequest == null, ErrorCode.PARAMS_ERROR, "请求参数不能为空");
+        User loginUser = userService.getLoginUser(request);
+        long current = pictureQueryRequest.getCurrent();
+        long size = pictureQueryRequest.getPageSize();
+        ThrowUtils.throwIf(current <= 0 || size <= 0, ErrorCode.PARAMS_ERROR, "分页参数错误");
+        ThrowUtils.throwIf(size > tuyunProperties.getBatch().getMaxPageSize(), ErrorCode.PARAMS_ERROR, "单页数量超过配置限制");
+        pictureQueryRequest.setUserId(loginUser.getId());
+        Page<Picture> picturePage = pictureService.page(new Page<>(current, size),
+                pictureService.getQueryWrapper(pictureQueryRequest));
+        return ResultUtils.success(pictureService.getPictureVOPage(picturePage));
     }
 
     /**
@@ -293,38 +306,14 @@ public class PictureController {
     @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_EDIT)
     public BaseResponse<Boolean> editPicture(@RequestBody PictureEditRequest pictureEditRequest,
                                              HttpServletRequest request) {
-        // 1. 基础参数校验
-        ThrowUtils.throwIf(pictureEditRequest == null || pictureEditRequest.getId() <= 0,
+        ThrowUtils.throwIf(pictureEditRequest == null || pictureEditRequest.getId() == null
+                        || pictureEditRequest.getId() <= 0,
                 ErrorCode.PARAMS_ERROR, "请求参数非法");
-        // 2. 转换DTO到实体
-        Picture picture = new Picture();
-        BeanUtils.copyProperties(pictureEditRequest, picture);
-        // 处理标签列表转JSON字符串
-        picture.setTags(JSONUtil.toJsonStr(pictureEditRequest.getTags()));
-        // 更新编辑时间
-        picture.setEditTime(new Date());
-        // 3. 业务规则校验
         User loginUser = userService.getLoginUser(request);
-        Picture oldPicture = pictureService.getById(picture.getId());
-        ThrowUtils.throwIf(oldPicture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
-        // 权限校验：仅允许编辑自己的图片或管理员
-        ThrowUtils.throwIf(!oldPicture.getUserId().equals(loginUser.getId()) &&
-                        !UserRoleEnum.ADMIN.getValue().equals(loginUser.getUserRole()),
-                ErrorCode.NO_AUTH_ERROR);
-        pictureService.validPicture(picture);
-        //4.补充审核参数
-        pictureService.setPictureReviewStatus(picture, loginUser);
-        // 5. 将图片从草稿状态发布为正式图片
-        picture.setIsDraft(0);
-        //已经改为使用注解鉴权
-        // 空间权限校验
-//        pictureService.checkSpaceAuth(picture, loginUser);
-        // 6. 操作数据库
-        boolean result = pictureService.updateById(picture);
-        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "图片更新失败");
-        pictureService.invalidatePictureDetailCache(picture.getId());
-
-        log.info("图片编辑成功 ID:{} 操作者:{}", picture.getId(), loginUser.getId());
+        pictureService.editPicture(pictureEditRequest, loginUser);
+        Picture updatedPicture = pictureService.getById(pictureEditRequest.getId());
+        notifyPictureSaved(com.RQ.tuyunthinktank.model.vo.PictureVO.objToVo(updatedPicture), loginUser);
+        log.info("图片编辑成功 ID:{} 操作者:{}", pictureEditRequest.getId(), loginUser.getId());
         return ResultUtils.success(true);
     }
 
@@ -361,6 +350,35 @@ public class PictureController {
         pictureService.invalidatePictureDetailCache(pictureReviewRequest.getId());
 
         return ResultUtils.success(true);
+    }
+
+    /**
+     * 查询图片的历次提交记录
+     */
+    @GetMapping("/submission/list")
+    public BaseResponse<List<com.RQ.tuyunthinktank.model.vo.PictureSubmissionVO>> listPictureSubmissions(
+            long pictureId, HttpServletRequest request) {
+        ThrowUtils.throwIf(pictureId <= 0, ErrorCode.PARAMS_ERROR, "图片 ID 非法");
+        User loginUser = userService.getLoginUser(request);
+        Picture picture = pictureService.getById(pictureId);
+        ThrowUtils.throwIf(picture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
+        ThrowUtils.throwIf(!UserRoleEnum.ADMIN.getValue().equals(loginUser.getUserRole())
+                        && !picturePermissionService.canEdit(picture, loginUser),
+                ErrorCode.NO_AUTH_ERROR, "没有查看提交记录的权限");
+        return ResultUtils.success(pictureSubmissionService.listByPictureId(pictureId));
+    }
+
+    /**
+     * 将已有图片提交审核
+     */
+    @PostMapping("/submission/submit")
+    public BaseResponse<Long> submitPicture(@RequestBody PictureSubmitRequest pictureSubmitRequest,
+                                            HttpServletRequest request) {
+        ThrowUtils.throwIf(pictureSubmitRequest == null || pictureSubmitRequest.getPictureId() == null,
+                ErrorCode.PARAMS_ERROR, "图片 ID 不能为空");
+        User loginUser = userService.getLoginUser(request);
+        return ResultUtils.success(pictureService.submitPicture(pictureSubmitRequest.getPictureId(),
+                pictureSubmitRequest.getRequestId(), loginUser));
     }
 
 
@@ -434,6 +452,28 @@ public class PictureController {
         // 3.校验任务是否存在
         ThrowUtils.throwIf(task == null, ErrorCode.PARAMS_ERROR, "任务不存在");
         return ResultUtils.success(task);
+    }
+
+    /**
+     * 游客访问公共图库时允许没有登录态，其他场景由权限服务继续判断
+     */
+    private User getLoginUserOrNull(HttpServletRequest request) {
+        try {
+            return userService.getLoginUser(request);
+        } catch (BusinessException ignored) {
+            return null;
+        }
+    }
+
+    private void notifyPictureSaved(com.RQ.tuyunthinktank.model.vo.PictureVO picture, User loginUser) {
+        if (picture == null || picture.getId() == null) {
+            return;
+        }
+        try {
+            pictureEditHandler.broadcastPictureSaved(picture.getId(), loginUser, picture.getRevision());
+        } catch (Exception e) {
+            log.warn("广播图片保存通知失败，pictureId={}", picture.getId(), e);
+        }
     }
 
 }

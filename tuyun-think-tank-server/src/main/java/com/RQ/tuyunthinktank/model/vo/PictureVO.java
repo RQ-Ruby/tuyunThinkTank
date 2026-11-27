@@ -84,6 +84,21 @@ public class PictureVO implements Serializable {
     private String picFormat;
 
     /**
+     * 是否为草稿：0-已发布; 1-草稿
+     */
+    private Integer isDraft;
+
+    /**
+     * 审核状态：0-待审核; 1-通过; 2-拒绝
+     */
+    private Integer reviewStatus;
+
+    /**
+     * 图片内容修订号
+     */
+    private Integer revision;
+
+    /**
      * 用户 id
      */
     private Long userId;

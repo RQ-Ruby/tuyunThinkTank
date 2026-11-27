@@ -19,6 +19,9 @@
         >
           成员管理
         </a-button>
+        <a-button v-if="canEditSpace" :href="`/space/edit/${id}`" target="_blank">
+          编辑空间
+        </a-button>
         <a-tooltip
           :title="`占用空间 ${formatSize(space.totalSize ?? 0)} / ${formatSize(space.maxSize ?? 0)}`"
         >
@@ -59,6 +62,7 @@ import { formatSize } from '@/util'
 import { SPACE_TYPE_MAP, SPACE_PERMISSION_ENUM } from '@/constants/space'
 import PictureList from '@/components/PictureList.vue'
 import PictureSearchForm from '@/components/PictureSearchForm.vue'
+import { useLoginUserStore } from '@/stores/useLoginUserStore'
 
 interface Props {
   id: string | number
@@ -66,6 +70,7 @@ interface Props {
 
 const props = defineProps<Props>()
 const router = useRouter()
+const loginUserStore = useLoginUserStore()
 const space = ref<API.SpaceVO>({})
 const spaceId = computed(() => {
   const id = String(props.id)
@@ -87,6 +92,9 @@ const canUpload = computed(() => {
 })
 const canManageUser = computed(() => {
   return (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.SPACE_USER_MANAGE)
+})
+const canEditSpace = computed(() => {
+  return Boolean(loginUserStore.loginUser.id && space.value.user?.id === loginUserStore.loginUser.id)
 })
 
 // -------- 获取空间详情 --------

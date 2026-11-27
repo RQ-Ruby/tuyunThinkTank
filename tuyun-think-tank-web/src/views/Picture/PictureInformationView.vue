@@ -50,6 +50,16 @@
             <a-descriptions-item label="大小">
               {{ formatSize(picture.picSize) }}
             </a-descriptions-item>
+            <a-descriptions-item label="状态">
+              <a-tag v-if="picture.isDraft === 1" color="orange">草稿</a-tag>
+              <a-tag v-else-if="picture.reviewStatus === 0" color="orange">待审核</a-tag>
+              <a-tag v-else-if="picture.reviewStatus === 1" color="green">已通过</a-tag>
+              <a-tag v-else-if="picture.reviewStatus === 2" color="red">已退回</a-tag>
+              <span v-else>-</span>
+            </a-descriptions-item>
+            <a-descriptions-item v-if="picture.reviewMessage" label="审核意见">
+              {{ picture.reviewMessage }}
+            </a-descriptions-item>
           </a-descriptions>
 
           <a-space wrap class="action-buttons">
@@ -73,23 +83,12 @@
               <template #icon><DeleteOutlined class="btn-icon" /></template>
               删除
             </a-button>
-            <!-- 新增管理员审核按钮 -->
-<!--            <a-button
-              v-if="isAdmin"
-              type="primary"
-              ghost
-              @click="doReview(PIC_REVIEW_STATUS_ENUM.PASS)"
-              class="action-btn">
-              <template #icon><CheckOutlined class="btn-icon" /></template>
-              通过
-            </a-button>-->
             <a-button
               v-if="isAdmin"
-              danger
-              @click="doReview(PIC_REVIEW_STATUS_ENUM.REJECT)"
+              href="/admin/pictureManage"
+              target="_blank"
               class="action-btn">
-              <template #icon><CloseOutlined class="btn-icon" /></template>
-              拒绝
+              前往审核管理
             </a-button>
           </a-space>
         </a-card>
@@ -102,14 +101,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { deletePictureUsingPost, doPictureReviewUsingPost, getPictureVoByIdUsingGet } from '@/api/pictureController'
+import { deletePictureUsingPost, getPictureVoByIdUsingGet } from '@/api/pictureController'
 import { addFavoriteUsingPost, removeFavoriteUsingPost, checkFavoriteUsingGet } from '@/api/pictureFavoriteController'
 import { message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { useRouter } from 'vue-router'
 import { downloadImage, formatSize } from '@/util'
-import { PIC_REVIEW_STATUS_ENUM } from '@/constants/picyure'
-import { CheckOutlined, CloseOutlined, DeleteOutlined, DownloadOutlined, EditOutlined, HeartFilled, HeartOutlined } from '@ant-design/icons-vue'
+import { DeleteOutlined, DownloadOutlined, EditOutlined, HeartFilled, HeartOutlined } from '@ant-design/icons-vue'
 /*图片下载  */
 const doDownload = () => {
   downloadImage(picture.value.url)
@@ -120,25 +118,6 @@ const router = useRouter()
 const isAdmin = computed(() => {
   return loginUserStore.loginUser.userRole === 'admin'
 })
-
-// 审核方法
-const doReview = async (reviewStatus: number) => {
-  try {
-    const res = await doPictureReviewUsingPost({
-      id: picture.value.id,
-      reviewStatus,
-      reviewMessage: reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? '审核通过' : '审核拒绝'
-    })
-    if (res.data.code === 0) {
-      message.success(`已${reviewStatus === 1 ? '通过' : '拒绝'}审核`)
-      router.push('/')
-      fetchPictureDetail() // 刷新详情数据
-    }
-  } catch (e) {
-    message.error('审核操作失败')
-  }
-}
-
 
 /*判断是否具有编辑权限（基于权限列表）*/
 const loginUserStore = useLoginUserStore()
@@ -245,17 +224,24 @@ const fetchPictureDetail = async () => {
     })
     if (res.data.code === 0 && res.data.data) {
       picture.value = res.data.data
+      return true
     } else {
       message.error('获取图片详情失败，' + res.data.message)
+      router.replace('/')
+      return false
     }
   } catch (e: any) {
     message.error('获取图片详情失败：' + e.message)
+    router.replace('/')
+    return false
   }
 }
 
-onMounted(() => {
-  fetchPictureDetail()
-  checkFavorite()
+onMounted(async () => {
+  const visible = await fetchPictureDetail()
+  if (visible) {
+    await checkFavorite()
+  }
 })
 
 </script>

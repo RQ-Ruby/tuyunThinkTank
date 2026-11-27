@@ -2,6 +2,10 @@ export default class PictureEditWebSocket {
   private pictureId: string
   private socket: WebSocket | null
   private eventHandlers: Record<string, Array<(data?: any) => void>>
+  private manualClose = false
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private reconnectAttempts = 0
+  private pendingMessages: string[] = []
 
   constructor(pictureId: string) {
     this.pictureId = pictureId
@@ -13,6 +17,14 @@ export default class PictureEditWebSocket {
    * 初始化 WebSocket 连接
    */
   connect() {
+    if (this.socket && this.socket.readyState <= WebSocket.OPEN) {
+      return
+    }
+    this.manualClose = false
+    this.openSocket()
+  }
+
+  private openSocket() {
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
     const apiOrigin = import.meta.env.VITE_API_ORIGIN
     let wsOrigin = `${protocol}//${window.location.host}`
@@ -24,18 +36,25 @@ export default class PictureEditWebSocket {
     }
 
     const url = `${wsOrigin}/api/ws/picture/edit?pictureId=${this.pictureId}`
-    this.socket = new WebSocket(url)
+    const socket = new WebSocket(url)
+    this.socket = socket
 
-    this.socket.binaryType = 'blob'
+    socket.binaryType = 'blob'
 
     // 监听连接成功事件
-    this.socket.onopen = () => {
+    socket.onopen = () => {
+      if (this.socket !== socket) {
+        return
+      }
       console.log('WebSocket 连接已建立')
+      this.reconnectAttempts = 0
       this.triggerEvent('open')
+      this.pendingMessages.forEach((payload) => socket.send(payload))
+      this.pendingMessages = []
     }
 
     // 监听消息事件
-    this.socket.onmessage = (event) => {
+    socket.onmessage = (event) => {
       const message = JSON.parse(event.data)
       console.log('收到消息:', message)
       // 根据消息类型触发对应事件
@@ -44,13 +63,20 @@ export default class PictureEditWebSocket {
     }
 
     // 监听连接关闭事件
-    this.socket.onclose = (event) => {
+    socket.onclose = (event) => {
+      if (this.socket !== socket) {
+        return
+      }
       console.log('WebSocket 连接已关闭:', event)
+      this.socket = null
       this.triggerEvent('close', event)
+      if (!this.manualClose) {
+        this.scheduleReconnect()
+      }
     }
 
     // 监听错误事件
-    this.socket.onerror = (error) => {
+    socket.onerror = (error) => {
       console.error('WebSocket 发生错误:', error)
       this.triggerEvent('error', error)
     }
@@ -60,9 +86,16 @@ export default class PictureEditWebSocket {
    * 关闭 WebSocket 连接
    */
   disconnect() {
+    this.manualClose = true
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.pendingMessages = []
     if (this.socket) {
       this.socket.close()
       console.log('WebSocket 连接已手动关闭')
+      this.socket = null
     }
   }
 
@@ -71,12 +104,31 @@ export default class PictureEditWebSocket {
    * @param message 消息对象
    */
   sendMessage(message: object) {
+    const payload = JSON.stringify(message)
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify(message))
+      this.socket.send(payload)
       console.log('消息已发送:', message)
-    } else {
-      console.error('WebSocket 未连接，无法发送消息:', message)
+    } else if (!this.manualClose) {
+      this.pendingMessages.push(payload)
+      if (this.pendingMessages.length > 20) {
+        this.pendingMessages.shift()
+      }
+      console.warn('WebSocket 尚未连接，消息已加入重连队列:', message)
     }
+  }
+
+  private scheduleReconnect() {
+    if (this.reconnectTimer) {
+      return
+    }
+    const delay = Math.min(1000 * 2 ** this.reconnectAttempts, 10000)
+    this.reconnectAttempts++
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      if (!this.manualClose) {
+        this.openSocket()
+      }
+    }, delay)
   }
 
   /**

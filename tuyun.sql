@@ -42,6 +42,7 @@ CREATE TABLE `picture`  (
   `reviewMessage` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '审核信息',
   `reviewerId` bigint NULL DEFAULT NULL COMMENT '审核人 ID',
   `reviewTime` datetime NULL DEFAULT NULL COMMENT '审核时间',
+  `revision` int NOT NULL DEFAULT 0 COMMENT '图片内容修订号',
   `thumbnailUrl` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '缩略图 url',
   `spaceId` bigint NULL DEFAULT NULL COMMENT '空间 id（为空表示公共空间）',
   `spaceType` tinyint NULL DEFAULT NULL COMMENT '空间类型：0-私有 1-团队',
@@ -55,6 +56,35 @@ CREATE TABLE `picture`  (
   INDEX `idx_reviewStatus`(`reviewStatus` ASC) USING BTREE,
   INDEX `idx_spaceId`(`spaceId` ASC) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 2060303510969483267 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '图片' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Table structure for picture_submission
+-- ----------------------------
+DROP TABLE IF EXISTS `picture_submission`;
+CREATE TABLE `picture_submission`  (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT 'id',
+  `pictureId` bigint NOT NULL COMMENT '图片 id',
+  `requestId` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交幂等键',
+  `version` int NOT NULL COMMENT '提交轮次',
+  `pictureRevision` int NOT NULL COMMENT '提交时的图片修订号',
+  `status` int NOT NULL DEFAULT 0 COMMENT '状态：0-待审核; 1-通过; 2-拒绝; 3-已被新提交替代',
+  `snapshotName` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交时图片名称快照',
+  `snapshotUrl` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交时图片地址快照',
+  `snapshotIntroduction` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '提交时简介快照',
+  `snapshotCategory` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '提交时分类快照',
+  `snapshotTags` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '提交时标签快照',
+  `submittedBy` bigint NOT NULL COMMENT '提交人 id',
+  `submittedAt` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '提交时间',
+  `reviewerId` bigint NULL DEFAULT NULL COMMENT '审核人 id',
+  `reviewedAt` datetime NULL DEFAULT NULL COMMENT '审核时间',
+  `reviewMessage` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '审核意见',
+  PRIMARY KEY (`id`) USING BTREE,
+  UNIQUE INDEX `uk_pictureId_version`(`pictureId` ASC, `version` ASC) USING BTREE,
+  UNIQUE INDEX `uk_pictureId_requestId`(`pictureId` ASC, `requestId` ASC) USING BTREE,
+  INDEX `idx_pictureId_status`(`pictureId` ASC, `status` ASC) USING BTREE,
+  INDEX `idx_status_submittedAt`(`status` ASC, `submittedAt` ASC) USING BTREE,
+  INDEX `idx_submittedBy`(`submittedBy` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '图片提交版本记录' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for picture_favorite

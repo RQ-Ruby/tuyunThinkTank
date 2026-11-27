@@ -2,14 +2,10 @@ package com.RQ.tuyunthinktank.manage.websocket;
 
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.StrUtil;
-import com.RQ.tuyunthinktank.manage.auth.SpaceUserAuthManager;
-import com.RQ.tuyunthinktank.manage.auth.model.SpaceUserPermissionConstant;
 import com.RQ.tuyunthinktank.model.entity.Picture;
-import com.RQ.tuyunthinktank.model.entity.Space;
 import com.RQ.tuyunthinktank.model.entity.User;
-import com.RQ.tuyunthinktank.model.enums.SpaceTypeEnum;
+import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
-import com.RQ.tuyunthinktank.service.SpaceService;
 import com.RQ.tuyunthinktank.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +18,6 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
-import java.util.List;
 import java.util.Map;
 
 @Component
@@ -36,10 +31,7 @@ public class WsHandshakeInterceptor implements HandshakeInterceptor {
     private PictureService pictureService;
 
     @Resource
-    private SpaceService spaceService;
-
-    @Resource
-    private SpaceUserAuthManager spaceUserAuthManager;
+    private PicturePermissionService picturePermissionService;
 
     @Override
     public boolean beforeHandshake(@NotNull ServerHttpRequest request, @NotNull ServerHttpResponse response, @NotNull WebSocketHandler wsHandler, @NotNull Map<String, Object> attributes) {
@@ -68,21 +60,7 @@ public class WsHandshakeInterceptor implements HandshakeInterceptor {
                 log.error("图片不存在，拒绝握手");
                 return false;
             }
-            Long spaceId = picture.getSpaceId();
-            Space space = null;
-            if (spaceId != null) {
-                space = spaceService.getById(spaceId);
-                if (space == null) {
-                    log.error("空间不存在，拒绝握手");
-                    return false;
-                }
-                if (space.getSpaceType() != SpaceTypeEnum.TEAM.getValue()) {
-                    log.info("不是团队空间，拒绝握手");
-                    return false;
-                }
-            }
-            List<String> permissionList = spaceUserAuthManager.getPermissionList(space, loginUser);
-            if (!permissionList.contains(SpaceUserPermissionConstant.PICTURE_EDIT)) {
+            if (picture.getSpaceId() == null || !picturePermissionService.canEdit(picture, loginUser)) {
                 log.error("没有图片编辑权限，拒绝握手");
                 return false;
             }

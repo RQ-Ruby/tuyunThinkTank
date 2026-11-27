@@ -29,6 +29,7 @@ export const PICTURE_EDIT_MESSAGE_TYPE_ENUM = {
   ENTER_EDIT: 'ENTER_EDIT',
   EXIT_EDIT: 'EXIT_EDIT',
   EDIT_ACTION: 'EDIT_ACTION',
+  SAVE: 'SAVE',
 } as const
 
 /**
@@ -40,3 +41,11 @@ export const PICTURE_EDIT_ACTION_ENUM = {
   ROTATE_LEFT: 'ROTATE_LEFT',
   ROTATE_RIGHT: 'ROTATE_RIGHT',
 } as const
+
+/** 提交记录状态 */
+export const PICTURE_SUBMISSION_STATUS_MAP: Record<number, string> = {
+  0: '待审核',
+  1: '通过',
+  2: '拒绝',
+  3: '已被新提交替代',
+}

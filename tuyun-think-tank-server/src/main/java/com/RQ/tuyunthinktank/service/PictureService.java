@@ -25,6 +25,24 @@ public interface PictureService extends IService<Picture> {
     void validPicture(Picture picture);
 
     /**
+     * 保存图片草稿，或保存并提交审核
+     *
+     * @param pictureEditRequest 图片编辑请求
+     * @param loginUser          当前登录用户
+     */
+    void editPicture(PictureEditRequest pictureEditRequest, User loginUser);
+
+    /**
+     * 将已有图片提交审核
+     *
+     * @param pictureId 图片 id
+     * @param requestId 提交幂等键
+     * @param loginUser 当前登录用户
+     * @return 提交记录 id
+     */
+    Long submitPicture(Long pictureId, String requestId, User loginUser);
+
+    /**
      * 上传图片
      *
      * @param multipartFile
@@ -111,6 +129,11 @@ public interface PictureService extends IService<Picture> {
      * @description 清理图片详情缓存
      */
     void invalidatePictureDetailCache(Long pictureId);
+
+    /**
+     * 使图片分页缓存整体失效
+     */
+    void invalidatePictureListCache();
 
     /**
      * @description 创建图片扩图任务

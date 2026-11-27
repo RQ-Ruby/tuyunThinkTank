@@ -12,9 +12,13 @@ import com.RQ.tuyunthinktank.manage.auth.model.SpaceUserPermissionConstant;
 import com.RQ.tuyunthinktank.model.dto.spaceuser.SpaceUserAddRequest;
 import com.RQ.tuyunthinktank.model.dto.spaceuser.SpaceUserEditRequest;
 import com.RQ.tuyunthinktank.model.dto.spaceuser.SpaceUserQueryRequest;
+import com.RQ.tuyunthinktank.model.entity.Space;
 import com.RQ.tuyunthinktank.model.entity.SpaceUser;
 import com.RQ.tuyunthinktank.model.entity.User;
+import com.RQ.tuyunthinktank.model.vo.SpaceRoleEnum;
 import com.RQ.tuyunthinktank.model.vo.SpaceUserVO;
+import com.RQ.tuyunthinktank.service.SpaceService;
+import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.service.SpaceUserService;
 import com.RQ.tuyunthinktank.service.UserService;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +46,12 @@ public class SpaceUserController {
     @Resource
     private UserService userService;
 
+    @Resource
+    private SpaceService spaceService;
+
+    @Resource
+    private PictureService pictureService;
+
     /**
      * 添加成员到空间
      */
@@ -50,6 +60,7 @@ public class SpaceUserController {
     public BaseResponse<Long> addSpaceUser(@RequestBody SpaceUserAddRequest spaceUserAddRequest, HttpServletRequest request) {
         ThrowUtils.throwIf(spaceUserAddRequest == null, ErrorCode.PARAMS_ERROR);
         long id = spaceUserService.addSpaceUser(spaceUserAddRequest);
+        pictureService.invalidatePictureListCache();
         return ResultUtils.success(id);
     }
 
@@ -67,9 +78,11 @@ public class SpaceUserController {
         // 判断是否存在
         SpaceUser oldSpaceUser = spaceUserService.getById(id);
         ThrowUtils.throwIf(oldSpaceUser == null, ErrorCode.NOT_FOUND_ERROR);
+        protectSpaceOwnerAndAdmin(oldSpaceUser, null);
         // 操作数据库
         boolean result = spaceUserService.removeById(id);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        pictureService.invalidatePictureListCache();
         return ResultUtils.success(true);
     }
 
@@ -123,9 +136,11 @@ public class SpaceUserController {
         long id = spaceUserEditRequest.getId();
         SpaceUser oldSpaceUser = spaceUserService.getById(id);
         ThrowUtils.throwIf(oldSpaceUser == null, ErrorCode.NOT_FOUND_ERROR);
+        protectSpaceOwnerAndAdmin(oldSpaceUser, spaceUser.getSpaceRole());
         // 操作数据库
         boolean result = spaceUserService.updateById(spaceUser);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
+        pictureService.invalidatePictureListCache();
         return ResultUtils.success(true);
     }
 
@@ -146,5 +161,23 @@ public class SpaceUserController {
                 .filter(vo -> vo.getSpace() != null && vo.getSpace().getId() != null)
                 .collect(java.util.stream.Collectors.toList());
         return ResultUtils.success(voList);
+    }
+
+    private void protectSpaceOwnerAndAdmin(SpaceUser oldSpaceUser, String newRole) {
+        Space space = spaceService.getById(oldSpaceUser.getSpaceId());
+        ThrowUtils.throwIf(space == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
+        boolean isOwner = oldSpaceUser.getUserId().equals(space.getUserId());
+        ThrowUtils.throwIf(isOwner && newRole == null, ErrorCode.OPERATION_ERROR, "空间所有者不能退出团队");
+        ThrowUtils.throwIf(isOwner && !SpaceRoleEnum.ADMIN.getValue().equals(newRole),
+                ErrorCode.OPERATION_ERROR, "空间所有者必须保留管理员角色");
+        boolean isAdmin = SpaceRoleEnum.ADMIN.getValue().equals(oldSpaceUser.getSpaceRole());
+        boolean demoteAdmin = newRole != null && !SpaceRoleEnum.ADMIN.getValue().equals(newRole);
+        if (isAdmin && (newRole == null || demoteAdmin)) {
+            long adminCount = spaceUserService.lambdaQuery()
+                    .eq(SpaceUser::getSpaceId, oldSpaceUser.getSpaceId())
+                    .eq(SpaceUser::getSpaceRole, SpaceRoleEnum.ADMIN.getValue())
+                    .count();
+            ThrowUtils.throwIf(adminCount <= 1, ErrorCode.OPERATION_ERROR, "团队至少需要保留一名管理员");
+        }
     }
 }

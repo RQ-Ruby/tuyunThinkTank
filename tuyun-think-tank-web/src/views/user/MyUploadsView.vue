@@ -1,7 +1,7 @@
 <template>
   <div id="myUploadsPage">
     <a-card title="我的上传" :bordered="false">
-      <PictureList :dataList="dataList" :loading="loading" />
+      <PictureList :dataList="dataList" :loading="loading" :showStatus="true" />
       <a-pagination
         v-if="total > 0"
         style="text-align: right; margin-top: 20px"
@@ -17,7 +17,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { listPictureVoByPageUsingPost } from '@/api/pictureController'
+import { listMyPictureVoByPageUsingPost } from '@/api/pictureController'
 import { message } from 'ant-design-vue'
 import PictureList from '@/components/PictureList.vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
@@ -32,8 +32,6 @@ const searchParams = reactive<API.PictureQueryRequest>({
   pageSize: 12,
   sortField: 'createTime',
   sortOrder: 'descend',
-  userId: loginUserStore.loginUser.id,
-  nullSpaceId: true, // 只查询公共图库
 })
 
 const onPageChange = (page: number, pageSize: number) => {
@@ -50,9 +48,7 @@ const fetchData = async () => {
   }
 
   loading.value = true
-  searchParams.userId = loginUserStore.loginUser.id
-  
-  const res = await listPictureVoByPageUsingPost(searchParams)
+  const res = await listMyPictureVoByPageUsingPost(searchParams)
   if (res.data.data) {
     dataList.value = res.data.data.records ?? []
     total.value = Number(res.data.data.total ?? 0)

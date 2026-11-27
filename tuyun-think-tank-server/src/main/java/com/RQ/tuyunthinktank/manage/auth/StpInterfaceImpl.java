@@ -142,25 +142,8 @@ public class  StpInterfaceImpl implements StpInterface {
             // 直接返回空权限让 Sa-Token 走"无权限"流程
             return new ArrayList<>();
         }
-        // 根据 Space 类型判断权限
-        if (space.getSpaceType() == SpaceTypeEnum.PRIVATE.getValue()) {
-            // 私有空间，仅本人或管理员有权限
-            if (space.getUserId().equals(userId) || userService.isAdmin(loginUser)) {
-                return ADMIN_PERMISSIONS;
-            } else {
-                return new ArrayList<>();
-            }
-        } else {
-            // 团队空间，查询 SpaceUser 并获取角色和权限
-            spaceUser = spaceUserService.lambdaQuery()
-                    .eq(SpaceUser::getSpaceId, spaceId)
-                    .eq(SpaceUser::getUserId, userId)
-                    .one();
-            if (spaceUser == null) {
-                return new ArrayList<>();
-            }
-            return spaceUserAuthManager.getPermissionsByRole(spaceUser.getSpaceRole());
-        }
+        // 统一复用空间权限管理器，保证空间所有者、系统管理员和成员角色判断一致
+        return spaceUserAuthManager.getPermissionList(space, loginUser);
     }
 
     /**

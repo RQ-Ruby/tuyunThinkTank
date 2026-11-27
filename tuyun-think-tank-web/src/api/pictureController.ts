@@ -92,6 +92,21 @@ export async function listPictureVoByPageUsingPost(
   })
 }
 
+/** listMyPictureByPage POST /api/picture/my/list/page */
+export async function listMyPictureVoByPageUsingPost(
+  body: API.PictureQueryRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponsePagePictureVO_>('/api/picture/my/list/page', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
 /** listPictureVOByPageWithCache POST /api/picture/list/page/vo/cache */
 export async function listPictureVoByPageWithCacheUsingPost(
   body: API.PictureQueryRequest,
@@ -149,6 +164,35 @@ export async function doPictureReviewUsingPost(
   options?: { [key: string]: any }
 ) {
   return request<API.BaseResponseBoolean_>('/api/picture/review', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** listPictureSubmissions GET /api/picture/submission/list */
+export async function listPictureSubmissionsUsingGet(
+  params: { pictureId: string | number },
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseListPictureSubmissionVO_>('/api/picture/submission/list', {
+    method: 'GET',
+    params: {
+      ...params,
+    },
+    ...(options || {}),
+  })
+}
+
+/** submitPicture POST /api/picture/submission/submit */
+export async function submitPictureUsingPost(
+  body: API.PictureSubmitRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseLong_>('/api/picture/submission/submit', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

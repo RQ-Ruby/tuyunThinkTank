@@ -97,6 +97,11 @@ public class PictureQueryRequest extends PageRequest implements Serializable {
      */
     private boolean nullSpaceId;
 
+    /**
+     * 是否为草稿：0-已发布; 1-草稿
+     */
+    private Integer isDraft;
+
 
     private static final long serialVersionUID = 1L;
 }
