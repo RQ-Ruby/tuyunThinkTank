@@ -34,7 +34,7 @@ public class SaveImageEditTool implements AgentTool {
                         "pictureId", AgentSchema.property("integer", "替换时原图片编号"),
                         "targetSpaceId", AgentSchema.property("integer", "另存目标空间"),
                         "confirmed", AgentSchema.property("boolean", "替换确认")), "taskId", "saveMode"))
-                .readOnly(false).requiresConfirmation(false).timeoutMs(30000).sortOrder(200).build();
+                .readOnly(false).requiresConfirmation(true).timeoutMs(30000).sortOrder(200).build();
     }
 
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) throws Exception {

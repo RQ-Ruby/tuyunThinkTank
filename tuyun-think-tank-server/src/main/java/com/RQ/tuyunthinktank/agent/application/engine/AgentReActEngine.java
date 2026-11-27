@@ -140,7 +140,7 @@ public class AgentReActEngine implements ReActEngine {
             return new ToolCallOutcome(denied, false);
         }
         ToolDescriptor descriptor = tool.descriptor();
-        if (descriptor.isRequiresConfirmation() && !Boolean.TRUE.equals(args.get("confirmed"))) {
+        if (descriptor.isRequiresConfirmation()) {
             AgentToolCall pending = saveWaitingCall(context, call, step, descriptor, args);
             eventPublisher.publish(context.getTurn().getId(), "confirmation.required", Map.of(
                     "toolCallId", pending.getId(), "token", pending.getConfirmationToken(),

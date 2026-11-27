@@ -59,22 +59,27 @@ public class ImportToLibraryTool implements AgentTool {
         }
         PictureImportRecord existing = importRecordMapper.selectOne(new QueryWrapper<PictureImportRecord>()
                 .eq("operatorId", user.getId()).eq("requestId", requestId).last("LIMIT 1"));
-        if (existing != null) {
+        if (existing != null && targetExists(existing)) {
             return resultFromRecord(existing, true);
         }
         PictureImportRecord sameVersion = importRecordMapper.selectOne(new QueryWrapper<PictureImportRecord>()
                 .eq("targetSpaceId", targetSpaceId).eq("sourcePictureId", source.getId())
                 .eq("sourceRevision", source.getRevision() == null ? 0 : source.getRevision()).last("LIMIT 1"));
-        if (sameVersion != null) return resultFromRecord(sameVersion, true);
-        PictureImportRecord record = new PictureImportRecord();
-        record.setOperatorId(user.getId());
-        record.setRequestId(requestId);
-        record.setSourcePictureId(source.getId());
-        record.setSourceRevision(source.getRevision() == null ? 0 : source.getRevision());
-        record.setSourceSpaceId(source.getSpaceId());
-        record.setTargetSpaceId(targetSpaceId);
-        record.setStatus("DRAFT_CREATED");
-        importRecordMapper.insert(record);
+        if (sameVersion != null && targetExists(sameVersion)) return resultFromRecord(sameVersion, true);
+        PictureImportRecord record = existing != null ? existing : (sameVersion != null ? sameVersion : new PictureImportRecord());
+        if (record.getId() == null) {
+            record.setOperatorId(user.getId());
+            record.setRequestId(requestId);
+            record.setSourcePictureId(source.getId());
+            record.setSourceRevision(source.getRevision() == null ? 0 : source.getRevision());
+            record.setSourceSpaceId(source.getSpaceId());
+            record.setTargetSpaceId(targetSpaceId);
+            record.setStatus("DRAFT_CREATED");
+            importRecordMapper.insert(record);
+        } else {
+            record.setStatus("DRAFT_CREATED"); record.setErrorMessage(null);
+        }
+
 
         PictureUploadRequest request = new PictureUploadRequest();
         request.setSpaceId(targetSpaceId);
@@ -117,6 +122,10 @@ public class ImportToLibraryTool implements AgentTool {
         data.put("status", record.getStatus());
         data.put("reused", reused);
         return ToolResult.ok("已返回相同请求的导入回执", data);
+    }
+
+    private boolean targetExists(PictureImportRecord record) {
+        return record.getTargetPictureId() != null && pictureService.getById(record.getTargetPictureId()) != null;
     }
 
     private String limit(String value, int max) {
