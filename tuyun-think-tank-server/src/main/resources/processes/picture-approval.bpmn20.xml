@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://www.rq.com/tuyun/picture-approval">
+    <process id="pictureApproval" name="图片入库审批流程" isExecutable="true">
+        <documentation>图片入库申请的顺序流转、AI 初审条件分支、人工审核和作者补交循环。</documentation>
+        <startEvent id="startEvent" name="提交入库申请"/>
+        <sequenceFlow id="flowStartToRisk" sourceRef="startEvent" targetRef="riskGateway"/>
+
+        <exclusiveGateway id="riskGateway" name="AI 初审分流"/>
+        <sequenceFlow id="flowAutoPass" sourceRef="riskGateway" targetRef="autoApprovedEnd">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${autoReviewed == true}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowManualReview" sourceRef="riskGateway" targetRef="manualReviewTask"/>
+
+        <userTask id="manualReviewTask" name="人工复核" flowable:candidateGroups="picture-reviewers">
+            <documentation>审核员核对图片内容、元数据和 AI 风险结果，并作出通过、退回或拒绝决定。</documentation>
+        </userTask>
+        <sequenceFlow id="flowManualToDecision" sourceRef="manualReviewTask" targetRef="reviewDecisionGateway"/>
+
+        <exclusiveGateway id="reviewDecisionGateway" name="审核结果分支"/>
+        <sequenceFlow id="flowApproved" sourceRef="reviewDecisionGateway" targetRef="approvedEnd">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${reviewDecision == 'PASS'}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowRejected" sourceRef="reviewDecisionGateway" targetRef="rejectedEnd">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${reviewDecision == 'REJECT'}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowReturned" sourceRef="reviewDecisionGateway" targetRef="authorResubmitTask">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${reviewDecision == 'RETURN'}]]></conditionExpression>
+        </sequenceFlow>
+
+        <userTask id="authorResubmitTask" name="作者修改并重提" flowable:assignee="${submitterId}">
+            <documentation>作者根据退回意见修改图片或元数据，再次提交后流程回到人工复核。</documentation>
+        </userTask>
+        <sequenceFlow id="flowAuthorToCount" sourceRef="authorResubmitTask" targetRef="incrementResubmitTask"/>
+
+        <scriptTask id="incrementResubmitTask" name="累计补交次数" scriptFormat="groovy">
+            <script><![CDATA[
+def current = execution.getVariable('resubmitCount')
+execution.setVariable('resubmitCount', current == null ? 1 : ((Number) current).intValue() + 1)
+            ]]></script>
+        </scriptTask>
+        <sequenceFlow id="flowCountToLimit" sourceRef="incrementResubmitTask" targetRef="resubmitLimitGateway"/>
+
+        <exclusiveGateway id="resubmitLimitGateway" name="补交次数判断"/>
+        <sequenceFlow id="flowResubmitAllowed" sourceRef="resubmitLimitGateway" targetRef="manualReviewTask">
+            <conditionExpression xsi:type="tFormalExpression"><![CDATA[${resubmitCount <= maxRevisionRounds}]]></conditionExpression>
+        </sequenceFlow>
+        <sequenceFlow id="flowResubmitLimit" sourceRef="resubmitLimitGateway" targetRef="resubmitLimitEnd"/>
+
+        <endEvent id="autoApprovedEnd" name="AI 初审自动通过"/>
+        <endEvent id="approvedEnd" name="人工审核通过"/>
+        <endEvent id="rejectedEnd" name="审核拒绝"/>
+        <endEvent id="resubmitLimitEnd" name="补交次数用尽"/>
+    </process>
+</definitions>

@@ -9,28 +9,26 @@
         <a-card hoverable class="picture-card" @click="doPicture(picture)">
           <template #cover>
             <div class="image-container">
-              <img
-                :src="picture.thumbnailUrl ?? picture.url"
-                :alt="picture.name"
-                loading="lazy"
-              />
+              <img :src="picture.thumbnailUrl ?? picture.url" :alt="picture.name" loading="lazy" />
               <span class="category-pill">{{ picture.category ?? '精选' }}</span>
-              <span
-                v-if="showStatus && picture.isDraft === 1"
-                class="status-pill status-draft"
-              >草稿</span>
+              <span v-if="showStatus && picture.isDraft === 1" class="status-pill status-draft"
+                >草稿</span
+              >
               <span
                 v-else-if="showStatus && picture.reviewStatus === 0"
                 class="status-pill status-review"
-              >待审核</span>
+                >待审核</span
+              >
               <span
                 v-else-if="showStatus && picture.reviewStatus === 2"
                 class="status-pill status-reject"
-              >已拒绝</span>
+                >已拒绝</span
+              >
               <span
                 v-else-if="showStatus && picture.reviewStatus === 3"
                 class="status-pill status-return"
-              >退回修改</span>
+                >退回修改</span
+              >
             </div>
           </template>
 
@@ -54,15 +52,16 @@
                 {{ tag }}
               </a-tag>
             </div>
-            <div
-              v-if="showReviewActions && (picture.reviewStatus === 2 || picture.reviewStatus === 3)"
-              class="review-actions"
-              @click.stop
-            >
+            <div v-if="showReviewActions" class="review-actions" @click.stop>
               <a-button type="link" size="small" @click="emit('viewReview', picture)">
-                查看意见
+                审批进度
               </a-button>
-              <a-button type="link" size="small" @click="emit('editPicture', picture)">
+              <a-button
+                v-if="picture.reviewStatus === 2 || picture.reviewStatus === 3"
+                type="link"
+                size="small"
+                @click="emit('editPicture', picture)"
+              >
                 修改并重提
               </a-button>
             </div>
@@ -96,8 +95,10 @@ const getMatch = (id?: string) => {
   const match = id ? props.matchMap?.[String(id)] : undefined
   if (!match) return undefined
   // 首页浏览模式返回的是“图库精选”，不展示无意义的 0% 匹配分。
-  if (String(match.matchReason ?? match.reason ?? '').includes('图库精选')
-      && (match.score === undefined || Number(match.score) === 0)) {
+  if (
+    String(match.matchReason ?? match.reason ?? '').includes('图库精选') &&
+    (match.score === undefined || Number(match.score) === 0)
+  ) {
     return undefined
   }
   return match
@@ -119,9 +120,12 @@ const formatMatchScore = (score?: number) => {
 const getMatchReason = (id?: string) => {
   const match = getMatch(id)
   if (!match) return ''
-  return match.matchReason || match.reason || match.highlight || (match.sharedTags?.length
-    ? `共同标签：${match.sharedTags.join('、')}`
-    : '命中图库内容')
+  return (
+    match.matchReason ||
+    match.reason ||
+    match.highlight ||
+    (match.sharedTags?.length ? `共同标签：${match.sharedTags.join('、')}` : '命中图库内容')
+  )
 }
 
 const doPicture = (picture: API.PictureVO) => {
@@ -141,7 +145,9 @@ const doPicture = (picture: API.PictureVO) => {
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 8px 26px rgba(44, 73, 119, 0.08);
-  transition: transform 0.28s ease, box-shadow 0.28s ease;
+  transition:
+    transform 0.28s ease,
+    box-shadow 0.28s ease;
 }
 
 .picture-card:hover {

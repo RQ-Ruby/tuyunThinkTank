@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@MapperScan({"com.RQ.tuyunthinktank.mapper", "com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper"})
+@MapperScan({"com.RQ.tuyunthinktank.mapper", "com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper", "com.RQ.tuyunthinktank.review.infrastructure.persistence.mapper"})
 public class MyBatisPlusConfig {
 
     /**

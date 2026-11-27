@@ -12,6 +12,12 @@
       </a-space>
     </div>
 
+    <ReviewWorkflowOverview
+      :summary="reviewSummary"
+      :loading="summaryLoading"
+      @select="handleOverviewSelect"
+    />
+
     <a-card :bordered="false" class="filter-card">
       <a-form layout="inline" :model="searchParams" class="filter-form" @finish="doSearch">
         <a-form-item label="关键词" name="searchText">
@@ -71,7 +77,9 @@
 
     <a-card :bordered="false" class="table-card">
       <div class="table-summary">
-        <span>共 <strong>{{ total }}</strong> 张图片</span>
+        <span
+          >共 <strong>{{ total }}</strong> 张图片</span
+        >
         <span>状态说明：待审核 / 通过 / 退回修改 / 拒绝</span>
       </div>
 
@@ -108,7 +116,10 @@
           <template v-else-if="column.key === 'picInfo'">
             <div class="compact-info">
               <strong>{{ record.picWidth }} × {{ record.picHeight }}</strong>
-              <span>{{ formatSize(record.picSize) }} · {{ record.picFormat?.toUpperCase() ?? '-' }}</span>
+              <span
+                >{{ formatSize(record.picSize) }} ·
+                {{ record.picFormat?.toUpperCase() ?? '-' }}</span
+              >
             </div>
           </template>
 
@@ -120,7 +131,9 @@
               <span v-if="record.reviewTime">
                 {{ dayjs(record.reviewTime).format('MM-DD HH:mm') }}
               </span>
-              <span v-else>{{ record.reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? '自动审核' : '等待处理' }}</span>
+              <span v-else>{{
+                record.reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? '自动审核' : '等待处理'
+              }}</span>
             </div>
           </template>
 
@@ -143,14 +156,15 @@
 
           <template v-else-if="column.key === 'action'">
             <a-space wrap :size="2">
+              <a-button type="link" size="small" @click="openSubmissionDrawer(record)">
+                审批流程
+              </a-button>
               <a-button
                 type="link"
                 size="small"
-                @click="openSubmissionDrawer(record)"
+                :href="`/add_picture?id=${record.id}`"
+                target="_blank"
               >
-                提交记录
-              </a-button>
-              <a-button type="link" size="small" :href="`/add_picture?id=${record.id}`" target="_blank">
                 编辑
               </a-button>
               <a-button type="link" size="small" danger @click="doDelete(record.id)">删除</a-button>
@@ -162,77 +176,122 @@
 
     <a-drawer
       v-model:open="submissionDrawerOpen"
-      :title="`提交记录 · ${selectedPicture?.name ?? ''}`"
-      width="760"
+      :title="`审批流程 · ${selectedPicture?.name ?? ''}`"
+      width="920"
     >
       <a-spin :spinning="submissionLoading">
-        <a-card v-if="pendingSubmission" title="当前待审提交" size="small" style="margin-bottom: 20px">
-          <a-space align="start" :size="16">
-            <a-image :src="selectedPicture?.url" :width="120" :height="88" />
-            <div class="current-submission-copy">
-              <strong>{{ selectedPicture?.name }}</strong>
-              <div>第 {{ pendingSubmission.version }} 次提交 · {{ pendingSubmission.submittedByName }}</div>
-              <div>{{ selectedPicture?.introduction || '暂无简介' }}</div>
-              <div>标签：{{ parseTags(selectedPicture?.tags).join('、') || '-' }}</div>
-              <div>
-                检测：{{ PICTURE_RISK_LEVEL_MAP[pendingSubmission.riskLevel ?? 'UNKNOWN'] }} ·
-                {{ PICTURE_DETECTION_STATUS_MAP[pendingSubmission.detectionStatus ?? 0] }}
-              </div>
-              <div v-if="pendingSubmission.detectionReason" class="risk-reason">
-                原因：{{ pendingSubmission.detectionReason }}
-              </div>
-            </div>
-          </a-space>
-        </a-card>
-        <a-empty v-if="!submissionLoading && submissions.length === 0" description="暂无提交记录" />
-        <a-table
-          v-else
-          :columns="submissionColumns"
-          :data-source="submissions"
-          :pagination="false"
-          row-key="id"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'version'">
-              第 {{ record.version }} 次提交
-            </template>
-            <template v-else-if="column.key === 'status'">
-              <a-tag :color="getSubmissionStatusColor(record.status)">
-                {{ PICTURE_SUBMISSION_STATUS_MAP[record.status ?? -1] ?? '未知' }}
-              </a-tag>
-            </template>
-            <template v-else-if="column.key === 'submittedAt'">
-              {{ record.submittedAt ? dayjs(record.submittedAt).format('MM-DD HH:mm') : '-' }}
-            </template>
-            <template v-else-if="column.key === 'reviewInfo'">
-              <div>{{ record.reviewerName || '-' }}</div>
-              <small>{{ record.reviewMessage || '-' }}</small>
-            </template>
-            <template v-else-if="column.key === 'riskInfo'">
-              <div>{{ PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN'] }}</div>
-              <small>
-                {{ PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0] }}
-                {{ record.detectionReason || '' }}
-              </small>
-            </template>
-          </template>
-        </a-table>
+        <a-tabs v-model:activeKey="drawerTab" class="workflow-drawer-tabs">
+          <a-tab-pane key="workflow" tab="审批流程">
+            <ReviewWorkflowTimeline :workflow="reviewWorkflow" :loading="submissionLoading" />
+            <a-button
+              v-if="reviewWorkflow?.syncStatus === 'FAILED'"
+              class="sync-workflow-button"
+              :loading="syncingWorkflow"
+              @click="syncWorkflow"
+            >
+              重新同步流程
+            </a-button>
+          </a-tab-pane>
+          <a-tab-pane key="versions" tab="提交版本">
+            <a-card
+              v-if="pendingSubmission"
+              title="当前待审提交"
+              size="small"
+              style="margin-bottom: 20px"
+            >
+              <a-space align="start" :size="16">
+                <a-image :src="selectedPicture?.url" :width="120" :height="88" />
+                <div class="current-submission-copy">
+                  <strong>{{ selectedPicture?.name }}</strong>
+                  <div>
+                    第 {{ pendingSubmission.version }} 次提交 ·
+                    {{ pendingSubmission.submittedByName }}
+                  </div>
+                  <div>{{ selectedPicture?.introduction || '暂无简介' }}</div>
+                  <div>标签：{{ parseTags(selectedPicture?.tags).join('、') || '-' }}</div>
+                  <div>
+                    检测：{{ PICTURE_RISK_LEVEL_MAP[pendingSubmission.riskLevel ?? 'UNKNOWN'] }} ·
+                    {{ PICTURE_DETECTION_STATUS_MAP[pendingSubmission.detectionStatus ?? 0] }}
+                  </div>
+                  <div v-if="pendingSubmission.detectionReason" class="risk-reason">
+                    原因：{{ pendingSubmission.detectionReason }}
+                  </div>
+                </div>
+              </a-space>
+            </a-card>
+            <a-empty
+              v-if="!submissionLoading && submissions.length === 0"
+              description="暂无提交记录"
+            />
+            <a-table
+              v-else
+              :columns="submissionColumns"
+              :data-source="submissions"
+              :pagination="false"
+              row-key="id"
+              size="small"
+            >
+              <template #bodyCell="{ column, record }">
+                <template v-if="column.key === 'version'">
+                  第 {{ record.version }} 次提交
+                </template>
+                <template v-else-if="column.key === 'status'">
+                  <a-tag :color="getSubmissionStatusColor(record.status)">
+                    {{ PICTURE_SUBMISSION_STATUS_MAP[record.status ?? -1] ?? '未知' }}
+                  </a-tag>
+                </template>
+                <template v-else-if="column.key === 'submittedAt'">
+                  {{ record.submittedAt ? dayjs(record.submittedAt).format('MM-DD HH:mm') : '-' }}
+                </template>
+                <template v-else-if="column.key === 'reviewInfo'">
+                  <div>{{ record.reviewerName || '-' }}</div>
+                  <small>{{ record.reviewMessage || '-' }}</small>
+                </template>
+                <template v-else-if="column.key === 'riskInfo'">
+                  <div>{{ PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN'] }}</div>
+                  <small>
+                    {{ PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0] }}
+                    {{ record.detectionReason || '' }}
+                  </small>
+                </template>
+              </template>
+            </a-table>
+          </a-tab-pane>
+        </a-tabs>
 
-        <a-card v-if="pendingSubmission" title="审核当前提交" size="small" style="margin-top: 20px">
+        <a-card v-if="canReviewCurrent" title="审核当前提交" size="small" style="margin-top: 20px">
           <a-form layout="vertical">
             <a-form-item label="审核意见" required>
-              <a-textarea v-model:value="reviewForm.reviewMessage" :rows="3" placeholder="请填写通过或退回原因" />
+              <a-textarea
+                v-model:value="reviewForm.reviewMessage"
+                :rows="3"
+                placeholder="请填写通过、退回或拒绝原因"
+              />
             </a-form-item>
             <a-space>
-              <a-button type="primary" :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.PASS)">
+              <a-button
+                type="primary"
+                :loading="reviewing"
+                @click="doReview(PIC_REVIEW_STATUS_ENUM.PASS)"
+              >
                 通过
               </a-button>
               <a-button :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.RETURN)">
                 退回修改
               </a-button>
-              <a-button danger :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.REJECT)">
+              <a-button
+                danger
+                :loading="reviewing"
+                @click="doReview(PIC_REVIEW_STATUS_ENUM.REJECT)"
+              >
                 拒绝
+              </a-button>
+              <a-button
+                v-if="reviewWorkflow?.syncStatus === 'FAILED'"
+                :loading="syncingWorkflow"
+                @click="syncWorkflow"
+              >
+                刷新同步状态
               </a-button>
             </a-space>
           </a-form>
@@ -252,6 +311,13 @@ import {
   listPictureByPageUsingPost,
   listPictureSubmissionsUsingGet,
 } from '@/api/pictureController'
+import {
+  getPictureReviewWorkflowUsingGet,
+  getReviewWorkflowSummaryUsingGet,
+  syncPictureReviewWorkflowUsingPost,
+} from '@/api/reviewWorkflowController'
+import ReviewWorkflowOverview from '@/components/review/ReviewWorkflowOverview.vue'
+import ReviewWorkflowTimeline from '@/components/review/ReviewWorkflowTimeline.vue'
 import {
   PIC_REVIEW_STATUS_ENUM,
   PIC_REVIEW_STATUS_MAP,
@@ -279,6 +345,11 @@ const submissions = ref<API.PictureSubmissionVO[]>([])
 const selectedPicture = ref<API.Picture>()
 const submissionDrawerOpen = ref(false)
 const submissionLoading = ref(false)
+const reviewWorkflow = ref<API.PictureReviewWorkflowVO>()
+const reviewSummary = ref<API.PictureReviewSummaryVO>({})
+const summaryLoading = ref(false)
+const drawerTab = ref('workflow')
+const syncingWorkflow = ref(false)
 const reviewing = ref(false)
 const reviewForm = reactive({ reviewMessage: '' })
 
@@ -296,12 +367,22 @@ const RISK_LEVEL_OPTIONS = Object.values(PICTURE_RISK_LEVEL_ENUM).map((value) =>
   value,
 }))
 
-const DETECTION_STATUS_OPTIONS = Object.entries(PICTURE_DETECTION_STATUS_MAP).map(([value, label]) => ({
-  label,
-  value: Number(value),
-}))
+const DETECTION_STATUS_OPTIONS = Object.entries(PICTURE_DETECTION_STATUS_MAP).map(
+  ([value, label]) => ({
+    label,
+    value: Number(value),
+  }),
+)
 
-const pendingSubmission = computed(() => submissions.value.find((item) => item.status === 0))
+const pendingSubmission = computed(() => {
+  const currentId = reviewWorkflow.value?.currentSubmissionId
+  if (!currentId) return undefined
+  return submissions.value.find((item) => String(item.id) === String(currentId))
+})
+
+const canReviewCurrent = computed(
+  () => reviewWorkflow.value?.status === 'WAITING_REVIEW' && !!pendingSubmission.value,
+)
 
 const searchParams = reactive<API.PictureQueryRequest>({
   current: 1,
@@ -384,23 +465,80 @@ const getSubmissionStatusColor = (status?: number) => {
   return 'orange'
 }
 
+const loadReviewSummary = async () => {
+  summaryLoading.value = true
+  try {
+    const res = await getReviewWorkflowSummaryUsingGet()
+    if (res.data.code === 0) {
+      reviewSummary.value = res.data.data ?? {}
+    }
+  } finally {
+    summaryLoading.value = false
+  }
+}
+
+const handleOverviewSelect = (key: 'pending' | 'resubmit' | 'completed' | 'failed') => {
+  if (key === 'pending') {
+    searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.REVIEWING
+  } else if (key === 'resubmit') {
+    searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.RETURN
+  } else {
+    searchParams.reviewStatus = undefined
+  }
+  searchParams.current = 1
+  fetchData()
+  if (key === 'failed') {
+    message.info('同步异常项可在审批流程抽屉中重新同步')
+  }
+}
+
 const openSubmissionDrawer = async (record: API.Picture) => {
   selectedPicture.value = record
   submissionDrawerOpen.value = true
+  drawerTab.value = 'workflow'
   reviewForm.reviewMessage = ''
   submissionLoading.value = true
   submissions.value = []
+  reviewWorkflow.value = undefined
   try {
-    const res = await listPictureSubmissionsUsingGet({ pictureId: record.id as string })
-    if (res.data.code === 0) {
-      submissions.value = res.data.data ?? []
+    const [submissionRes, workflowRes] = await Promise.all([
+      listPictureSubmissionsUsingGet({ pictureId: record.id as string }),
+      getPictureReviewWorkflowUsingGet({ pictureId: record.id as string }),
+    ])
+    if (submissionRes.data.code === 0) {
+      submissions.value = submissionRes.data.data ?? []
     } else {
-      message.error('获取提交记录失败：' + res.data.message)
+      message.error('获取提交记录失败：' + submissionRes.data.message)
+    }
+    if (workflowRes.data.code === 0) {
+      reviewWorkflow.value = workflowRes.data.data
+    } else {
+      message.error('获取审批流程失败：' + workflowRes.data.message)
     }
   } catch {
-    message.error('获取提交记录失败')
+    message.error('获取审批流程失败')
   } finally {
     submissionLoading.value = false
+  }
+}
+
+const syncWorkflow = async () => {
+  if (!selectedPicture.value?.id) return
+  syncingWorkflow.value = true
+  try {
+    const res = await syncPictureReviewWorkflowUsingPost({ pictureId: selectedPicture.value.id })
+    if (res.data.code === 0) {
+      reviewWorkflow.value = res.data.data
+      message.success('审批流程已同步')
+      await loadReviewSummary()
+      await fetchData()
+    } else {
+      message.error('同步失败：' + res.data.message)
+    }
+  } catch {
+    message.error('同步失败，请确认本地 Docker Flowable 已启动')
+  } finally {
+    syncingWorkflow.value = false
   }
 }
 
@@ -418,15 +556,19 @@ const doReview = async (reviewStatus: number) => {
     const res = await doPictureReviewUsingPost({
       id: selectedPicture.value?.id,
       submissionId: pendingSubmission.value.id,
+      taskId: reviewWorkflow.value?.currentTaskId,
       reviewStatus,
       reviewMessage: reviewForm.reviewMessage.trim(),
     })
     if (res.data.code === 0) {
-      const actionText = reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS
-        ? '审核通过'
-        : reviewStatus === PIC_REVIEW_STATUS_ENUM.RETURN ? '已退回修改' : '已拒绝'
+      const actionText =
+        reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS
+          ? '审核通过'
+          : reviewStatus === PIC_REVIEW_STATUS_ENUM.RETURN
+            ? '已退回修改'
+            : '已拒绝'
       message.success(actionText)
-      await fetchData()
+      await Promise.all([fetchData(), loadReviewSummary()])
       if (selectedPicture.value) {
         await openSubmissionDrawer(selectedPicture.value)
       }
@@ -440,7 +582,10 @@ const doReview = async (reviewStatus: number) => {
   }
 }
 
-onMounted(fetchData)
+onMounted(() => {
+  fetchData()
+  loadReviewSummary()
+})
 </script>
 
 <style scoped>
@@ -478,6 +623,28 @@ onMounted(fetchData)
   margin: 7px 0 0;
   color: #8491a5;
   font-size: 13px;
+}
+
+.workflow-drawer-tabs :deep(.ant-tabs-nav) {
+  margin-bottom: 18px;
+}
+
+.workflow-drawer-tabs :deep(.ant-tabs-nav::before) {
+  border-bottom-color: #edf0f4;
+}
+
+.workflow-drawer-tabs :deep(.ant-tabs-tab) {
+  color: #7f8b9d;
+  font-size: 13px;
+}
+
+.workflow-drawer-tabs :deep(.ant-tabs-tab-active .ant-tabs-tab-btn) {
+  color: #7f5433;
+  font-weight: 700;
+}
+
+.sync-workflow-button {
+  margin-top: 14px;
 }
 
 .filter-card,

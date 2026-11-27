@@ -23,6 +23,11 @@ public class PictureReviewRequest implements Serializable {
     private Integer reviewStatus;
 
     /**
+     * Flowable 当前人工任务 ID，用于阻止重复审核或操作旧任务
+     */
+    private String taskId;
+
+    /**
      * 审核信息
      */
     private String reviewMessage;

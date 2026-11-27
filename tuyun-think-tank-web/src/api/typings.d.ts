@@ -101,6 +101,24 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponsePictureReviewWorkflowVO_ = {
+    code?: number
+    data?: API.PictureReviewWorkflowVO
+    message?: string
+  }
+
+  type BaseResponsePictureReviewSummaryVO_ = {
+    code?: number
+    data?: API.PictureReviewSummaryVO
+    message?: string
+  }
+
+  type BaseResponsePictureReviewTodoPageVO_ = {
+    code?: number
+    data?: API.PictureReviewTodoPageVO
+    message?: string
+  }
+
   type BaseResponsePictureRecognitionVO_ = {
     code?: number
     data?: PictureRecognitionVO
@@ -362,6 +380,7 @@ declare namespace API {
 
   type PictureReviewRequest = {
     id?: string
+    taskId?: string
     reviewMessage?: string
     reviewStatus?: number
     submissionId?: string
@@ -860,5 +879,90 @@ declare namespace API {
     userName?: string
     userProfile?: string
     userRole?: string
+  }
+
+  type PictureReviewTimelineEventVO = {
+    eventId?: string
+    kind?: string
+    title?: string
+    description?: string
+    status?: string
+    submissionVersion?: number
+    actorName?: string
+    decision?: string
+    occurredAt?: string
+    finishedAt?: string
+  }
+
+  type PictureReviewEngineEventVO = {
+    id?: string
+    nodeKey?: string
+    nodeName?: string
+    nodeType?: string
+    status?: string
+    assignee?: string
+    startedAt?: string
+    endedAt?: string
+  }
+
+  type PictureReviewWorkflowVO = {
+    pictureId?: string
+    pictureName?: string
+    pictureUrl?: string
+    thumbnailUrl?: string
+    workflowId?: string
+    processInstanceId?: string
+    status?: string
+    statusText?: string
+    syncStatus?: string
+    syncError?: string
+    currentTaskId?: string
+    currentNodeKey?: string
+    currentNodeName?: string
+    currentSubmissionId?: string
+    roundNo?: number
+    resubmitCount?: number
+    maxResubmitCount?: number
+    startedAt?: string
+    endedAt?: string
+    engineAvailable?: boolean
+    availableActions?: string[]
+    events?: API.PictureReviewTimelineEventVO[]
+    engineEvents?: API.PictureReviewEngineEventVO[]
+  }
+
+  type PictureReviewSummaryVO = {
+    pendingReview?: number
+    waitingResubmit?: number
+    completedToday?: number
+    syncFailed?: number
+  }
+
+  type PictureReviewTodoVO = {
+    workflowId?: string
+    pictureId?: string
+    pictureName?: string
+    thumbnailUrl?: string
+    submissionId?: string
+    submissionVersion?: number
+    submitterName?: string
+    submittedAt?: string
+    riskLevel?: string
+    detectionReason?: string
+    currentNodeKey?: string
+    currentNodeName?: string
+    currentTaskId?: string
+    resubmitCount?: number
+    maxResubmitCount?: number
+    syncStatus?: string
+    waitingMinutes?: number
+  }
+
+  type PictureReviewTodoPageVO = {
+    total?: number
+    current?: number
+    pageSize?: number
+    summary?: API.PictureReviewSummaryVO
+    records?: API.PictureReviewTodoVO[]
   }
 }

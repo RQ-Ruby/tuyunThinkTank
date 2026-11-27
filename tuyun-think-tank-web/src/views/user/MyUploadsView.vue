@@ -20,8 +20,18 @@
       <a-empty v-if="!loading && dataList.length === 0" description="暂无上传图片" />
     </a-card>
 
-    <a-modal v-model:open="reviewModalOpen" title="审核意见" :footer="null" width="680">
+    <a-modal v-model:open="reviewModalOpen" title="审批进度" :footer="null" width="880">
       <a-spin :spinning="reviewLoading">
+        <ReviewWorkflowTimeline :workflow="reviewWorkflow" :loading="reviewLoading" compact />
+        <a-button
+          v-if="reviewWorkflow?.syncStatus === 'FAILED'"
+          style="margin: 12px 0 18px"
+          :loading="syncingWorkflow"
+          @click="syncWorkflow"
+        >
+          重新同步流程
+        </a-button>
+        <a-divider orientation="left">提交版本</a-divider>
         <a-empty v-if="!reviewLoading && reviewHistory.length === 0" description="暂无提交记录" />
         <a-table
           v-else
@@ -54,7 +64,15 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { listMyPictureVoByPageUsingPost, listPictureSubmissionsUsingGet } from '@/api/pictureController'
+import {
+  listMyPictureVoByPageUsingPost,
+  listPictureSubmissionsUsingGet,
+} from '@/api/pictureController'
+import {
+  getPictureReviewWorkflowUsingGet,
+  syncPictureReviewWorkflowUsingPost,
+} from '@/api/reviewWorkflowController'
+import ReviewWorkflowTimeline from '@/components/review/ReviewWorkflowTimeline.vue'
 import { message } from 'ant-design-vue'
 import PictureList from '@/components/PictureList.vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
@@ -72,6 +90,9 @@ const loading = ref(true)
 const reviewModalOpen = ref(false)
 const reviewLoading = ref(false)
 const reviewHistory = ref<API.PictureSubmissionVO[]>([])
+const reviewWorkflow = ref<API.PictureReviewWorkflowVO>()
+const selectedPictureId = ref<string | number>()
+const syncingWorkflow = ref(false)
 
 const reviewColumns = [
   { title: '提交版本', key: 'version', width: 100 },
@@ -115,17 +136,43 @@ const viewReview = async (picture: API.PictureVO) => {
   reviewModalOpen.value = true
   reviewLoading.value = true
   reviewHistory.value = []
+  reviewWorkflow.value = undefined
+  selectedPictureId.value = picture.id
   try {
-    const res = await listPictureSubmissionsUsingGet({ pictureId: picture.id as string })
-    if (res.data.code === 0) {
-      reviewHistory.value = res.data.data ?? []
+    const [historyRes, workflowRes] = await Promise.all([
+      listPictureSubmissionsUsingGet({ pictureId: picture.id as string }),
+      getPictureReviewWorkflowUsingGet({ pictureId: picture.id as string }),
+    ])
+    if (historyRes.data.code === 0) {
+      reviewHistory.value = historyRes.data.data ?? []
     } else {
-      message.error('获取审核意见失败：' + res.data.message)
+      message.error('获取审核意见失败：' + historyRes.data.message)
+    }
+    if (workflowRes.data.code === 0) {
+      reviewWorkflow.value = workflowRes.data.data
     }
   } catch {
-    message.error('获取审核意见失败')
+    message.error('获取审批进度失败')
   } finally {
     reviewLoading.value = false
+  }
+}
+
+const syncWorkflow = async () => {
+  if (!selectedPictureId.value) return
+  syncingWorkflow.value = true
+  try {
+    const res = await syncPictureReviewWorkflowUsingPost({ pictureId: selectedPictureId.value })
+    if (res.data.code === 0) {
+      reviewWorkflow.value = res.data.data
+      message.success('审批流程已同步')
+    } else {
+      message.error('同步失败：' + res.data.message)
+    }
+  } catch {
+    message.error('同步失败，请确认本地 Docker Flowable 已启动')
+  } finally {
+    syncingWorkflow.value = false
   }
 }
 

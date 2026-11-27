@@ -27,6 +27,7 @@ public class TuyunProperties {
     private RateLimit rateLimit = new RateLimit();
     private Ai ai = new Ai();
     private Agent agent = new Agent();
+    private Flowable flowable = new Flowable();
 
     @Data
     public static class Cors {
@@ -132,6 +133,20 @@ public class TuyunProperties {
         private long maxAttachmentSize = 20L * 1024 * 1024;
         private String attachmentDir = ".local/agent-uploads";
         private int confirmationTtlSeconds = 600;
+    }
+    @Data
+    public static class Flowable {
+        private boolean enabled = true;
+        private String baseUrl = "http://127.0.0.1:18080/flowable-rest/service";
+        private String username = "rest-admin";
+        private String password;
+        private String processDefinitionKey = "pictureApproval";
+        private String processDefinitionResource = "classpath:processes/picture-approval.bpmn20.xml";
+        private String processDefinitionName = "tuyun-picture-approval";
+        private int maxResubmitCount = 3;
+        private int connectTimeoutMs = 3000;
+        private int readTimeoutMs = 15000;
+        private boolean autoDeploy = true;
     }
     @Data
     public static class MultimodalEmbedding {

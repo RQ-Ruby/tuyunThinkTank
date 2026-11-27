@@ -21,11 +21,15 @@ import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureSubmissionService;
 import com.RQ.tuyunthinktank.service.PictureIndexSyncService;
 import com.RQ.tuyunthinktank.service.UserService;
+import com.RQ.tuyunthinktank.review.application.event.PictureReviewedEvent;
+import com.RQ.tuyunthinktank.review.application.event.PictureSubmittedEvent;
+import com.RQ.tuyunthinktank.review.application.service.PictureReviewWorkflowCoordinator;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,6 +69,12 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
     @Resource
     private PictureIndexSyncService pictureIndexSyncService;
 
+    @Resource
+    private PictureReviewWorkflowCoordinator pictureReviewWorkflowCoordinator;
+
+    @Resource
+    private ApplicationEventPublisher applicationEventPublisher;
+
     /**
      * name: 创建图片提交记录
      * description: 锁定图片行后分配递增轮次，并把旧待审记录标记为已替代
@@ -96,6 +106,7 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         }
         ThrowUtils.throwIf(StrUtil.isBlank(lockedPicture.getUrl()), ErrorCode.OPERATION_ERROR, "图片文件不能为空");
         ThrowUtils.throwIf(StrUtil.isBlank(lockedPicture.getName()), ErrorCode.OPERATION_ERROR, "图片名称不能为空");
+        pictureReviewWorkflowCoordinator.assertSubmissionAllowed(lockedPicture.getId());
 
         Date now = new Date();
         this.lambdaUpdate()
@@ -176,6 +187,9 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         ThrowUtils.throwIf(!saved, ErrorCode.OPERATION_ERROR, "提交记录保存失败");
         pictureIndexSyncService.enqueueAfterCommit(lockedPicture.getId(), lockedPicture.getRevision(),
                 PictureIndexSyncService.allTargets());
+        applicationEventPublisher.publishEvent(new PictureSubmittedEvent(
+                lockedPicture.getId(), submission.getId(), submission.getVersion(), submission.getSubmittedBy(),
+                submission.getRiskLevel(), autoPass, submission.getSubmittedAt()));
         return submission;
     }
 
@@ -242,6 +256,9 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         ThrowUtils.throwIf(updatedPicture != 1, ErrorCode.OPERATION_ERROR, "图片审核状态更新失败");
         pictureIndexSyncService.enqueueAfterCommit(picture.getId(), picture.getRevision(),
                 PictureIndexSyncService.allTargets());
+        applicationEventPublisher.publishEvent(new PictureReviewedEvent(
+                picture.getId(), submission.getId(), submission.getVersion(), reviewer.getId(), reviewStatus,
+                reviewMessage, reviewRequest.getTaskId(), now));
     }
 
     @Override
