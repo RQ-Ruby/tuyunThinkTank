@@ -30,14 +30,14 @@ public class PictureVectorProperties {
     private String password;
 
     /**
-     * 文本向量维度。
+     * 多模态向量维度。
      */
     private int dimensions = 1536;
 
     /**
      * 向量模型版本标识。
      */
-    private String modelVersion = "vision-description+text-embedding-v4";
+    private String modelVersion = "qwen3-vl-embedding";
 
     /**
      * 是否启用向量索引。没有部署 pgvector 时保持 false。

@@ -114,7 +114,7 @@ public class PictureVectorService {
     }
 
     /**
-     * 按文本向量检索候选。
+     * 按多模态查询向量检索候选。
      *
      * @param text        查询文本
      * @param limit       候选数量

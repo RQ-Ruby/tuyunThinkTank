@@ -6,10 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 图片描述向量化结果。
+ * 图片像素多模态向量化结果。
  *
- * <p>这里的向量是“视觉模型生成的中文画面描述 + 图片元数据”的文本向量，
- * 不是像素级多模态向量。</p>
+ * <p>这里的向量由 qwen3-vl-embedding 直接编码图片像素和文字查询，
+ * 图片与中文查询共享同一个多模态向量空间。</p>
  */
 @Data
 public class PictureEmbeddingResult {
@@ -30,7 +30,7 @@ public class PictureEmbeddingResult {
     private String modelVersion;
 
     /**
-     * 视觉模型生成的画面描述。
+     * 兼容字段：旧版本保存的画面描述，像素级模型不再依赖该字段。
      */
     private String description;
 

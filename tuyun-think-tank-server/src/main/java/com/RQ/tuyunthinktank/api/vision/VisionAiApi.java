@@ -94,8 +94,30 @@ public class VisionAiApi {
 
     private String callVisionModel(String imageUrl, String prompt, int maxTokens) {
         validateImageUrl(imageUrl);
-        TuyunProperties.Chat chat = tuyunProperties.getAi().getChat();
-        if (StrUtil.isBlank(chat.getApiKey()) || StrUtil.isBlank(chat.getBaseUrl())) {
+        TuyunProperties.Chat primary = tuyunProperties.getAi().getChat();
+        try {
+            return callVisionModelWith(primary.getBaseUrl(), primary.getApiKey(), primary.getModel(),
+                    imageUrl, prompt, maxTokens);
+        } catch (BusinessException primaryError) {
+            log.warn("DeepSeek 视觉中转站调用失败，尝试阿里云百炼视觉模型: {}", primaryError.getMessage());
+            TuyunProperties.VisionFallback fallback = tuyunProperties.getAi().getVisionFallback();
+            if (fallback == null || StrUtil.isBlank(fallback.getBaseUrl())
+                    || StrUtil.isBlank(fallback.getApiKey()) || StrUtil.isBlank(fallback.getModel())) {
+                throw primaryError;
+            }
+            try {
+                return callVisionModelWith(fallback.getBaseUrl(), fallback.getApiKey(), fallback.getModel(),
+                        imageUrl, prompt, maxTokens);
+            } catch (BusinessException fallbackError) {
+                log.error("阿里云百炼视觉模型也调用失败: {}", fallbackError.getMessage());
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片分析失败");
+            }
+        }
+    }
+
+    private String callVisionModelWith(String baseUrl, String apiKey, String model,
+                                       String imageUrl, String prompt, int maxTokens) {
+        if (StrUtil.isBlank(apiKey) || StrUtil.isBlank(baseUrl) || StrUtil.isBlank(model)) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 服务未配置");
         }
 
@@ -110,20 +132,20 @@ public class VisionAiApi {
         message.put("content", List.of(textPart, imagePart));
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", chat.getModel());
+        body.put("model", model);
         body.put("messages", List.of(message));
         body.put("max_tokens", maxTokens);
         body.put("temperature", 0.1D);
 
-        String endpoint = StrUtil.removeSuffix(chat.getBaseUrl(), "/") + "/chat/completions";
+        String endpoint = StrUtil.removeSuffix(baseUrl, "/") + "/chat/completions";
         try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + chat.getApiKey())
+                .header(Header.AUTHORIZATION, "Bearer " + apiKey)
                 .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
                 .body(JSONUtil.toJsonStr(body))
                 .timeout(60000)
                 .execute()) {
             if (!response.isOk()) {
-                log.error("视觉模型调用失败，status={}, body={}", response.getStatus(), response.body());
+                log.error("视觉模型调用失败，model={}, status={}", model, response.getStatus());
                 throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片分析失败");
             }
             JSONObject root = JSONUtil.parseObj(response.body());
@@ -140,7 +162,7 @@ public class VisionAiApi {
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
-            log.error("视觉模型请求异常", e);
+            log.error("视觉模型请求异常，model={}", model, e);
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片分析失败");
         }
     }

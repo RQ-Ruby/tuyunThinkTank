@@ -31,7 +31,9 @@ public class TuyunProperties {
     public static class Cors {
         private List<String> allowedOriginPatterns = Arrays.asList(
                 "http://localhost:5173",
-                "http://127.0.0.1:5173"
+                "http://127.0.0.1:5173",
+                "http://localhost:5174",
+                "http://127.0.0.1:5174"
         );
         private boolean allowCredentials = true;
     }
@@ -41,7 +43,9 @@ public class TuyunProperties {
         private String path = "/ws/picture/edit";
         private List<String> allowedOrigins = Arrays.asList(
                 "http://localhost:5173",
-                "http://127.0.0.1:5173"
+                "http://127.0.0.1:5173",
+                "http://localhost:5174",
+                "http://127.0.0.1:5174"
         );
         private int disruptorBufferSize = 1024 * 256;
     }
@@ -89,6 +93,8 @@ public class TuyunProperties {
     public static class Ai {
         private Chat chat = new Chat();
         private Embedding embedding = new Embedding();
+        private MultimodalEmbedding multimodalEmbedding = new MultimodalEmbedding();
+        private VisionFallback visionFallback = new VisionFallback();
         private OutPainting outPainting = new OutPainting();
     }
 
@@ -108,6 +114,21 @@ public class TuyunProperties {
         private String apiKey;
         private String model = "text-embedding-v4";
         private int dimensions = 1536;
+    }
+
+    @Data
+    public static class MultimodalEmbedding {
+        private String baseUrl = "https://dashscope.aliyuncs.com/api/v1";
+        private String apiKey;
+        private String model = "qwen3-vl-embedding";
+        private int dimensions = 1536;
+    }
+
+    @Data
+    public static class VisionFallback {
+        private String baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1";
+        private String apiKey;
+        private String model = "qwen3-vl-plus";
     }
 
     @Data
