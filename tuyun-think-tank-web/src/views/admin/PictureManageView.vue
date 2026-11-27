@@ -9,6 +9,13 @@
       <a-space wrap>
         <a-button type="primary" href="/add_picture" target="_blank">创建图片</a-button>
         <a-button href="/add_picture/batch" target="_blank">批量创建</a-button>
+        <a-input-search
+          v-model:value="workflowIdInput"
+          placeholder="按申请编号查看"
+          enter-button="查看流程"
+          class="workflow-id-search"
+          @search="openWorkflowById"
+        />
       </a-space>
     </div>
 
@@ -312,6 +319,7 @@ import {
   listPictureSubmissionsUsingGet,
 } from '@/api/pictureController'
 import {
+  getPictureReviewWorkflowByIdUsingGet,
   getPictureReviewWorkflowUsingGet,
   getReviewWorkflowSummaryUsingGet,
   syncPictureReviewWorkflowUsingPost,
@@ -348,6 +356,7 @@ const submissionLoading = ref(false)
 const reviewWorkflow = ref<API.PictureReviewWorkflowVO>()
 const reviewSummary = ref<API.PictureReviewSummaryVO>({})
 const summaryLoading = ref(false)
+const workflowIdInput = ref('')
 const drawerTab = ref('workflow')
 const syncingWorkflow = ref(false)
 const reviewing = ref(false)
@@ -522,6 +531,41 @@ const openSubmissionDrawer = async (record: API.Picture) => {
   }
 }
 
+const openWorkflowById = async () => {
+  const workflowId = workflowIdInput.value.trim()
+  if (!/^\d+$/.test(workflowId)) {
+    message.warning('请输入数字申请编号')
+    return
+  }
+  submissionLoading.value = true
+  try {
+    const workflowRes = await getPictureReviewWorkflowByIdUsingGet({ workflowId })
+    if (workflowRes.data.code !== 0 || !workflowRes.data.data?.pictureId) {
+      message.error('未找到对应的审批流程')
+      return
+    }
+    const workflow = workflowRes.data.data
+    const pictureId = workflow.pictureId
+    if (!pictureId) return
+    reviewWorkflow.value = workflow
+    selectedPicture.value = {
+      id: pictureId,
+      name: workflow.pictureName,
+      url: workflow.pictureUrl,
+      thumbnailUrl: workflow.thumbnailUrl,
+    } as API.Picture
+    drawerTab.value = 'workflow'
+    submissionDrawerOpen.value = true
+    reviewForm.reviewMessage = ''
+    const historyRes = await listPictureSubmissionsUsingGet({ pictureId })
+    submissions.value = historyRes.data.code === 0 ? (historyRes.data.data ?? []) : []
+  } catch {
+    message.error('查询审批流程失败')
+  } finally {
+    submissionLoading.value = false
+  }
+}
+
 const syncWorkflow = async () => {
   if (!selectedPicture.value?.id) return
   syncingWorkflow.value = true
@@ -645,6 +689,10 @@ onMounted(() => {
 
 .sync-workflow-button {
   margin-top: 14px;
+}
+
+.workflow-id-search {
+  width: 220px;
 }
 
 .filter-card,

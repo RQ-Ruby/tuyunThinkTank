@@ -16,6 +16,20 @@ export async function getPictureReviewWorkflowUsingGet(
   )
 }
 
+/** getPictureReviewWorkflowById GET /api/review/workflow/id/{workflowId} */
+export async function getPictureReviewWorkflowByIdUsingGet(
+  params: { workflowId: string | number },
+  options?: { [key: string]: any },
+) {
+  return request<API.BaseResponsePictureReviewWorkflowVO_>(
+    '/api/review/workflow/id/' + params.workflowId,
+    {
+      method: 'GET',
+      ...(options || {}),
+    },
+  )
+}
+
 /** syncPictureReviewWorkflow POST /api/review/workflow/picture/{pictureId}/sync */
 export async function syncPictureReviewWorkflowUsingPost(
   params: { pictureId: string | number },

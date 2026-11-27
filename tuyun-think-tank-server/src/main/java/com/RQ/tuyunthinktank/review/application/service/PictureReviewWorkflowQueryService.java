@@ -54,12 +54,24 @@ public class PictureReviewWorkflowQueryService {
     private final TuyunProperties properties;
 
     public PictureReviewWorkflowVO getDetail(Long pictureId, boolean admin) {
-        Picture picture = pictureMapper.selectById(pictureId);
-        List<PictureSubmission> submissions = listSubmissions(pictureId);
         PictureReviewWorkflow workflow = workflowCoordinator.findActiveWorkflow(pictureId);
         if (workflow == null) {
             workflow = workflowCoordinator.findLatestWorkflow(pictureId);
         }
+        return buildDetail(pictureId, admin, workflow);
+    }
+
+    public PictureReviewWorkflowVO getDetailByWorkflowId(Long workflowId, boolean admin) {
+        PictureReviewWorkflow workflow = workflowMapper.selectById(workflowId);
+        if (workflow == null) {
+            return null;
+        }
+        return buildDetail(workflow.getPictureId(), admin, workflow);
+    }
+
+    private PictureReviewWorkflowVO buildDetail(Long pictureId, boolean admin, PictureReviewWorkflow workflow) {
+        Picture picture = pictureMapper.selectById(pictureId);
+        List<PictureSubmission> submissions = listSubmissions(pictureId);
         PictureReviewWorkflowVO vo = new PictureReviewWorkflowVO();
         vo.setPictureId(pictureId);
         if (picture != null) {

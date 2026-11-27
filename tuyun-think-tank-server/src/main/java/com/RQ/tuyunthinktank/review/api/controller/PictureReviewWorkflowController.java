@@ -50,6 +50,15 @@ public class PictureReviewWorkflowController {
         return ResultUtils.success(workflowQueryService.getDetail(pictureId, admin));
     }
 
+    @GetMapping("/id/{workflowId}")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    public BaseResponse<PictureReviewWorkflowVO> getWorkflowById(@PathVariable Long workflowId) {
+        ThrowUtils.throwIf(workflowId == null || workflowId <= 0, ErrorCode.PARAMS_ERROR, "申请编号非法");
+        PictureReviewWorkflowVO workflow = workflowQueryService.getDetailByWorkflowId(workflowId, true);
+        ThrowUtils.throwIf(workflow == null, ErrorCode.NOT_FOUND_ERROR, "审批流程不存在");
+        return ResultUtils.success(workflow);
+    }
+
     @PostMapping("/picture/{pictureId}/sync")
     public BaseResponse<PictureReviewWorkflowVO> syncPictureWorkflow(@PathVariable Long pictureId,
                                                                     HttpServletRequest request) {
