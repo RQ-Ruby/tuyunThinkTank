@@ -104,5 +104,30 @@ public class PictureSubmissionVO implements Serializable {
      */
     private String reviewMessage;
 
+    /**
+     * 内容风险级别
+     */
+    private String riskLevel;
+
+    /**
+     * 内容安全检测状态
+     */
+    private Integer detectionStatus;
+
+    /**
+     * 内容安全检测原因
+     */
+    private String detectionReason;
+
+    /**
+     * 内容安全检测时间
+     */
+    private Date detectionAt;
+
+    /**
+     * 是否由 AI 自动初审通过
+     */
+    private Integer autoReviewed;
+
     private static final long serialVersionUID = 1L;
 }

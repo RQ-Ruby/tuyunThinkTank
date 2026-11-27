@@ -142,6 +142,31 @@ public class Picture {
      */
     private Integer revision;
 
+    /**
+     * 最近一次内容风险级别：LOW/MEDIUM/HIGH/UNKNOWN
+     */
+    private String riskLevel;
+
+    /**
+     * 内容安全检测状态：0-未检测; 1-检测成功; 2-检测失败
+     */
+    private Integer detectionStatus;
+
+    /**
+     * 内容安全检测原因
+     */
+    private String detectionReason;
+
+    /**
+     * 内容安全检测时间
+     */
+    private Date detectionAt;
+
+    /**
+     * 是否由 AI 自动初审通过：0-否; 1-是
+     */
+    private Integer autoReviewed;
+
 
     //    序列化版本号，防止反序列化时出现错误
     @TableField(exist = false)

@@ -26,7 +26,11 @@
               <span
                 v-else-if="showStatus && picture.reviewStatus === 2"
                 class="status-pill status-reject"
-              >已退回</span>
+              >已拒绝</span>
+              <span
+                v-else-if="showStatus && picture.reviewStatus === 3"
+                class="status-pill status-return"
+              >退回修改</span>
             </div>
           </template>
 
@@ -44,6 +48,18 @@
                 {{ tag }}
               </a-tag>
             </div>
+            <div
+              v-if="showReviewActions && (picture.reviewStatus === 2 || picture.reviewStatus === 3)"
+              class="review-actions"
+              @click.stop
+            >
+              <a-button type="link" size="small" @click="emit('viewReview', picture)">
+                查看意见
+              </a-button>
+              <a-button type="link" size="small" @click="emit('editPicture', picture)">
+                修改并重提
+              </a-button>
+            </div>
           </div>
         </a-card>
       </a-list-item>
@@ -58,9 +74,14 @@ interface Props {
   dataList: API.PictureVO[]
   loading: boolean
   showStatus?: boolean
+  showReviewActions?: boolean
 }
 
 defineProps<Props>()
+const emit = defineEmits<{
+  viewReview: [picture: API.PictureVO]
+  editPicture: [picture: API.PictureVO]
+}>()
 
 const router = useRouter()
 
@@ -145,6 +166,10 @@ const doPicture = (picture: API.PictureVO) => {
   background: rgba(239, 68, 68, 0.9);
 }
 
+.status-return {
+  background: rgba(249, 115, 22, 0.9);
+}
+
 .picture-copy {
   display: flex;
   flex-direction: column;
@@ -209,6 +234,15 @@ const doPicture = (picture: API.PictureVO) => {
   border: 0;
   border-radius: 999px;
   background: #f2f6fb;
+}
+
+.review-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #eef2f7;
 }
 
 @media (max-width: 768px) {

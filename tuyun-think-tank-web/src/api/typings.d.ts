@@ -101,6 +101,12 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponsePictureRecognitionVO_ = {
+    code?: number
+    data?: PictureRecognitionVO
+    message?: string
+  }
+
   type BaseResponseSpace_ = {
     code?: number
     data?: Space
@@ -297,6 +303,11 @@ declare namespace API {
     reviewTime?: string
     reviewerId?: string
     revision?: number
+    riskLevel?: string
+    detectionStatus?: number
+    detectionReason?: string
+    detectionAt?: string
+    autoReviewed?: number
     spaceId?: string
     spaceType?: string
     tags?: string
@@ -339,6 +350,8 @@ declare namespace API {
     reviewMessage?: string
     reviewStatus?: number
     reviewerId?: string
+    riskLevel?: string
+    detectionStatus?: number
     searchText?: string
     sortField?: string
     sortOrder?: string
@@ -397,6 +410,11 @@ declare namespace API {
     reviewMessage?: string
     reviewStatus?: number
     revision?: number
+    riskLevel?: string
+    detectionStatus?: number
+    detectionReason?: string
+    detectionAt?: string
+    autoReviewed?: number
     spaceId?: string
     tags?: string[]
     thumbnailUrl?: string
@@ -425,6 +443,22 @@ declare namespace API {
     reviewerName?: string
     reviewedAt?: string
     reviewMessage?: string
+    riskLevel?: string
+    detectionStatus?: number
+    detectionReason?: string
+    detectionAt?: string
+    autoReviewed?: number
+  }
+
+  type PictureRecognitionVO = {
+    description?: string
+    tags?: string[]
+    category?: string
+  }
+
+  type PictureRecognizeRequest = {
+    pictureId?: string
+    url?: string
   }
 
   type Space = {

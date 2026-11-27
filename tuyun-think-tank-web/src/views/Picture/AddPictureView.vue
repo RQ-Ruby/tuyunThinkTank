@@ -36,7 +36,8 @@
       <a-tag v-if="picture.isDraft === 1" color="orange">草稿</a-tag>
       <a-tag v-else-if="picture.reviewStatus === 0" color="orange">待审核</a-tag>
       <a-tag v-else-if="picture.reviewStatus === 1" color="green">已通过</a-tag>
-      <a-tag v-else-if="picture.reviewStatus === 2" color="red">已退回</a-tag>
+      <a-tag v-else-if="picture.reviewStatus === 2" color="red">已拒绝</a-tag>
+      <a-tag v-else-if="picture.reviewStatus === 3" color="volcano">退回修改</a-tag>
       <span v-if="picture.reviewMessage" class="review-message">{{ picture.reviewMessage }}</span>
     </a-space>
     <a-button v-if="canEditPicture" :icon="h(EditOutlined)" @click="doEditPicture">编辑图片</a-button>
@@ -45,6 +46,12 @@
     <a-button v-if="canEditPicture" type="primary" @click="doImageOut">AI扩图</a-button>
     <a-form layout="vertical" v-if="picture" :model="pictureForm">
 <!--      name属性用于标识表单元素的名称，在提交表单时会被提交到服务器-->
+      <a-form-item>
+        <a-space>
+          <a-button :loading="recognizing" @click="handleRecognize">识别图片</a-button>
+          <span class="recognize-hint">一次生成简介和候选标签，结果确认后再写入表单</span>
+        </a-space>
+      </a-form-item>
       <a-form-item label="名称" name="name">
         <a-input v-model:value="pictureForm.name" placeholder="请输入名称" />
       </a-form-item>
@@ -80,6 +87,30 @@
         </a-space>
       </a-form-item>
     </a-form>
+
+    <a-modal
+      v-model:open="recognizeModalOpen"
+      title="AI 识别结果"
+      ok-text="采用识别结果"
+      cancel-text="保留原内容"
+      @ok="applyRecognition"
+    >
+      <a-alert
+        v-if="hasHandwrittenContent"
+        type="warning"
+        show-icon
+        message="当前已有手写简介或标签，采用后会覆盖；你可以先在下方修改候选结果。"
+        style="margin-bottom: 16px"
+      />
+      <a-form layout="vertical">
+        <a-form-item label="简介">
+          <a-textarea v-model:value="recognizeForm.description" :rows="3" />
+        </a-form-item>
+        <a-form-item label="候选标签">
+          <a-select v-model:value="recognizeForm.tags" mode="tags" placeholder="可删除或补充标签" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
@@ -88,7 +119,12 @@ import PictureUpload from '@/components/PictureUpload.vue'
 import { computed, h, onMounted, reactive, ref } from 'vue'
 // 正确导入语句应为：
 import { useRoute, useRouter } from 'vue-router'
-import { editPictureUsingPost, getPictureVoByIdUsingGet, listPictureTagCategoryUsingGet } from '@/api/pictureController'
+import {
+  editPictureUsingPost,
+  getPictureVoByIdUsingGet,
+  listPictureTagCategoryUsingGet,
+  recognizePictureUsingPost,
+} from '@/api/pictureController'
 import { getSpaceVoByIdUsingGet } from '@/api/spaceController'
 import { message } from 'ant-design-vue'
 import UrlPictureUpload from '@/components/UrlPictureUpload.vue'
@@ -126,6 +162,16 @@ const picture = ref<API.PictureVO>()
  */
 const space = ref<API.SpaceVO>()
 const saving = ref(false)
+const recognizing = ref(false)
+const recognizeModalOpen = ref(false)
+const recognizeForm = reactive<{ description: string; tags: string[] }>({
+  description: '',
+  tags: [],
+})
+
+const hasHandwrittenContent = computed(() => {
+  return Boolean(pictureForm.introduction?.trim() || pictureForm.tags?.length)
+})
 
 const canEditPicture = computed(() => {
   const currentPicture = picture.value
@@ -138,6 +184,35 @@ const canEditPicture = computed(() => {
   const permissionList = currentPicture.permissionList ?? space.value?.permissionList ?? []
   return permissionList.includes('picture:edit')
 })
+
+// 识别结果先进入独立模态框，只有作者点击采用后才覆盖现有表单
+const handleRecognize = async () => {
+  if (!picture.value?.url || recognizing.value) {
+    return
+  }
+  recognizing.value = true
+  try {
+    const res = await recognizePictureUsingPost({ pictureId: picture.value.id, url: picture.value.url })
+    if (res.data.code === 0 && res.data.data) {
+      recognizeForm.description = res.data.data.description ?? ''
+      recognizeForm.tags = [...(res.data.data.tags ?? [])]
+      recognizeModalOpen.value = true
+    } else {
+      message.error('图片识别失败：' + res.data.message)
+    }
+  } catch (error: any) {
+    message.error('图片识别失败：' + error.message)
+  } finally {
+    recognizing.value = false
+  }
+}
+
+const applyRecognition = () => {
+  pictureForm.introduction = recognizeForm.description
+  pictureForm.tags = [...recognizeForm.tags]
+  recognizeModalOpen.value = false
+  message.success('已采用识别结果，可继续修改后保存')
+}
 /*
  * 上传成功后返回的图片，以及回显图片名称
  */
@@ -337,6 +412,11 @@ h2 {
   -webkit-background-clip: text;
   color: transparent;
   text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+}
+
+.recognize-hint {
+  color: #7d899c;
+  font-size: 12px;
 }
 
 #addPicturePage {

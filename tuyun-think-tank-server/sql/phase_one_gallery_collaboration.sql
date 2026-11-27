@@ -10,7 +10,7 @@ CREATE TABLE `picture_submission` (
   `requestId` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交幂等键',
   `version` int NOT NULL COMMENT '提交轮次',
   `pictureRevision` int NOT NULL COMMENT '提交时的图片修订号',
-  `status` int NOT NULL DEFAULT 0 COMMENT '状态：0-待审核; 1-通过; 2-拒绝; 3-已被新提交替代',
+  `status` int NOT NULL DEFAULT 0 COMMENT '状态：0-待审核; 1-通过; 2-拒绝; 3-已被新提交替代; 4-退回修改',
   `snapshotName` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交时图片名称快照',
   `snapshotUrl` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交时图片地址快照',
   `snapshotIntroduction` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '提交时简介快照',

@@ -394,6 +394,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         Long spaceId = pictureQueryRequest.getSpaceId();
         boolean nullSpaceId = pictureQueryRequest.isNullSpaceId();
         Integer isDraft = pictureQueryRequest.getIsDraft();
+        String riskLevel = pictureQueryRequest.getRiskLevel();
+        Integer detectionStatus = pictureQueryRequest.getDetectionStatus();
 
         // 多字段联合搜索：在名称和简介字段中进行模糊查询
         if (StrUtil.isNotBlank(searchText)) {
@@ -421,6 +423,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         queryWrapper.eq(ObjUtil.isNotEmpty(picScale), "picScale", picScale);  // 图片比例
         queryWrapper.eq(ObjUtil.isNotEmpty(spaceId), "spaceId", spaceId);
         queryWrapper.isNull(nullSpaceId, "spaceId");
+        queryWrapper.eq(StrUtil.isNotBlank(riskLevel), "riskLevel", riskLevel);
+        queryWrapper.eq(ObjUtil.isNotEmpty(detectionStatus), "detectionStatus", detectionStatus);
         if (ObjUtil.isNotEmpty(isDraft)) {
             if (Integer.valueOf(0).equals(isDraft)) {
                 queryWrapper.and(qw -> qw.eq("isDraft", 0).or().isNull("isDraft"));

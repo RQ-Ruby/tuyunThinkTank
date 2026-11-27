@@ -99,5 +99,30 @@ public class PictureSubmission implements Serializable {
      */
     private String reviewMessage;
 
+    /**
+     * 内容风险级别：LOW/MEDIUM/HIGH/UNKNOWN
+     */
+    private String riskLevel;
+
+    /**
+     * 内容安全检测状态：0-未检测; 1-检测成功; 2-检测失败
+     */
+    private Integer detectionStatus;
+
+    /**
+     * 内容安全检测原因
+     */
+    private String detectionReason;
+
+    /**
+     * 内容安全检测时间
+     */
+    private Date detectionAt;
+
+    /**
+     * 是否由 AI 自动初审通过：0-否; 1-是
+     */
+    private Integer autoReviewed;
+
     private static final long serialVersionUID = 1L;
 }

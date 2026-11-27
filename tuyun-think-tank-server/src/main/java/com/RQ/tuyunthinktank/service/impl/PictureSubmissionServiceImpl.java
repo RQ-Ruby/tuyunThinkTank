@@ -2,6 +2,8 @@ package com.RQ.tuyunthinktank.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import com.RQ.tuyunthinktank.api.vision.VisionAiApi;
+import com.RQ.tuyunthinktank.api.vision.model.PictureSafetyResult;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import com.RQ.tuyunthinktank.mapper.PictureMapper;
@@ -11,6 +13,8 @@ import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.PictureSubmission;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.PictureReviewStatusEnum;
+import com.RQ.tuyunthinktank.model.enums.PictureDetectionStatusEnum;
+import com.RQ.tuyunthinktank.model.enums.PictureRiskLevelEnum;
 import com.RQ.tuyunthinktank.model.enums.PictureSubmissionStatusEnum;
 import com.RQ.tuyunthinktank.model.vo.PictureSubmissionVO;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
@@ -19,6 +23,7 @@ import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +44,7 @@ import java.util.stream.Collectors;
  * @author richdu
  * @date 2026/11/27 15:34
  */
+@Slf4j
 @Service
 public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionMapper, PictureSubmission>
         implements PictureSubmissionService {
@@ -51,6 +57,9 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private VisionAiApi visionAiApi;
 
     /**
      * name: 创建图片提交记录
@@ -113,23 +122,47 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         submission.setSubmittedBy(submitter.getId());
         submission.setSubmittedAt(now);
 
+        String riskLevel = PictureRiskLevelEnum.UNKNOWN.getValue();
+        int detectionStatus = PictureDetectionStatusEnum.FAILED.getValue();
+        String detectionReason = "AI 安全检测失败，已转人工审核";
+        boolean autoPass = false;
+        try {
+            PictureSafetyResult safetyResult = visionAiApi.detectPictureSafety(lockedPicture.getUrl());
+            riskLevel = safetyResult.getRiskLevel();
+            detectionStatus = PictureDetectionStatusEnum.SUCCESS.getValue();
+            detectionReason = safetyResult.getRiskReason();
+            autoPass = PictureRiskLevelEnum.LOW.getValue().equals(riskLevel);
+        } catch (Exception e) {
+            log.warn("图片安全检测失败，pictureId={}", lockedPicture.getId(), e);
+        }
+
+        submission.setRiskLevel(riskLevel);
+        submission.setDetectionStatus(detectionStatus);
+        submission.setDetectionReason(detectionReason);
+        submission.setDetectionAt(now);
+        submission.setAutoReviewed(autoPass ? 1 : 0);
+
         LambdaUpdateWrapper<Picture> pictureUpdate = new LambdaUpdateWrapper<Picture>()
                 .eq(Picture::getId, lockedPicture.getId())
                 .set(Picture::getIsDraft, 0)
-                .set(Picture::getEditTime, now);
-        if (userService.isAdmin(submitter)) {
+                .set(Picture::getEditTime, now)
+                .set(Picture::getRiskLevel, riskLevel)
+                .set(Picture::getDetectionStatus, detectionStatus)
+                .set(Picture::getDetectionReason, detectionReason)
+                .set(Picture::getDetectionAt, now)
+                .set(Picture::getAutoReviewed, autoPass ? 1 : 0);
+        if (autoPass) {
             submission.setStatus(PictureSubmissionStatusEnum.PASS.getValue());
-            submission.setReviewerId(submitter.getId());
             submission.setReviewedAt(now);
-            submission.setReviewMessage("管理员提交并自动过审");
+            submission.setReviewMessage("AI 初审通过：" + StrUtil.blankToDefault(detectionReason, "未发现明显风险"));
             pictureUpdate.set(Picture::getReviewStatus, PictureReviewStatusEnum.PASS.getValue())
-                    .set(Picture::getReviewMessage, "管理员提交并自动过审")
-                    .set(Picture::getReviewerId, submitter.getId())
+                    .set(Picture::getReviewMessage, submission.getReviewMessage())
+                    .set(Picture::getReviewerId, null)
                     .set(Picture::getReviewTime, now);
         } else {
             submission.setStatus(PictureSubmissionStatusEnum.PENDING.getValue());
             pictureUpdate.set(Picture::getReviewStatus, PictureReviewStatusEnum.REVIEWING.getValue())
-                    .set(Picture::getReviewMessage, null)
+                    .set(Picture::getReviewMessage, detectionReason)
                     .set(Picture::getReviewerId, null)
                     .set(Picture::getReviewTime, null);
         }
@@ -156,8 +189,9 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
                 ErrorCode.PARAMS_ERROR, "提交记录 ID 不能为空");
         Integer reviewStatus = reviewRequest.getReviewStatus();
         ThrowUtils.throwIf(!Integer.valueOf(PictureReviewStatusEnum.PASS.getValue()).equals(reviewStatus)
-                        && !Integer.valueOf(PictureReviewStatusEnum.REJECT.getValue()).equals(reviewStatus),
-                ErrorCode.PARAMS_ERROR, "审核状态只能是通过或拒绝");
+                        && !Integer.valueOf(PictureReviewStatusEnum.REJECT.getValue()).equals(reviewStatus)
+                        && !Integer.valueOf(PictureReviewStatusEnum.RETURN.getValue()).equals(reviewStatus),
+                ErrorCode.PARAMS_ERROR, "审核状态只能是通过、退回或拒绝");
         String reviewMessage = StrUtil.blankToDefault(reviewRequest.getReviewMessage(), "审核完成");
         ThrowUtils.throwIf(reviewMessage.length() > 512, ErrorCode.PARAMS_ERROR, "审核意见不能超过 512 字");
 
@@ -181,7 +215,9 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
                 ErrorCode.OPERATION_ERROR, "图片已有新版本，本次审核未生效");
 
         Date now = new Date();
-        submission.setStatus(reviewStatus);
+        int submissionStatus = PictureReviewStatusEnum.RETURN.getValue() == reviewStatus
+                ? PictureSubmissionStatusEnum.RETURN.getValue() : reviewStatus;
+        submission.setStatus(submissionStatus);
         submission.setReviewerId(reviewer.getId());
         submission.setReviewedAt(now);
         submission.setReviewMessage(reviewMessage);
@@ -191,6 +227,7 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         LambdaUpdateWrapper<Picture> pictureUpdate = new LambdaUpdateWrapper<Picture>()
                 .eq(Picture::getId, picture.getId())
                 .eq(Picture::getRevision, submission.getPictureRevision())
+                .set(Picture::getIsDraft, PictureReviewStatusEnum.PASS.getValue() == reviewStatus ? 0 : 1)
                 .set(Picture::getReviewStatus, reviewStatus)
                 .set(Picture::getReviewMessage, reviewMessage)
                 .set(Picture::getReviewerId, reviewer.getId())
@@ -231,7 +268,8 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         User submitter = userMap.get(submission.getSubmittedBy());
         User reviewer = userMap.get(submission.getReviewerId());
         vo.setSubmittedByName(submitter == null ? null : submitter.getUserName());
-        vo.setReviewerName(reviewer == null ? null : reviewer.getUserName());
+        vo.setReviewerName(Integer.valueOf(1).equals(submission.getAutoReviewed())
+                ? "AI 初审" : reviewer == null ? null : reviewer.getUserName());
         return vo;
     }
 

@@ -33,6 +33,27 @@
             allow-clear
           />
         </a-form-item>
+        <a-form-item label="空间 ID" name="spaceId">
+          <a-input v-model:value="searchParams.spaceId" placeholder="按空间筛选" allow-clear />
+        </a-form-item>
+        <a-form-item label="风险级别" name="riskLevel">
+          <a-select
+            v-model:value="searchParams.riskLevel"
+            :options="RISK_LEVEL_OPTIONS"
+            placeholder="请选择风险级别"
+            class="filter-select"
+            allow-clear
+          />
+        </a-form-item>
+        <a-form-item label="检测状态" name="detectionStatus">
+          <a-select
+            v-model:value="searchParams.detectionStatus"
+            :options="DETECTION_STATUS_OPTIONS"
+            placeholder="请选择检测状态"
+            class="filter-select"
+            allow-clear
+          />
+        </a-form-item>
         <a-form-item label="审核状态" name="reviewStatus">
           <a-select
             v-model:value="searchParams.reviewStatus"
@@ -51,14 +72,14 @@
     <a-card :bordered="false" class="table-card">
       <div class="table-summary">
         <span>共 <strong>{{ total }}</strong> 张图片</span>
-        <span>状态说明：待审核 / 通过 / 拒绝</span>
+        <span>状态说明：待审核 / 通过 / 退回修改 / 拒绝</span>
       </div>
 
       <a-table
         :columns="columns"
         :data-source="dataList"
         :pagination="paging"
-        :scroll="{ x: 1050 }"
+        :scroll="{ x: 1280 }"
         row-key="id"
         class="picture-table"
         @change="doTableChange"
@@ -103,6 +124,16 @@
             </div>
           </template>
 
+          <template v-else-if="column.key === 'riskInfo'">
+            <div class="risk-cell">
+              <a-tag :color="getRiskColor(record.riskLevel)">
+                {{ PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN'] ?? '未检测' }}
+              </a-tag>
+              <span>{{ PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0] }}</span>
+              <small v-if="record.detectionReason">{{ record.detectionReason }}</small>
+            </div>
+          </template>
+
           <template v-else-if="column.key === 'createTime'">
             <div class="time-cell">
               <strong>{{ dayjs(record.createTime).format('YYYY-MM-DD') }}</strong>
@@ -135,6 +166,24 @@
       width="760"
     >
       <a-spin :spinning="submissionLoading">
+        <a-card v-if="pendingSubmission" title="当前待审提交" size="small" style="margin-bottom: 20px">
+          <a-space align="start" :size="16">
+            <a-image :src="selectedPicture?.url" :width="120" :height="88" />
+            <div class="current-submission-copy">
+              <strong>{{ selectedPicture?.name }}</strong>
+              <div>第 {{ pendingSubmission.version }} 次提交 · {{ pendingSubmission.submittedByName }}</div>
+              <div>{{ selectedPicture?.introduction || '暂无简介' }}</div>
+              <div>标签：{{ parseTags(selectedPicture?.tags).join('、') || '-' }}</div>
+              <div>
+                检测：{{ PICTURE_RISK_LEVEL_MAP[pendingSubmission.riskLevel ?? 'UNKNOWN'] }} ·
+                {{ PICTURE_DETECTION_STATUS_MAP[pendingSubmission.detectionStatus ?? 0] }}
+              </div>
+              <div v-if="pendingSubmission.detectionReason" class="risk-reason">
+                原因：{{ pendingSubmission.detectionReason }}
+              </div>
+            </div>
+          </a-space>
+        </a-card>
         <a-empty v-if="!submissionLoading && submissions.length === 0" description="暂无提交记录" />
         <a-table
           v-else
@@ -160,6 +209,13 @@
               <div>{{ record.reviewerName || '-' }}</div>
               <small>{{ record.reviewMessage || '-' }}</small>
             </template>
+            <template v-else-if="column.key === 'riskInfo'">
+              <div>{{ PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN'] }}</div>
+              <small>
+                {{ PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0] }}
+                {{ record.detectionReason || '' }}
+              </small>
+            </template>
           </template>
         </a-table>
 
@@ -172,8 +228,11 @@
               <a-button type="primary" :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.PASS)">
                 通过
               </a-button>
+              <a-button :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.RETURN)">
+                退回修改
+              </a-button>
               <a-button danger :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.REJECT)">
-                退回
+                拒绝
               </a-button>
             </a-space>
           </a-form>
@@ -197,6 +256,9 @@ import {
   PIC_REVIEW_STATUS_ENUM,
   PIC_REVIEW_STATUS_MAP,
   PIC_REVIEW_STATUS_OPTIONS,
+  PICTURE_DETECTION_STATUS_MAP,
+  PICTURE_RISK_LEVEL_ENUM,
+  PICTURE_RISK_LEVEL_MAP,
   PICTURE_SUBMISSION_STATUS_MAP,
 } from '@/constants/picyure'
 import { formatSize } from '@/util'
@@ -206,6 +268,7 @@ const columns = [
   { title: '分类 / 标签', key: 'category', width: 180 },
   { title: '图片信息', key: 'picInfo', width: 150 },
   { title: '审核状态', key: 'reviewInfo', width: 150 },
+  { title: '风险 / 检测', key: 'riskInfo', width: 210 },
   { title: '创建时间', key: 'createTime', width: 130 },
   { title: '操作', key: 'action', width: 220, fixed: 'right' as const },
 ]
@@ -225,7 +288,18 @@ const submissionColumns = [
   { title: '提交人', dataIndex: 'submittedByName', key: 'submittedByName', width: 120 },
   { title: '提交时间', key: 'submittedAt', width: 130 },
   { title: '审核人 / 意见', key: 'reviewInfo', width: 240 },
+  { title: '风险 / 检测', key: 'riskInfo', width: 190 },
 ]
+
+const RISK_LEVEL_OPTIONS = Object.values(PICTURE_RISK_LEVEL_ENUM).map((value) => ({
+  label: PICTURE_RISK_LEVEL_MAP[value],
+  value,
+}))
+
+const DETECTION_STATUS_OPTIONS = Object.entries(PICTURE_DETECTION_STATUS_MAP).map(([value, label]) => ({
+  label,
+  value: Number(value),
+}))
 
 const pendingSubmission = computed(() => submissions.value.find((item) => item.status === 0))
 
@@ -269,7 +343,15 @@ const parseTags = (tags?: string) => {
 const getReviewColor = (status?: number) => {
   if (status === PIC_REVIEW_STATUS_ENUM.PASS) return 'green'
   if (status === PIC_REVIEW_STATUS_ENUM.REJECT) return 'red'
+  if (status === PIC_REVIEW_STATUS_ENUM.RETURN) return 'volcano'
   return 'orange'
+}
+
+const getRiskColor = (riskLevel?: string) => {
+  if (riskLevel === PICTURE_RISK_LEVEL_ENUM.LOW) return 'green'
+  if (riskLevel === PICTURE_RISK_LEVEL_ENUM.MEDIUM) return 'orange'
+  if (riskLevel === PICTURE_RISK_LEVEL_ENUM.HIGH) return 'red'
+  return 'default'
 }
 
 const doSearch = () => {
@@ -298,6 +380,7 @@ const getSubmissionStatusColor = (status?: number) => {
   if (status === 1) return 'green'
   if (status === 2) return 'red'
   if (status === 3) return 'default'
+  if (status === 4) return 'volcano'
   return 'orange'
 }
 
@@ -339,7 +422,10 @@ const doReview = async (reviewStatus: number) => {
       reviewMessage: reviewForm.reviewMessage.trim(),
     })
     if (res.data.code === 0) {
-      message.success(reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? '审核通过' : '已退回')
+      const actionText = reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS
+        ? '审核通过'
+        : reviewStatus === PIC_REVIEW_STATUS_ENUM.RETURN ? '已退回修改' : '已拒绝'
+      message.success(actionText)
       await fetchData()
       if (selectedPicture.value) {
         await openSubmissionDrawer(selectedPicture.value)
@@ -550,6 +636,36 @@ onMounted(fetchData)
   color: #9aa5b5;
   font-size: 10px;
   white-space: nowrap;
+}
+
+.risk-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  color: #7d899c;
+  font-size: 11px;
+}
+
+.risk-cell small,
+.risk-reason {
+  max-width: 200px;
+  color: #8b96a8;
+  line-height: 1.45;
+}
+
+.current-submission-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  color: #647188;
+  font-size: 12px;
+}
+
+.current-submission-copy strong {
+  color: #26354d;
+  font-size: 15px;
 }
 
 .review-cell {

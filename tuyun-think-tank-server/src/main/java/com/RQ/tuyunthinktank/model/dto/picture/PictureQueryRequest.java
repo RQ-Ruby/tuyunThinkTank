@@ -102,6 +102,16 @@ public class PictureQueryRequest extends PageRequest implements Serializable {
      */
     private Integer isDraft;
 
+    /**
+     * 内容风险级别
+     */
+    private String riskLevel;
+
+    /**
+     * 内容安全检测状态
+     */
+    private Integer detectionStatus;
+
 
     private static final long serialVersionUID = 1L;
 }

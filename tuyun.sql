@@ -38,11 +38,16 @@ CREATE TABLE `picture`  (
   `editTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '编辑时间',
   `updateTime` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `isDelete` tinyint NOT NULL DEFAULT 0 COMMENT '是否删除',
-  `reviewStatus` int NOT NULL DEFAULT 0 COMMENT '审核状态：0-待审核; 1-通过; 2-拒绝',
+  `reviewStatus` int NOT NULL DEFAULT 0 COMMENT '审核状态：0-待审核; 1-通过; 2-拒绝; 3-退回修改',
   `reviewMessage` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '审核信息',
   `reviewerId` bigint NULL DEFAULT NULL COMMENT '审核人 ID',
   `reviewTime` datetime NULL DEFAULT NULL COMMENT '审核时间',
   `revision` int NOT NULL DEFAULT 0 COMMENT '图片内容修订号',
+  `riskLevel` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNKNOWN' COMMENT '最近一次内容风险级别',
+  `detectionStatus` int NOT NULL DEFAULT 0 COMMENT '内容安全检测状态',
+  `detectionReason` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '内容安全检测原因',
+  `detectionAt` datetime NULL DEFAULT NULL COMMENT '内容安全检测时间',
+  `autoReviewed` tinyint NOT NULL DEFAULT 0 COMMENT '是否AI自动初审通过',
   `thumbnailUrl` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '缩略图 url',
   `spaceId` bigint NULL DEFAULT NULL COMMENT '空间 id（为空表示公共空间）',
   `spaceType` tinyint NULL DEFAULT NULL COMMENT '空间类型：0-私有 1-团队',
@@ -54,7 +59,8 @@ CREATE TABLE `picture`  (
   INDEX `idx_tags`(`tags` ASC) USING BTREE,
   INDEX `idx_userId`(`userId` ASC) USING BTREE,
   INDEX `idx_reviewStatus`(`reviewStatus` ASC) USING BTREE,
-  INDEX `idx_spaceId`(`spaceId` ASC) USING BTREE
+  INDEX `idx_spaceId`(`spaceId` ASC) USING BTREE,
+  INDEX `idx_riskLevel`(`riskLevel` ASC) USING BTREE
 ) ENGINE = InnoDB AUTO_INCREMENT = 2060303510969483267 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '图片' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
@@ -67,7 +73,7 @@ CREATE TABLE `picture_submission`  (
   `requestId` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交幂等键',
   `version` int NOT NULL COMMENT '提交轮次',
   `pictureRevision` int NOT NULL COMMENT '提交时的图片修订号',
-  `status` int NOT NULL DEFAULT 0 COMMENT '状态：0-待审核; 1-通过; 2-拒绝; 3-已被新提交替代',
+  `status` int NOT NULL DEFAULT 0 COMMENT '状态：0-待审核; 1-通过; 2-拒绝; 3-已被新提交替代; 4-退回修改',
   `snapshotName` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交时图片名称快照',
   `snapshotUrl` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '提交时图片地址快照',
   `snapshotIntroduction` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '提交时简介快照',
@@ -78,12 +84,18 @@ CREATE TABLE `picture_submission`  (
   `reviewerId` bigint NULL DEFAULT NULL COMMENT '审核人 id',
   `reviewedAt` datetime NULL DEFAULT NULL COMMENT '审核时间',
   `reviewMessage` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '审核意见',
+  `riskLevel` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'UNKNOWN' COMMENT '内容风险级别',
+  `detectionStatus` int NOT NULL DEFAULT 0 COMMENT '内容安全检测状态',
+  `detectionReason` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL COMMENT '内容安全检测原因',
+  `detectionAt` datetime NULL DEFAULT NULL COMMENT '内容安全检测时间',
+  `autoReviewed` tinyint NOT NULL DEFAULT 0 COMMENT '是否AI自动初审通过',
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `uk_pictureId_version`(`pictureId` ASC, `version` ASC) USING BTREE,
   UNIQUE INDEX `uk_pictureId_requestId`(`pictureId` ASC, `requestId` ASC) USING BTREE,
   INDEX `idx_pictureId_status`(`pictureId` ASC, `status` ASC) USING BTREE,
   INDEX `idx_status_submittedAt`(`status` ASC, `submittedAt` ASC) USING BTREE,
-  INDEX `idx_submittedBy`(`submittedBy` ASC) USING BTREE
+  INDEX `idx_submittedBy`(`submittedBy` ASC) USING BTREE,
+  INDEX `idx_riskLevel`(`riskLevel` ASC) USING BTREE
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '图片提交版本记录' ROW_FORMAT = Dynamic;
 
 -- ----------------------------

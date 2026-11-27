@@ -92,6 +92,21 @@ export async function listPictureVoByPageUsingPost(
   })
 }
 
+/** recognizePicture POST /api/picture/recognize */
+export async function recognizePictureUsingPost(
+  body: API.PictureRecognizeRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponsePictureRecognitionVO_>('/api/picture/recognize', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
 /** listMyPictureByPage POST /api/picture/my/list/page */
 export async function listMyPictureVoByPageUsingPost(
   body: API.PictureQueryRequest,

@@ -99,6 +99,31 @@ public class PictureVO implements Serializable {
     private Integer revision;
 
     /**
+     * 最近一次内容风险级别
+     */
+    private String riskLevel;
+
+    /**
+     * 内容安全检测状态
+     */
+    private Integer detectionStatus;
+
+    /**
+     * 内容安全检测原因
+     */
+    private String detectionReason;
+
+    /**
+     * 内容安全检测时间
+     */
+    private Date detectionAt;
+
+    /**
+     * 是否由 AI 自动初审通过
+     */
+    private Integer autoReviewed;
+
+    /**
      * 用户 id
      */
     private Long userId;

@@ -30,12 +30,17 @@
             <result property="reviewerId" column="reviewerId" />
             <result property="reviewTime" column="reviewTime" />
             <result property="revision" column="revision" />
+            <result property="riskLevel" column="riskLevel" />
+            <result property="detectionStatus" column="detectionStatus" />
+            <result property="detectionReason" column="detectionReason" />
+            <result property="detectionAt" column="detectionAt" />
+            <result property="autoReviewed" column="autoReviewed" />
     </resultMap>
 
     <sql id="Base_Column_List">
         id,url,name,introduction,category,tags,
         thumbnailUrl,spaceType,spaceId,
         picSize,picWidth,picHeight,picScale,picFormat,
-        userId,createTime,editTime,updateTime,isDelete,isDraft,reviewStatus,reviewMessage,reviewerId,reviewTime,revision
+        userId,createTime,editTime,updateTime,isDelete,isDraft,reviewStatus,reviewMessage,reviewerId,reviewTime,revision,riskLevel,detectionStatus,detectionReason,detectionAt,autoReviewed
     </sql>
 </mapper>

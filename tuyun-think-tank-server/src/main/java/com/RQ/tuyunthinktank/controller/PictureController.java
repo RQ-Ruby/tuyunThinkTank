@@ -8,6 +8,8 @@ import com.RQ.tuyunthinktank.annotation.RateLimiter;
 import com.RQ.tuyunthinktank.api.aliyunai.AliYunAiApi;
 import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskResponse;
 import com.RQ.tuyunthinktank.api.aliyunai.model.GetOutPaintingTaskResponse;
+import com.RQ.tuyunthinktank.api.vision.VisionAiApi;
+import com.RQ.tuyunthinktank.api.vision.model.PictureRecognitionResult;
 import com.RQ.tuyunthinktank.common.BaseResponse;
 import com.RQ.tuyunthinktank.common.DeleteRequest;
 import com.RQ.tuyunthinktank.common.ResultUtils;
@@ -27,6 +29,7 @@ import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.PictureReviewStatusEnum;
 import com.RQ.tuyunthinktank.model.enums.UserRoleEnum;
 import com.RQ.tuyunthinktank.model.vo.PictureTagCategory;
+import com.RQ.tuyunthinktank.model.vo.PictureRecognitionVO;
 import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
@@ -69,6 +72,8 @@ public class PictureController {
     private SpaceService spaceService;
     @Resource
     private AliYunAiApi aliYunAiApi;
+    @Resource
+    private VisionAiApi visionAiApi;
     @Resource
     private SpaceUserAuthManager spaceUserAuthManager;
     @Resource
@@ -408,6 +413,32 @@ public class PictureController {
         pictureTagCategory.setTagList(tagList);
         pictureTagCategory.setCategoryList(categoryList);
         return ResultUtils.success(pictureTagCategory);
+    }
+
+    /**
+     * 一次调用识别图片简介、候选标签和建议分类
+     */
+    @PostMapping("/recognize")
+    @AuthCheck(mustRole = "user")
+    @RateLimiter(key = "recognizePicture", time = 60, count = 20)
+    public BaseResponse<PictureRecognitionVO> recognizePicture(@RequestBody PictureRecognizeRequest recognizeRequest,
+                                                               HttpServletRequest request) {
+        ThrowUtils.throwIf(recognizeRequest == null || StrUtil.isBlank(recognizeRequest.getUrl()),
+                ErrorCode.PARAMS_ERROR, "图片地址不能为空");
+        User loginUser = userService.getLoginUser(request);
+        String imageUrl = recognizeRequest.getUrl();
+        if (recognizeRequest.getPictureId() != null) {
+            Picture picture = pictureService.getById(recognizeRequest.getPictureId());
+            ThrowUtils.throwIf(picture == null, ErrorCode.NOT_FOUND_ERROR, "图片不存在");
+            picturePermissionService.assertCanView(picture, loginUser);
+            imageUrl = picture.getUrl();
+        }
+        ThrowUtils.throwIf(StrUtil.isBlank(imageUrl), ErrorCode.PARAMS_ERROR, "图片地址不能为空");
+        ThrowUtils.throwIf(imageUrl.length() > 512, ErrorCode.PARAMS_ERROR, "图片地址过长");
+        PictureRecognitionResult result = visionAiApi.recognizePicture(imageUrl);
+        PictureRecognitionVO vo = new PictureRecognitionVO();
+        BeanUtils.copyProperties(result, vo);
+        return ResultUtils.success(vo);
     }
    /**
     * @description 创建 AI 扩图任务

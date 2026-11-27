@@ -54,7 +54,8 @@
               <a-tag v-if="picture.isDraft === 1" color="orange">草稿</a-tag>
               <a-tag v-else-if="picture.reviewStatus === 0" color="orange">待审核</a-tag>
               <a-tag v-else-if="picture.reviewStatus === 1" color="green">已通过</a-tag>
-              <a-tag v-else-if="picture.reviewStatus === 2" color="red">已退回</a-tag>
+              <a-tag v-else-if="picture.reviewStatus === 2" color="red">已拒绝</a-tag>
+              <a-tag v-else-if="picture.reviewStatus === 3" color="volcano">退回修改</a-tag>
               <span v-else>-</span>
             </a-descriptions-item>
             <a-descriptions-item v-if="picture.reviewMessage" label="审核意见">
