@@ -16,6 +16,7 @@ import SpaceUserManageView from '@/views/space/SpaceUserManageView.vue'
 import TagExploreView from '@/views/TagExploreView.vue'
 import VectorManageView from '@/views/admin/VectorManageView.vue'
 import GraphManageView from '@/views/admin/GraphManageView.vue'
+import AgentManageView from '@/views/admin/AgentManageView.vue'
 /**
  * 路由配置
  */
@@ -80,6 +81,12 @@ const router = createRouter({
     path: '/admin/vectorManage',
     name: '向量索引管理',
     component: VectorManageView,
+    meta: { requiresAuth: true, requiresAdmin: true },
+  },
+  {
+    path: '/admin/agentManage',
+    name: 'Agent 工具管理',
+    component: AgentManageView,
     meta: { requiresAuth: true, requiresAdmin: true },
   },
   {

@@ -87,6 +87,9 @@
           <a-radio-button value="semantic">画面描述</a-radio-button>
           <a-radio-button value="similar">以图搜图</a-radio-button>
         </a-radio-group>
+        <a-button type="link" class="agent-search-entry" @click="openAgentWorkspace">
+          <ThunderboltOutlined /> AI 找图
+        </a-button>
         <span class="mode-note">{{ modeHint }}</span>
       </div>
 
@@ -214,7 +217,7 @@ import {
   SafetyCertificateOutlined,
   SearchOutlined,
   TeamOutlined,
-  UploadOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons-vue'
 import {
   listPictureTagCategoryUsingGet,
@@ -224,11 +227,13 @@ import {
 } from '@/api/pictureController'
 import PictureList from '@/components/PictureList.vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
+import { useAgentStore } from '@/stores/useAgentStore'
 
 type SearchMode = 'keyword' | 'semantic' | 'similar'
 
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
+const agentStore = useAgentStore()
 
 const categoryList = ref<string[]>([])
 const tagList = ref<string[]>([])
@@ -382,6 +387,13 @@ const fetchData = async () => {
     message.error('网络异常，搜索失败')
   } finally {
     loading.value = false
+  }
+}
+
+const openAgentWorkspace = () => {
+  agentStore.open()
+  if (searchMode.value === 'semantic' && semanticQuery.value.trim()) {
+    void agentStore.send(semanticQuery.value.trim())
   }
 }
 
@@ -1157,5 +1169,13 @@ const getTagCategoryOptions = async () => {
     border-width: 3px;
     border-radius: 16px;
   }
+}
+.agent-search-entry {
+  color: #315a8b;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid #d8e4f2;
+  border-radius: 999px;
+  background: #f7fbff;
 }
 </style>

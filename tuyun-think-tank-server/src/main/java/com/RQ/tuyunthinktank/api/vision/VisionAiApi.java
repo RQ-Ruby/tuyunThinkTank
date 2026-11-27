@@ -92,6 +92,30 @@ public class VisionAiApi {
         return result;
     }
 
+    /**
+     * 对多张有权查看的项目图片做一次视觉比较问答。
+     */
+    public String answerAboutPictures(java.util.List<String> imageUrls, String question) {
+        if (imageUrls == null || imageUrls.isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "没有可查看的图片");
+        }
+        java.util.List<String> safeUrls = imageUrls.subList(0, Math.min(4, imageUrls.size()));
+        for (String imageUrl : safeUrls) validateImageUrl(imageUrl);
+        String prompt = "请比较这些图片并回答用户问题。只依据图片中实际可见的内容，不要臆测。"
+                + (StrUtil.isBlank(question) ? "" : "用户问题：" + question);
+        TuyunProperties.Chat primary = tuyunProperties.getAi().getChat();
+        try {
+            return callVisionContent(primary.getBaseUrl(), primary.getApiKey(), primary.getModel(), safeUrls, prompt);
+        } catch (BusinessException primaryError) {
+            TuyunProperties.VisionFallback fallback = tuyunProperties.getAi().getVisionFallback();
+            if (fallback == null || StrUtil.isBlank(fallback.getBaseUrl())
+                    || StrUtil.isBlank(fallback.getApiKey()) || StrUtil.isBlank(fallback.getModel())) {
+                throw primaryError;
+            }
+            return callVisionContent(fallback.getBaseUrl(), fallback.getApiKey(), fallback.getModel(), safeUrls, prompt);
+        }
+    }
+
     private String callVisionModel(String imageUrl, String prompt, int maxTokens) {
         validateImageUrl(imageUrl);
         TuyunProperties.Chat primary = tuyunProperties.getAi().getChat();
@@ -112,6 +136,46 @@ public class VisionAiApi {
                 log.error("阿里云百炼视觉模型也调用失败: {}", fallbackError.getMessage());
                 throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片分析失败");
             }
+        }
+    }
+
+    private String callVisionContent(String baseUrl, String apiKey, String model,
+                                     java.util.List<String> imageUrls, String prompt) {
+        if (StrUtil.isBlank(apiKey) || StrUtil.isBlank(baseUrl) || StrUtil.isBlank(model)) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 服务未配置");
+        }
+        java.util.List<Map<String, Object>> content = new java.util.ArrayList<>();
+        Map<String, Object> textPart = new LinkedHashMap<>();
+        textPart.put("type", "text"); textPart.put("text", prompt); content.add(textPart);
+        for (String imageUrl : imageUrls) {
+            Map<String, Object> imagePart = new LinkedHashMap<>();
+            imagePart.put("type", "image_url");
+            imagePart.put("image_url", Map.of("url", imageUrl));
+            content.add(imagePart);
+        }
+        Map<String, Object> message = new LinkedHashMap<>();
+        message.put("role", "user"); message.put("content", content);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", model); body.put("messages", List.of(message));
+        body.put("max_tokens", 1200); body.put("temperature", 0.1D);
+        String endpoint = StrUtil.removeSuffix(baseUrl, "/") + "/chat/completions";
+        try (HttpResponse response = HttpRequest.post(endpoint)
+                .header(Header.AUTHORIZATION, "Bearer " + apiKey)
+                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
+                .body(JSONUtil.toJsonStr(body)).timeout(60000).execute()) {
+            if (!response.isOk()) throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片比较失败");
+            JSONObject root = JSONUtil.parseObj(response.body());
+            JSONArray choices = root.getJSONArray("choices");
+            if (CollUtil.isEmpty(choices)) throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回比较结果");
+            JSONObject messageObject = choices.getJSONObject(0).getJSONObject("message");
+            String answer = messageObject == null ? null : messageObject.getStr("content");
+            if (StrUtil.isBlank(answer)) throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回有效比较结果");
+            return answer;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("视觉比较请求异常，model={}", model, e);
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片比较失败");
         }
     }
 

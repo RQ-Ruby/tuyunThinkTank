@@ -20,6 +20,9 @@
             <div class="title">图云智库</div>
           </div>
         </RouterLink>
+        <a-button v-if="loginUserStore.loginUser.id" type="text" class="agent-header-btn" @click="agentStore.toggle">
+          <ThunderboltOutlined /> 策展助手
+        </a-button>
       </div>
     </a-col>
     <a-col flex="auto">
@@ -66,16 +69,18 @@
 </template>
 <script lang="ts" setup>
 import { computed, h, ref } from 'vue'
-import { HomeOutlined, LogoutOutlined, MenuOutlined, UserOutlined } from '@ant-design/icons-vue'
+import { HomeOutlined, LogoutOutlined, MenuOutlined, UserOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 //为什么是type，而不能直接import  { MenuProps } from 'ant-design-vue'
 import { type MenuProps, message } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
+import { useAgentStore } from '@/stores/useAgentStore'
 import { useSidebarStore } from '@/stores/useSidebarStore'
 import { userLogoutUsingPost } from '@/api/userController'
 
 const loginUserStore = useLoginUserStore()
 const sidebarStore = useSidebarStore()
+const agentStore = useAgentStore()
 //原始菜单
 const originItems = [
   {
@@ -115,6 +120,11 @@ const originItems = [
     key: '/admin/graphManage',
     label: '图谱同步',
     title: '图谱同步',
+  },
+  {
+    key: '/admin/agentManage',
+    label: 'Agent 工具',
+    title: 'Agent 工具',
   },
 
   {
@@ -235,5 +245,13 @@ const doLogout = async () => {
 
 .user-login-status .ant-space:hover {
   background-color: #f0f0f0;
+}
+.agent-header-btn {
+  margin-left: 16px;
+  color: #315a8b;
+  font-size: 12px;
+  border: 1px solid #d8e4f2;
+  border-radius: 999px;
+  background: #f7fbff;
 }
 </style>

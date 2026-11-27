@@ -26,6 +26,7 @@ public class TuyunProperties {
     private Batch batch = new Batch();
     private RateLimit rateLimit = new RateLimit();
     private Ai ai = new Ai();
+    private Agent agent = new Agent();
 
     @Data
     public static class Cors {
@@ -116,6 +117,22 @@ public class TuyunProperties {
         private int dimensions = 1536;
     }
 
+
+    @Data
+    public static class Agent {
+        private boolean enabled = true;
+        private int maxModelCalls = 10;
+        private int maxToolSteps = 14;
+        private long turnMaxDurationMs = 90000L;
+        private long modelTimeoutMs = 45000L;
+        private long visionTimeoutMs = 60000L;
+        private int maxHistoryMessages = 24;
+        private int candidateLimit = 12;
+        private int followupLimit = 4;
+        private long maxAttachmentSize = 20L * 1024 * 1024;
+        private String attachmentDir = ".local/agent-uploads";
+        private int confirmationTtlSeconds = 600;
+    }
     @Data
     public static class MultimodalEmbedding {
         private String baseUrl = "https://dashscope.aliyuncs.com/api/v1";

@@ -1,0 +1,65 @@
+package com.RQ.tuyunthinktank.agent.application.tool;
+
+import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
+import com.RQ.tuyunthinktank.agent.domain.tool.AgentToolReporter;
+import com.RQ.tuyunthinktank.agent.domain.tool.CandidatePicture;
+import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
+import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
+import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
+import com.RQ.tuyunthinktank.model.entity.Picture;
+import com.RQ.tuyunthinktank.model.entity.PictureFavorite;
+import com.RQ.tuyunthinktank.model.entity.User;
+import com.RQ.tuyunthinktank.service.PictureFavoriteService;
+import com.RQ.tuyunthinktank.service.PictureService;
+import com.RQ.tuyunthinktank.service.PicturePermissionService;
+import org.springframework.stereotype.Component;
+
+import javax.annotation.Resource;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** B03：查询自己的上传或收藏。 */
+@Component
+public class ListMyPicturesTool implements AgentTool {
+    @Resource private PictureService pictureService;
+    @Resource private PictureFavoriteService favoriteService;
+    @Resource private PicturePermissionService permissionService;
+    @Resource private AgentToolSupport support;
+    @Resource private AgentToolReporter reporter;
+    @Override public ToolDescriptor descriptor() {
+        return ToolDescriptor.builder().name("list_my_pictures").displayName("我的图片").category("图库")
+                .description("列出当前用户自己的上传或收藏图片。")
+                .inputSchema(AgentSchema.schema(Map.of(
+                        "type", AgentSchema.enumProperty("string", "列表类型", "uploads", "favorites"),
+                        "days", AgentSchema.property("integer", "最近天数，可选"),
+                        "limit", AgentSchema.property("integer", "最多返回数量")))
+                ).readOnly(true).requiresConfirmation(false).timeoutMs(12000).sortOrder(120).build();
+    }
+    @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {
+        User user = context.getActor().getUser();
+        String type = AgentToolArguments.text(args, "type", "uploads");
+        int limit = AgentToolArguments.intValue(args, "limit", 12, 1, 30);
+        int days = AgentToolArguments.intValue(args, "days", 0, 0, 3650);
+        List<Picture> pictures = new ArrayList<>();
+        if ("favorites".equalsIgnoreCase(type)) {
+            List<PictureFavorite> favorites = favoriteService.lambdaQuery().eq(PictureFavorite::getUserId, user.getId())
+                    .orderByDesc(PictureFavorite::getCreateTime).last("LIMIT " + limit).list();
+            for (PictureFavorite favorite : favorites) {
+                Picture picture = pictureService.getById(favorite.getPictureId());
+                if (picture != null && permissionService.canView(picture, user)) pictures.add(picture);
+            }
+        } else {
+            var query = pictureService.lambdaQuery().eq(Picture::getUserId, user.getId()).orderByDesc(Picture::getUpdateTime);
+            if (days > 0) query.ge(Picture::getUpdateTime, new java.util.Date(System.currentTimeMillis() - days * 86400000L));
+            for (Picture picture : query.last("LIMIT " + limit).list()) {
+                if (permissionService.canView(picture, user)) pictures.add(picture);
+            }
+        }
+        List<CandidatePicture> candidates = new ArrayList<>();
+        for (Picture picture : pictures) candidates.add(support.candidate(picture, null, "我的" + ("favorites".equalsIgnoreCase(type) ? "收藏" : "上传")));
+        Map<String, Object> batch = reporter.publishCandidates(context, descriptor().getName(), "我的图片", Map.of("type", type), candidates);
+        return ToolResult.ok(pictures.isEmpty() ? "没有找到图片" : "已找到我的图片", Map.of("candidates", candidates, "batch", batch));
+    }
+}

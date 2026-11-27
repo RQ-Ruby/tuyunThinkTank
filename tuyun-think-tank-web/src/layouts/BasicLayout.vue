@@ -35,6 +35,7 @@
         </a-layout-footer>
       </div>
     </div>
+    <agent-drawer v-if="hasLoggedInUser && !hideLayout" />
   </div>
 </template>
 
@@ -43,6 +44,7 @@ import { useRoute } from 'vue-router'
 import { computed } from 'vue'
 import WebHeader from '@/components/webHeader.vue'
 import WebSider from '@/components/webSider.vue'
+import AgentDrawer from '@/components/agent/AgentDrawer.vue'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { useSidebarStore } from '@/stores/useSidebarStore'
 
