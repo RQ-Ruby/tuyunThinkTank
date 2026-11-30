@@ -3,13 +3,13 @@
     <div class="workflow-head">
       <div>
         <span class="workflow-kicker">APPROVAL WORKFLOW</span>
-        <h3>{{ workflow?.statusText || '审批流程' }}</h3>
+        <h3>{{ workflow?.statusText ? localeStore.entity(workflow.statusText) : localeStore.ll('Approval workflow', '审批流程') }}</h3>
         <p v-if="workflow?.roundNo">
-          第 {{ workflow.roundNo }} 次提交 · 已补交 {{ workflow.resubmitCount ?? 0 }} /
-          {{ workflow.maxResubmitCount ?? 3 }} 次
+          {{ localeStore.ll('Submission ', '第 ') }}{{ workflow.roundNo }} · {{ localeStore.ll('Resubmitted ', '已补交 ') }}{{ workflow.resubmitCount ?? 0 }} /
+          {{ workflow.maxResubmitCount ?? 3 }}{{ localeStore.ll(' times', ' 次') }}
         </p>
       </div>
-      <a-tag :color="statusColor">{{ workflow?.statusText || '未开始' }}</a-tag>
+      <a-tag :color="statusColor">{{ workflow?.statusText ? localeStore.entity(workflow.statusText) : localeStore.ll('Not started', '未开始') }}</a-tag>
     </div>
 
     <a-alert
@@ -17,7 +17,7 @@
       class="sync-alert"
       type="warning"
       show-icon
-      :message="workflow.syncStatus === 'FAILED' ? '流程引擎同步失败' : '流程提示'"
+      :message="workflow.syncStatus === 'FAILED' ? localeStore.ll('Workflow engine sync failed', '流程引擎同步失败') : localeStore.ll('Workflow notice', '流程提示')"
       :description="workflow.syncError"
     />
 
@@ -31,14 +31,14 @@
         <div class="step-marker">
           <span>{{ index + 1 }}</span>
         </div>
-        <strong>{{ step.title }}</strong>
-        <small>{{ step.caption }}</small>
+        <strong>{{ localeStore.entity(step.title) }}</strong>
+        <small>{{ localeStore.entity(step.caption) }}</small>
       </div>
     </div>
 
     <a-spin :spinning="!!loading">
       <div class="timeline-shell">
-        <a-empty v-if="!loading && !events.length" description="暂无审批事件" />
+        <a-empty v-if="!loading && !events.length" :description="localeStore.ll('No approval events yet', '暂无审批事件')" />
         <a-timeline v-else class="event-timeline">
           <a-timeline-item
             v-for="event in events"
@@ -48,7 +48,7 @@
             <div class="event-row">
               <div class="event-main">
                 <div class="event-title-line">
-                  <strong>{{ event.title }}</strong>
+                  <strong>{{ displayEventTitle(event) }}</strong>
                   <a-tag v-if="event.submissionVersion" class="version-tag">
                     V{{ event.submissionVersion }}
                   </a-tag>
@@ -56,7 +56,7 @@
                     {{ decisionLabel(event.decision) }}
                   </a-tag>
                 </div>
-                <p v-if="event.description">{{ event.description }}</p>
+                <p v-if="event.description">{{ displayEventText(event.description) }}</p>
                 <small v-if="event.actorName">{{ event.actorName }}</small>
               </div>
               <time>{{ formatTime(event.occurredAt) }}</time>
@@ -67,15 +67,15 @@
     </a-spin>
 
     <a-collapse v-if="workflow?.engineEvents?.length" ghost class="engine-collapse">
-      <a-collapse-panel key="engine" header="Flowable 引擎节点">
+      <a-collapse-panel key="engine" :header="localeStore.ll('Flowable engine nodes', 'Flowable 引擎节点')">
         <div class="engine-list">
           <div v-for="task in workflow.engineEvents" :key="task.id" class="engine-row">
             <div>
               <strong>{{ task.nodeName || task.nodeKey }}</strong>
-              <small>{{ task.nodeKey }} · {{ task.assignee || '候选组待领取' }}</small>
+              <small>{{ task.nodeKey }} · {{ task.assignee || localeStore.ll('Unassigned candidate group', '候选组待领取') }}</small>
             </div>
             <a-tag :color="task.status === 'DONE' ? 'green' : 'orange'">
-              {{ task.status === 'DONE' ? '已完成' : '进行中' }}
+              {{ task.status === 'DONE' ? localeStore.ll('Completed', '已完成') : localeStore.ll('In progress', '进行中') }}
             </a-tag>
             <time>{{ formatTime(task.startedAt) }}</time>
           </div>
@@ -88,6 +88,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import dayjs from 'dayjs'
+import { useLocaleStore } from '@/stores/useLocaleStore'
 import {
   REVIEW_EVENT_COLOR,
   REVIEW_WORKFLOW_STATUS_COLOR,
@@ -95,6 +96,7 @@ import {
   reviewWorkflowStepIndex,
 } from '@/constants/reviewWorkflow'
 
+const localeStore = useLocaleStore()
 const props = withDefaults(
   defineProps<{
     workflow?: API.PictureReviewWorkflowVO
@@ -124,10 +126,28 @@ const stepClass = (index: number) => {
 
 const eventColor = (kind?: string) => REVIEW_EVENT_COLOR[kind ?? ''] ?? 'gray'
 
+const displayEventTitle = (event: any) => {
+  if (!localeStore.isEnglish || !/[\u4e00-\u9fff]/.test(event.title || '')) return event.title
+  const labels: Record<string, string> = {
+    SUBMISSION: 'Asset submitted',
+    AI_REVIEW: 'Automated review',
+    MANUAL_REVIEW: 'Human review',
+    DECISION: 'Review decision',
+    RESUBMIT: 'Resubmitted',
+    END: 'Workflow finished',
+  }
+  return labels[event.kind || ''] || localeStore.ll('Approval event', '审批事件')
+}
+
+const displayEventText = (value?: string) => {
+  if (!value || !localeStore.isEnglish || !/[\u4e00-\u9fff]/.test(value)) return value
+  return localeStore.ll('Approval details are recorded in the workflow history.', '审批详情已记录在流程历史中。')
+}
+
 const decisionLabel = (decision?: string) => {
-  if (decision === 'PASS') return '通过'
-  if (decision === 'RETURN') return '退回'
-  if (decision === 'REJECT') return '拒绝'
+  if (decision === 'PASS') return localeStore.ll('Approved', '通过')
+  if (decision === 'RETURN') return localeStore.ll('Returned', '退回')
+  if (decision === 'REJECT') return localeStore.ll('Rejected', '拒绝')
   return decision ?? ''
 }
 

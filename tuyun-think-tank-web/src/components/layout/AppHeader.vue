@@ -11,8 +11,8 @@
 
       <nav class="desktop-nav" aria-label="主导航">
         <button class="nav-link" :class="{ active: route.path === '/' }" @click="goHomeExplore">{{ localeStore.ll('Explore', '探索') }}</button>
-        <button class="nav-link" :class="{ active: spacesOpen }" @click="spacesOpen = true">{{ localeStore.ll('Spaces', '空间') }}</button>
-        <button class="nav-link" @click="openAgent">{{ localeStore.ll('AI Curator', 'AI 策展') }}</button>
+        <button class="nav-link" :class="{ active: spacesOpen }" @click="openSpaces">{{ localeStore.ll('Spaces', '空间') }}</button>
+        <button class="nav-link" :class="{ active: route.path === '/agent' }" @click="openAgent">{{ localeStore.ll('AI Curator', 'AI 策展') }}</button>
         <router-link v-if="isAdmin" class="nav-link" :class="{ active: route.path.startsWith('/admin') }" to="/admin">{{ localeStore.ll('Admin', '管理') }}</router-link>
         <router-link class="nav-link" :class="{ active: route.path === '/about' }" to="/about">{{ localeStore.ll('About', '关于') }}</router-link>
       </nav>
@@ -35,7 +35,7 @@
               </div>
               <a-menu-divider />
               <a-menu-item key="profile" @click="router.push('/user/profile')">{{ localeStore.ll('Profile', '个人资料') }}</a-menu-item>
-              <a-menu-item key="spaces" @click="spacesOpen = true">{{ localeStore.ll('My Spaces', '我的空间') }}</a-menu-item>
+              <a-menu-item key="spaces" @click="openSpaces">{{ localeStore.ll('My Spaces', '我的空间') }}</a-menu-item>
               <a-menu-item key="uploads" @click="router.push('/my_uploads')">{{ localeStore.ll('My Uploads', '我的上传') }}</a-menu-item>
               <a-menu-item key="favorites" @click="router.push('/favorites')">{{ localeStore.ll('Saved', '我的收藏') }}</a-menu-item>
               <a-menu-item v-if="isAdmin" key="admin" @click="router.push('/admin')">{{ localeStore.ll('Admin Console', '管理控制台') }}</a-menu-item>
@@ -114,7 +114,6 @@ import { CloseOutlined, MenuOutlined, SearchOutlined } from '@ant-design/icons-v
 import { listMyTeamSpaceUsingPost } from '@/api/spaceUserController'
 import { userLogoutUsingPost } from '@/api/userController'
 import LocaleSwitch from '@/components/layout/LocaleSwitch.vue'
-import { useAgentStore } from '@/stores/useAgentStore'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 
@@ -122,7 +121,6 @@ const route = useRoute()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
 const localeStore = useLocaleStore()
-const agentStore = useAgentStore()
 
 const scrolled = ref(false)
 const spacesOpen = ref(false)
@@ -159,25 +157,32 @@ const goSearch = () => {
   document.getElementById('gallery-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
-const openAgent = () => {
-  if (!isLoggedIn.value) {
-    message.info('登录后即可使用 AI 策展助手')
-    router.push({ path: '/user/login', query: { redirect: route.fullPath } })
-    return
-  }
-  mobileMenuOpen.value = false
-  agentStore.open()
+const requireLogin = (path = '/') => {
+  if (isLoggedIn.value) return true
+  message.info(localeStore.ll('Sign in to continue', '登录后即可继续'))
+  router.push({ path: '/user/login', query: { redirect: path } })
+  return false
 }
 
-const openSpacesFromMobile = () => { mobileMenuOpen.value = false; spacesOpen.value = true }
+const openSpaces = () => {
+  if (!requireLogin('/my_space')) return
+  spacesOpen.value = true
+}
+
+const openAgent = async () => {
+  if (!requireLogin('/agent')) return
+  mobileMenuOpen.value = false
+  await router.push('/agent')
+}
+const openSpacesFromMobile = () => { mobileMenuOpen.value = false; if (!requireLogin('/my_space')) return; spacesOpen.value = true }
 const openAgentFromMobile = () => { mobileMenuOpen.value = false; openAgent() }
 
 const logout = async () => {
   try { await userLogoutUsingPost() } finally {
     loginUserStore.setLoginUser({ userName: '未登录' })
     mobileMenuOpen.value = false
-    message.success('已退出登录')
-    await router.push('/user/login')
+    message.success(localeStore.ll('Signed out', '已退出登录'))
+    await router.push('/')
   }
 }
 

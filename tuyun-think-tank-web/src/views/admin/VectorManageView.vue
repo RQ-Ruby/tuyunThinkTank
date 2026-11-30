@@ -4,41 +4,41 @@
       kicker="Control room / Vectors"
       title="向量索引"
       description="检查图片的像素多模态向量状态，按单张、勾选或失败范围触发补算与重算。"
-      :aside="`${total} 条索引记录`"
+      :aside="total + ' ' + localeStore.ll('index records', '条索引记录')"
     >
-      <template #aside><a-button @click="refresh">刷新状态</a-button></template>
+      <template #aside><a-button :loading="loading" @click="refresh">{{ localeStore.ll('Refresh status', '刷新状态') }}</a-button></template>
     </TyPageHeader>
 
     <a-card :bordered="false" class="filter-card">
       <a-form layout="inline" :model="searchParams" class="filter-form" @finish="doSearch">
-        <a-form-item label="关键词" name="searchText">
-          <a-input v-model:value="searchParams.searchText" placeholder="图片名称或 ID" allow-clear />
+        <a-form-item :label="localeStore.ll('Keyword', '关键词')" name="searchText">
+          <a-input v-model:value="searchParams.searchText" :placeholder="localeStore.ll('Asset name or ID', '图片名称或 ID')" allow-clear />
         </a-form-item>
-        <a-form-item label="状态" name="status">
+        <a-form-item :label="localeStore.ll('Status', '状态')" name="status">
           <a-select
             v-model:value="searchParams.status"
             :options="STATUS_OPTIONS"
-            placeholder="全部状态"
+            :placeholder="localeStore.ll('All statuses', '全部状态')"
             class="filter-select"
             allow-clear
           />
         </a-form-item>
-        <a-form-item label="空间 ID" name="spaceId">
-          <a-input v-model:value="searchParams.spaceId" placeholder="按空间筛选" allow-clear />
+        <a-form-item :label="localeStore.ll('Space ID', '空间 ID')" name="spaceId">
+          <a-input v-model:value="searchParams.spaceId" :placeholder="localeStore.ll('Filter by workspace', '按空间筛选')" allow-clear />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">查询</a-button>
+          <a-button type="primary" html-type="submit">{{ localeStore.ll('Search', '查询') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card :bordered="false" class="table-card">
       <div class="table-toolbar">
-        <span>共 <strong>{{ total }}</strong> 条索引记录</span>
+        <span>{{ localeStore.ll('Total', '共') }} <strong>{{ total }}</strong> {{ localeStore.ll('index records', '条索引记录') }}</span>
         <a-space wrap>
-          <a-button :disabled="!selectedIds.length" @click="reindexSelected">重算选中</a-button>
-          <a-button :disabled="!failedIds.length" @click="retryFailed">重试失败</a-button>
-          <a-button type="primary" @click="reindexFiltered">全量重算</a-button>
+          <a-button :disabled="!selectedIds.length" :loading="busyAction === 'reindex'" @click="reindexSelected">{{ localeStore.ll('Reindex selected', '重算选中') }}</a-button>
+          <a-button :disabled="!failedIds.length" :loading="busyAction === 'retry'" @click="retryFailed">{{ localeStore.ll('Retry failed', '重试失败') }}</a-button>
+          <a-button type="primary" :loading="busyAction === 'all'" @click="reindexFiltered">{{ localeStore.ll('Reindex all', '全量重算') }}</a-button>
         </a-space>
       </div>
 
@@ -61,8 +61,8 @@
                 fallback="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
               />
               <div class="picture-copy">
-                <strong>{{ record.picture?.name ?? `图片 ${record.pictureId ?? '-'}` }}</strong>
-                <span>图片 ID {{ record.pictureId ?? record.picture?.id ?? '-' }}</span>
+                <strong>{{ localeStore.entity(record.picture?.name) || localeStore.ll('Asset ', '图片 ') + (record.pictureId ?? '-') }}</strong>
+                <span>{{ localeStore.ll('Asset ID ', '图片 ID ') }}{{ record.pictureId ?? record.picture?.id ?? '-' }}</span>
               </div>
             </div>
           </template>
@@ -70,7 +70,7 @@
             {{ getSpaceLabel(record) }}
           </template>
           <template v-else-if="column.key === 'revision'">
-            第 {{ record.revision ?? '-' }} 版
+            {{ localeStore.ll('Version ', '第 ') }}{{ record.revision ?? '-' }}
           </template>
           <template v-else-if="column.key === 'model'">
             {{ record.modelVersion ?? record.model ?? '-' }}
@@ -87,7 +87,7 @@
             <span class="error-text" :title="record.error || ''">{{ record.error || '-' }}</span>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-button type="link" size="small" @click="reindexOne(record)">重新计算</a-button>
+            <a-button type="link" size="small" :loading="busyAction === 'reindex'" @click="reindexOne(record)">{{ localeStore.ll('Reindex', '重新计算') }}</a-button>
           </template>
         </template>
       </a-table>
@@ -98,6 +98,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import dayjs from 'dayjs'
 import {
@@ -106,24 +107,27 @@ import {
   retryVectorIndexUsingPost,
 } from '@/api/pictureController'
 
-const STATUS_OPTIONS = [
-  { label: '待处理', value: 'PENDING' },
-  { label: '处理中', value: 'PROCESSING' },
-  { label: '已同步', value: 'SUCCESS' },
-  { label: '失败', value: 'FAILED' },
-  { label: '未建立', value: 'MISSING' },
-]
+const localeStore = useLocaleStore()
+const busyAction = ref('')
+const loading = ref(false)
+const STATUS_OPTIONS = computed(() => [
+  { label: localeStore.ll('Pending', '待处理'), value: 'PENDING' },
+  { label: localeStore.ll('Processing', '处理中'), value: 'PROCESSING' },
+  { label: localeStore.ll('Synced', '已同步'), value: 'SUCCESS' },
+  { label: localeStore.ll('Failed', '失败'), value: 'FAILED' },
+  { label: localeStore.ll('Missing', '未建立'), value: 'MISSING' },
+])
 
-const columns = [
-  { title: '图片', key: 'picture', width: 300 },
-  { title: '空间', key: 'space', width: 150 },
-  { title: '版本', key: 'revision', width: 90 },
-  { title: '模型', key: 'model', width: 180 },
-  { title: '状态', key: 'status', width: 100 },
-  { title: '更新时间', key: 'updatedAt', width: 150 },
-  { title: '失败原因', key: 'error', width: 260 },
-  { title: '操作', key: 'action', width: 110, fixed: 'right' as const },
-]
+const columns = computed(() => [
+  { title: localeStore.ll('Asset', '图片'), key: 'picture', width: 300 },
+  { title: localeStore.ll('Space', '空间'), key: 'space', width: 150 },
+  { title: localeStore.ll('Version', '版本'), key: 'revision', width: 90 },
+  { title: localeStore.ll('Model', '模型'), key: 'model', width: 180 },
+  { title: localeStore.ll('Status', '状态'), key: 'status', width: 100 },
+  { title: localeStore.ll('Updated', '更新时间'), key: 'updatedAt', width: 150 },
+  { title: localeStore.ll('Failure reason', '失败原因'), key: 'error', width: 260 },
+  { title: localeStore.ll('Actions', '操作'), key: 'action', width: 110, fixed: 'right' as const },
+])
 
 const searchParams = reactive<API.VectorIndexQueryRequest>({
   current: 1,
@@ -139,7 +143,7 @@ const paging = computed(() => ({
   pageSize: searchParams.pageSize ?? 10,
   total: total.value,
   showSizeChanger: true,
-  showTotal: (count: number) => `共 ${count} 条`,
+  showTotal: (count: number) => localeStore.ll('Total ' + count + ' records', '共 ' + count + ' 条'),
 }))
 
 const rowKey = (record: API.VectorIndexVO) => String(record.pictureId ?? record.picture?.id ?? record.id ?? '')
@@ -160,7 +164,7 @@ const getStatusLabel = (status?: string) => {
     DISABLED: '已停用',
     MISSING: '未建立',
   }
-  return labels[status ?? ''] ?? status ?? '未知'
+  return localeStore.entity(labels[status ?? '']) || status || localeStore.ll('Unknown', '未知')
 }
 
 const getStatusColor = (status?: string) => {
@@ -171,7 +175,7 @@ const getStatusColor = (status?: string) => {
 }
 
 const getSpaceLabel = (record: API.VectorIndexVO) =>
-  record.spaceName || (record.spaceId ? `空间 #${record.spaceId}` : '公共图库')
+  record.spaceName || (record.spaceId ? localeStore.ll('Space #', '空间 #') + record.spaceId : localeStore.ll('Public archive', '公共图库'))
 
 const formatTime = (value?: string) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-')
 
@@ -191,12 +195,12 @@ const fetchData = async () => {
     } else {
       dataList.value = []
       total.value = 0
-      message.error(res.data.message || '向量索引加载失败')
+      message.error(res.data.message || localeStore.ll('Unable to load vector index', '向量索引加载失败'))
     }
   } catch {
     dataList.value = []
     total.value = 0
-    message.error('向量索引接口暂不可用，请确认后端管理接口已实现')
+    message.error(localeStore.ll('Vector index service is unavailable', '向量索引接口暂不可用'))
   }
 }
 
@@ -206,7 +210,10 @@ const doSearch = () => {
   fetchData()
 }
 
-const refresh = () => fetchData()
+const refresh = async () => {
+  loading.value = true
+  try { await fetchData() } finally { loading.value = false }
+}
 
 const doTableChange = (pagination: any) => {
   searchParams.current = pagination.current
@@ -216,20 +223,20 @@ const doTableChange = (pagination: any) => {
 
 const reindex = async (pictureIds: string[]) => {
   if (!pictureIds.length) {
-    message.warning('没有可重算的图片')
+    message.warning(localeStore.ll('There are no assets to reindex', '没有可重算的图片'))
     return
   }
   try {
     const res = await reindexVectorUsingPost({ pictureIds, force: true })
     if (res.data.code === 0) {
-      message.success(`已提交 ${pictureIds.length} 张图片的向量重算`)
+      message.success(localeStore.ll('Reindex submitted for ', '已提交 ') + pictureIds.length + localeStore.ll(' assets', ' 张图片的向量重算'))
       selectedIds.value = []
       await fetchData()
     } else {
-      message.error(res.data.message || '向量重算失败')
+      message.error(res.data.message || localeStore.ll('Vector reindex failed', '向量重算失败'))
     }
   } catch {
-    message.error('向量重算接口暂不可用')
+    message.error(localeStore.ll('Vector reindex service is unavailable', '向量重算接口暂不可用'))
   }
 }
 
@@ -237,32 +244,32 @@ const reindexOne = (record: API.VectorIndexVO) => reindex([rowKey(record)].filte
 const reindexSelected = () => reindex(selectedIds.value)
 const retryFailed = async () => {
   if (!failedIds.value.length) {
-    message.warning('当前页面没有失败任务')
+    message.warning(localeStore.ll('There are no failed jobs on this page', '当前页面没有失败任务'))
     return
   }
   try {
     const res = await retryVectorIndexUsingPost({ pictureIds: failedIds.value })
     if (res.data.code === 0) {
-      message.success(`已提交 ${failedIds.value.length} 张图片的向量重试`)
+      message.success(localeStore.ll('Retry submitted for ', '已提交 ') + failedIds.value.length + localeStore.ll(' assets', ' 张图片的向量重试'))
       await fetchData()
     } else {
-      message.error(res.data.message || '向量重试失败')
+      message.error(res.data.message || localeStore.ll('Vector retry failed', '向量重试失败'))
     }
   } catch {
-    message.error('向量重试接口暂不可用')
+    message.error(localeStore.ll('Vector retry service is unavailable', '向量重试接口暂不可用'))
   }
 }
 const reindexFiltered = async () => {
   try {
     const res = await reindexVectorUsingPost({ force: true })
     if (res.data.code === 0) {
-      message.success('已提交全量向量重算')
+      message.success(localeStore.ll('Full vector reindex submitted', '已提交全量向量重算'))
       await fetchData()
     } else {
-      message.error(res.data.message || '向量重算失败')
+      message.error(res.data.message || localeStore.ll('Vector reindex failed', '向量重算失败'))
     }
   } catch {
-    message.error('向量重算接口暂不可用')
+    message.error(localeStore.ll('Vector reindex service is unavailable', '向量重算接口暂不可用'))
   }
 }
 

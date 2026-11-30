@@ -2,8 +2,8 @@
   <div class="batch-page ty-page ty-container">
     <TyPageHeader
       kicker="Batch ingest"
-      title="批量采集"
-      description="按关键词从外部图片源抓取素材，生成统一前缀的图片草稿。批量采集适合管理员整理公共精选库。"
+      :title="localeStore.ll('Batch Ingest', '批量采集')"
+      :description="localeStore.ll('Collect images by keyword, create a consistent draft prefix and review every item before publishing.', '按关键词从外部图片源抓取素材，生成统一前缀的图片草稿。批量采集适合管理员整理公共精选库。')"
       aside="Administrator tool"
     >
       <template #aside><router-link class="back-link" to="/admin/pictureManage">{{ localeStore.ll('Back to content', '返回内容管理') }} ↗</router-link></template>
@@ -23,7 +23,7 @@
       <section class="batch-form-panel">
         <div class="panel-head"><div><span class="ty-kicker">Batch parameters</span><h2>{{ localeStore.ll('Batch Parameters', '采集参数') }}</h2></div><span>02</span></div>
         <a-form layout="vertical" :model="pictureFBatchData" @finish="handleSubmit">
-          <a-form-item :label="localeStore.ll('Subject keyword', '主题关键词')" name="searchText" :rules="[{ required: true, message: '请输入主题关键词' }]">
+          <a-form-item :label="localeStore.ll('Subject keyword', '主题关键词')" name="searchText" :rules="[{ required: true, message: localeStore.ll('Enter a subject keyword', '请输入主题关键词') }]">
             <a-input v-model:value="pictureFBatchData.searchText" size="large" :placeholder="localeStore.ll('e.g. autumn forest, city at night, brand negative space', '例如：秋天森林、城市夜景、品牌留白')" />
           </a-form-item>
           <a-form-item :label="localeStore.ll('Batch size', '抓取数量')" name="count">
@@ -66,7 +66,7 @@ const handleSubmit = async () => {
       await router.push('/admin/pictureManage')
     } else message.error(res.data.message)
   } catch (error: any) {
-    message.error('批量采集失败：' + (error?.message || '请稍后重试'))
+    message.error(localeStore.ll('Batch ingest failed: ', '批量采集失败：') + (error?.message || localeStore.ll('Please try again later', '请稍后重试')))
   } finally { loading.value = false }
 }
 </script>

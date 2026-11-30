@@ -3,8 +3,8 @@
     <AccountNav />
     <TyPageHeader
       kicker="Account overview"
-      title="账户概览"
-      description="管理公开资料，查看最近上传、收藏与所属空间。所有个人工作内容都从同一个账户入口进入。"
+      :title="localeStore.ll('Account Overview', '账户概览')"
+      :description="localeStore.ll('Manage your public profile and review recent uploads, saved assets and workspaces from one account surface.', '管理公开资料，查看最近上传、收藏与所属空间。所有个人工作内容都从同一个账户入口进入。')"
       :aside="localeStore.ll('Member since ', '成员自 ') + joinedAt"
     />
 
@@ -15,10 +15,10 @@
       </div>
       <div class="profile-copy">
         <span class="ty-kicker">{{ loginUser.userRole === 'admin' ? 'Administrator' : 'Creator' }}</span>
-        <h2>{{ loginUser.userName || '未命名成员' }}</h2>
-        <p>{{ loginUser.userProfile || '还没有填写个人简介。' }}</p>
+        <h2>{{ loginUser.userName || localeStore.ll('Unnamed member', '未命名成员') }}</h2>
+        <p>{{ loginUser.userProfile || localeStore.ll('No public profile has been added yet.', '还没有填写个人简介。') }}</p>
       </div>
-      <div class="profile-account"><span>ACCOUNT</span><strong>{{ loginUser.userAccount }}</strong><small>{{ loginUser.userRole === 'admin' ? '可访问管理控制台' : '个人与团队协作权限' }}</small></div>
+      <div class="profile-account"><span>ACCOUNT</span><strong>{{ loginUser.userAccount }}</strong><small>{{ loginUser.userRole === 'admin' ? localeStore.ll('Admin console access', '可访问管理控制台') : localeStore.ll('Personal and team collaboration', '个人与团队协作权限') }}</small></div>
     </section>
 
     <TyMetricGrid class="profile-metrics" :items="metrics" />
@@ -29,11 +29,11 @@
         <div v-if="recentPictures.length" class="recent-list">
           <router-link v-for="picture in recentPictures" :key="picture.id" :to="{ path: '/picture/' + picture.id }" class="recent-item">
             <img :src="picture.thumbnailUrl || picture.url" alt="" />
-            <div><strong>{{ picture.name }}</strong><span>{{ picture.category || '未分类' }} · {{ pictureStatus(picture) }}</span></div>
+            <div><strong>{{ localeStore.entity(picture.name) }}</strong><span>{{ localeStore.entity(picture.category) || localeStore.ll('Uncategorised', '未分类') }} · {{ pictureStatus(picture) }}</span></div>
             <span>↗</span>
           </router-link>
         </div>
-        <TyEmptyState v-else title="还没有上传素材" description="从上传一张图片开始建立个人视觉档案。" />
+        <TyEmptyState v-else :title="localeStore.ll('No uploads yet', '还没有上传素材')" :description="localeStore.ll('Start building your personal visual record with one image.', '从上传一张图片开始建立个人视觉档案。')" />
         <div class="space-preview">
           <div class="section-title"><div><span class="ty-kicker">My spaces</span><h2>{{ localeStore.ll('Personal Spaces', '个人空间') }}</h2></div><router-link to="/my_space">{{ localeStore.ll('Workspace index', '空间索引') }} ↗</router-link></div>
           <div class="space-links">
@@ -46,12 +46,12 @@
       <section class="settings-panel">
         <div class="section-title"><div><span class="ty-kicker">Public profile</span><h2>{{ localeStore.ll('Public Profile', '资料设置') }}</h2></div></div>
         <a-form layout="vertical" :model="formState" @finish="saveProfile">
-          <a-form-item label="显示名称"><a-input v-model:value="formState.userName" placeholder="显示名称" /></a-form-item>
-          <a-form-item label="个人简介"><a-textarea v-model:value="formState.userProfile" :rows="4" placeholder="你关注什么类型的视觉内容？" /></a-form-item>
-          <a-form-item label="头像地址"><a-input v-model:value="formState.userAvatar" placeholder="https://..." /></a-form-item>
-          <button class="save-button" type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存资料' }} <span>→</span></button>
+          <a-form-item :label="localeStore.ll('Display name', '显示名称')"><a-input v-model:value="formState.userName" :placeholder="localeStore.ll('Display name', '显示名称')" /></a-form-item>
+          <a-form-item :label="localeStore.ll('Public bio', '个人简介')"><a-textarea v-model:value="formState.userProfile" :rows="4" :placeholder="localeStore.ll('What kind of visual work do you focus on?', '你关注什么类型的视觉内容？')" /></a-form-item>
+          <a-form-item :label="localeStore.ll('Avatar URL', '头像地址')"><a-input v-model:value="formState.userAvatar" placeholder="https://..." /></a-form-item>
+          <button class="save-button" type="submit" :disabled="saving">{{ saving ? localeStore.ll('Saving…', '保存中…') : localeStore.ll('Save profile', '保存资料') }} <span>→</span></button>
         </a-form>
-        <div class="account-safety"><span>ACCOUNT SAFETY</span><p>账号、密码与角色不由资料页修改，避免普通用户通过资料接口改变权限。</p></div>
+        <div class="account-safety"><span>ACCOUNT SAFETY</span><p>{{ localeStore.ll('Account, password and role are intentionally not editable here.', '账号、密码与角色不由资料页修改，避免普通用户通过资料接口改变权限。') }}</p></div>
       </section>
     </div>
   </div>
@@ -84,19 +84,19 @@ const formState = reactive<API.UserProfileUpdateRequest>({ userName: '', userAva
 const initial = computed(() => (loginUser.value.userName || loginUser.value.userAccount || 'U').slice(0, 1))
 const joinedAt = computed(() => (loginUser.value.createTime ? dayjs(loginUser.value.createTime).format('YYYY.MM') : '2026'))
 const metrics = computed(() => [
-  { label: '上传素材', value: uploadCount.value, note: '个人全部上传' },
-  { label: '收藏素材', value: favoriteCount.value, note: '已保存参考' },
-  { label: '个人空间', value: personalSpaces.value.length, note: '私有资产容器' },
-  { label: '账户角色', value: loginUser.value.userRole === 'admin' ? 'ADMIN' : 'USER', note: '访问范围' },
+  { label: localeStore.ll('Uploads', '上传素材'), value: uploadCount.value, note: localeStore.ll('All personal uploads', '个人全部上传') },
+  { label: localeStore.ll('Saved assets', '收藏素材'), value: favoriteCount.value, note: localeStore.ll('Saved references', '已保存参考') },
+  { label: localeStore.ll('Personal spaces', '个人空间'), value: personalSpaces.value.length, note: localeStore.ll('Private asset containers', '私有资产容器') },
+  { label: localeStore.ll('Account role', '账户角色'), value: loginUser.value.userRole === 'admin' ? 'ADMIN' : 'USER', note: localeStore.ll('Access scope', '访问范围') },
 ])
 
 const pictureStatus = (picture: API.PictureVO) => {
-  if (picture.isDraft === 1) return '草稿'
-  if (picture.reviewStatus === 1) return '已发布'
-  if (picture.reviewStatus === 0) return '审核中'
-  if (picture.reviewStatus === 2) return '已拒绝'
-  if (picture.reviewStatus === 3) return '需修改'
-  return '已记录'
+  if (picture.isDraft === 1) return localeStore.ll('Draft', '草稿')
+  if (picture.reviewStatus === 1) return localeStore.ll('Published', '已发布')
+  if (picture.reviewStatus === 0) return localeStore.ll('In review', '审核中')
+  if (picture.reviewStatus === 2) return localeStore.ll('Rejected', '已拒绝')
+  if (picture.reviewStatus === 3) return localeStore.ll('Needs changes', '需修改')
+  return localeStore.ll('Recorded', '已记录')
 }
 
 const loadDashboard = async () => {
@@ -113,6 +113,7 @@ const loadDashboard = async () => {
   }
   if (favoritesRes.status === 'fulfilled' && favoritesRes.value.data.code === 0) favoriteCount.value = Number(favoritesRes.value.data.data?.total ?? 0)
   if (spacesRes.status === 'fulfilled' && spacesRes.value.data.code === 0) personalSpaces.value = spacesRes.value.data.data?.records ?? []
+  if ([uploadsRes, favoritesRes, spacesRes].every((item) => item.status === 'rejected')) message.error(localeStore.ll('Unable to load your account overview', '账户概览加载失败'))
 }
 
 const saveProfile = async () => {
@@ -124,7 +125,7 @@ const saveProfile = async () => {
       message.success('个人资料已更新')
     } else message.error(res.data.message)
   } catch (error: any) {
-    message.error('保存失败：' + (error?.message || '请稍后重试'))
+    message.error(localeStore.ll('Save failed: ', '保存失败：') + (error?.message || localeStore.ll('Please try again later', '请稍后重试')))
   } finally { saving.value = false }
 }
 

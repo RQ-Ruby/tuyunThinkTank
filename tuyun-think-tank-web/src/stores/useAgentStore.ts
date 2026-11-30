@@ -1,6 +1,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { message } from 'ant-design-vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
 import {
   cancelAgentTurn,
   confirmAgentAction,
@@ -77,6 +78,7 @@ const eventNames = [
 ]
 
 export const useAgentStore = defineStore('agent', () => {
+  const localeStore = useLocaleStore()
   const isOpen = ref(false)
   const chats = ref<AgentChatVO[]>([])
   const activeChat = ref<AgentChatVO | null>(null)
@@ -87,6 +89,8 @@ export const useAgentStore = defineStore('agent', () => {
   const progress = ref('')
   const currentTurnId = ref<number | null>(null)
   const confirmation = ref<ConfirmationState | null>(null)
+  const actionPending = ref('')
+  const actionError = ref('')
   let source: EventSource | null = null
   let lastSeq = 0
 
@@ -112,8 +116,8 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function newChat(contextSpaceId?: number) {
-    const res = await createAgentChat({ title: '新的图库对话', contextSpaceId })
-    if (res.data.code !== 0) throw new Error(res.data.message || '创建会话失败')
+    const res = await createAgentChat({ title: localeStore.ll('New archive conversation', '新的图库对话'), contextSpaceId })
+    if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to create conversation', '创建会话失败'))
     const created: AgentChatVO = res.data.data
     activeChat.value = created
     chats.value = [created, ...chats.value.filter((item) => item.id !== created.id)]
@@ -125,7 +129,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   async function openChat(chatId: number) {
     const res = await getAgentChat(chatId)
-    if (res.data.code !== 0) throw new Error(res.data.message || '加载会话失败')
+    if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to load conversation', '加载会话失败'))
     const detail = res.data.data
     activeChat.value = detail.chat
     messages.value = (detail.messages ?? []).map((item: any, index: number) => ({
@@ -162,7 +166,7 @@ export const useAgentStore = defineStore('agent', () => {
     }
     messages.value.push(assistant)
     running.value = true
-    progress.value = '正在连接图库助手'
+    progress.value = localeStore.ll('Connecting to the archive assistant', '正在连接图库助手')
     confirmation.value = null
     try {
       const res = await startAgentTurn(activeChat.value.id, {
@@ -171,7 +175,7 @@ export const useAgentStore = defineStore('agent', () => {
         contextSpaceId: contextSpaceId ?? activeChat.value.contextSpaceId,
         attachmentIds: attachments.value.map((item) => item.id),
       })
-      if (res.data.code !== 0) throw new Error(res.data.message || '启动对话失败')
+      if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to start the conversation', '启动对话失败'))
       const turn: AgentTurnStartVO = res.data.data
       currentTurnId.value = turn.turnId
       lastSeq = 0
@@ -182,7 +186,7 @@ export const useAgentStore = defineStore('agent', () => {
       progress.value = ''
       assistant.streaming = false
       assistant.type = 'error'
-      assistant.content = e?.message || '助手暂时不可用'
+      assistant.content = e?.message || localeStore.ll('The assistant is temporarily unavailable', '助手暂时不可用')
       message.error(assistant.content)
     }
   }
@@ -197,7 +201,7 @@ export const useAgentStore = defineStore('agent', () => {
       handleEvent(envelope.type, envelope.payload ?? {}, envelope)
     })
     source.onerror = () => {
-      if (running.value) progress.value = '连接中断，正在等待重连'
+      if (running.value) progress.value = localeStore.ll('Connection interrupted. Waiting to reconnect.', '连接中断，正在等待重连')
     }
   }
 
@@ -218,21 +222,21 @@ export const useAgentStore = defineStore('agent', () => {
         assistant.toolEvents = assistant.toolEvents ?? []
         assistant.toolEvents.push({
           callId: payload.callId, toolCallId: payload.toolCallId, toolName: payload.toolName,
-          displayName: payload.displayName, status: 'running', summary: payload.arguments ? summaryArgs(payload.arguments) : '正在执行',
+          displayName: payload.displayName, status: 'running', summary: payload.arguments ? summaryArgs(payload.arguments) : localeStore.ll('Running', '正在执行'),
           timestamp: envelope.timestamp,
         })
       }
-      progress.value = `正在调用：${payload.displayName || payload.toolName || '图库工具'}`
+      progress.value = localeStore.ll('Calling: ', '正在调用：') + (payload.displayName || payload.toolName || localeStore.ll('archive tool', '图库工具'))
       return
     }
     if (type === 'tool.call.completed' || type === 'tool.call.failed') {
       const assistant = currentAssistant()
       const item = assistant?.toolEvents?.find((tool) => tool.callId === payload.callId || tool.toolCallId === payload.toolCallId)
       if (item) { item.status = type === 'tool.call.completed' ? 'success' : 'failed'; item.summary = payload.summary || item.summary }
-      progress.value = payload.summary || (type === 'tool.call.completed' ? '工具已完成' : '工具调用失败')
+      progress.value = payload.summary || (type === 'tool.call.completed' ? localeStore.ll('Tool completed', '工具已完成') : localeStore.ll('Tool call failed', '工具调用失败'))
       return
     }
-    if (type === 'progress') { progress.value = payload.label || '正在处理'; return }
+    if (type === 'progress') { progress.value = payload.label || localeStore.ll('Working', '正在处理'); return }
     if (type === 'candidate.batch') {
       const assistant = currentAssistant()
       if (assistant && payload.items?.length) {
@@ -244,12 +248,12 @@ export const useAgentStore = defineStore('agent', () => {
       return
     }
     if (type === 'selection.updated') return
-    if (type === 'confirmation.required') { confirmation.value = payload; progress.value = '等待你的确认'; return }
+    if (type === 'confirmation.required') { confirmation.value = payload; progress.value = localeStore.ll('Waiting for your confirmation', '等待你的确认'); return }
     if (type === 'followups.updated') { followups.value = payload.items ?? []; return }
     if (type === 'turn.completed') { finishTurn(); return }
     if (type === 'turn.failed') {
       const assistant = currentAssistant()
-      if (assistant) { assistant.streaming = false; assistant.type = 'error'; assistant.content = payload.message || '本轮执行失败' }
+      if (assistant) { assistant.streaming = false; assistant.type = 'error'; assistant.content = payload.message || localeStore.ll('This turn failed', '本轮执行失败') }
       finishTurn(false)
       return
     }
@@ -257,34 +261,72 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function selectCandidate(candidate: AgentCandidate) {
-    if (!activeChat.value) return
-    await selectAgentCandidate({
-      chatId: activeChat.value.id, batchId: candidate.batchId, itemId: candidate.itemId,
-      selected: !candidate.selected,
-    })
-    candidate.selected = !candidate.selected
-    for (const item of messages.value.flatMap((msg) => msg.candidates ?? [])) {
-      if (item !== candidate) item.selected = false
+    if (!activeChat.value || actionPending.value) return
+    actionPending.value = 'select'
+    actionError.value = ''
+    try {
+      const res = await selectAgentCandidate({
+        chatId: activeChat.value.id, batchId: candidate.batchId, itemId: candidate.itemId,
+        selected: !candidate.selected,
+      })
+      if (res.data.code !== 0) throw new Error(res.data.message || 'Failed to update selection')
+      candidate.selected = !candidate.selected
+      for (const item of messages.value.flatMap((msg) => msg.candidates ?? [])) {
+        if (item !== candidate) item.selected = false
+      }
+    } catch (error: any) {
+      actionError.value = error?.message || localeStore.ll('Failed to update selection', '选择更新失败')
+      message.error(actionError.value)
+    } finally {
+      actionPending.value = ''
     }
   }
 
   async function confirmAction(confirmed: boolean) {
-    if (!confirmation.value) return
-    await confirmAgentAction({ toolCallId: confirmation.value.toolCallId, token: confirmation.value.token, confirmed })
-    confirmation.value = null
+    if (!confirmation.value || actionPending.value) return
+    actionPending.value = 'confirm'
+    actionError.value = ''
+    try {
+      const res = await confirmAgentAction({ toolCallId: confirmation.value.toolCallId, token: confirmation.value.token, confirmed })
+      if (res.data.code !== 0) throw new Error(res.data.message || 'Confirmation failed')
+      confirmation.value = null
+    } catch (error: any) {
+      actionError.value = error?.message || localeStore.ll('Confirmation failed', '确认失败')
+      message.error(actionError.value)
+    } finally {
+      actionPending.value = ''
+    }
   }
 
   async function cancel() {
-    if (currentTurnId.value) {
+    if (!currentTurnId.value || actionPending.value) return
+    actionPending.value = 'cancel'
+    actionError.value = ''
+    try {
       await cancelAgentTurn(currentTurnId.value)
       finishTurn(false)
+    } catch (error: any) {
+      actionError.value = error?.message || localeStore.ll('Unable to stop this turn', '无法停止本轮对话')
+      message.error(actionError.value)
+    } finally {
+      actionPending.value = ''
     }
   }
 
   async function attach(file: File) {
-    const res = await uploadAgentAttachment(file)
-    if (res.data.code !== 0) throw new Error(res.data.message || '附件上传失败')
-    attachments.value.push(res.data.data)
+    if (actionPending.value) return
+    actionPending.value = 'attach'
+    actionError.value = ''
+    try {
+      const res = await uploadAgentAttachment(file)
+      if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Attachment upload failed', '附件上传失败'))
+      attachments.value.push(res.data.data)
+    } catch (error: any) {
+      actionError.value = error?.message || localeStore.ll('Attachment upload failed', '附件上传失败')
+      throw error
+    } finally {
+      actionPending.value = ''
+    }
   }
 
   function removeAttachment(id: string) { attachments.value = attachments.value.filter((item) => item.id !== id) }
@@ -296,18 +338,18 @@ export const useAgentStore = defineStore('agent', () => {
 
   function finishTurn(success = true) {
     running.value = false
-    progress.value = success ? '' : '本轮已停止'
+    progress.value = success ? '' : localeStore.ll('This turn was stopped', '本轮已停止')
     currentTurnId.value = null
     closeSource()
   }
   function closeSource() { if (source) { source.close(); source = null } }
   function currentAssistant() { return [...messages.value].reverse().find((item) => item.role === 'assistant') }
   function parseEnvelope(raw: string) { try { return JSON.parse(raw) } catch { return null } }
-  function summaryArgs(args: any) { try { return Object.keys(args || {}).map((key) => `${key}: ${String(args[key])}`).join(' · ').slice(0, 120) } catch { return '已提交参数' } }
+  function summaryArgs(args: any) { try { return Object.keys(args || {}).map((key) => `${key}: ${String(args[key])}`).join(' · ').slice(0, 120) } catch { return localeStore.ll('Arguments submitted', '已提交参数') } }
   function makeRequestId() { return globalThis.crypto?.randomUUID?.() ?? `agent-${Date.now()}` }
 
   return {
-    isOpen, chats, activeChat, messages, followups, attachments, running, progress, confirmation, hasMessages,
+    isOpen, chats, activeChat, messages, followups, attachments, running, progress, confirmation, actionPending, actionError, hasMessages,
     open, close, toggle, bootstrap, loadChats, newChat, openChat, send, selectCandidate, confirmAction,
     cancel, attach, removeAttachment, refreshFollowups,
   }

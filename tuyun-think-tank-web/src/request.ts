@@ -31,7 +31,8 @@ myAxios.interceptors.response.use(
         window.location.pathname !== '/'
       ) {
         message.warning('请先登录')
-        window.location.href = `/user/login?redirect=${window.location.href}`
+        const currentTarget = window.location.pathname + window.location.search + window.location.hash
+        window.location.href = '/user/login?redirect=' + encodeURIComponent(currentTarget)
       }
     }
     return response

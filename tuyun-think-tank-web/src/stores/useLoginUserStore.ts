@@ -2,28 +2,26 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { getLoginUserUsingGet } from '@/api/userController'
 
+const loggedOutUser = (): API.LoginUserVO => ({ userName: '未登录' })
 
 export const useLoginUserStore = defineStore('loginUser', () => {
-  const loginUser = ref<API.LoginUserVO>({
-    userName: '未登录',
-  })
+  const loginUser = ref<API.LoginUserVO>(loggedOutUser())
 
-  /**
-   * 获取当前登录用户
-   * @returns  Promise<void>
-   */
   async function fetchLoginUser() {
-    // todo 由于后端还没提供接口，暂时注释
-    const res = await getLoginUserUsingGet()
-    if (res.data.code === 0 && res.data.data) {
-      loginUser.value = res.data.data
+    try {
+      const res = await getLoginUserUsingGet()
+      if (res.data.code === 0 && res.data.data) {
+        loginUser.value = res.data.data
+        return
+      }
+      loginUser.value = loggedOutUser()
+    } catch (error) {
+      loginUser.value = loggedOutUser()
+      throw error
     }
   }
-  /**
-   * 设置当前登录用户
-   * @param newLoginUser 新的登录用户对象
-   */
-  function setLoginUser(newLoginUser: any) {
+
+  function setLoginUser(newLoginUser: API.LoginUserVO) {
     loginUser.value = newLoginUser
   }
 

@@ -4,7 +4,7 @@
       kicker="Control room / Agent"
       title="助手治理"
       description="管理 ReAct 助手可调用的工具、权限边界与确认要求，并追踪真实执行结果。"
-      :aside="`${tools.length} 个工具 · ${calls.length} 条最近调用`"
+      :aside="tools.length + localeStore.ll(' tools · ', ' 个工具 · ') + calls.length + localeStore.ll(' recent calls', ' 条最近调用')"
     >
       <template #aside><a-button :loading="loading" @click="loadAll">{{ localeStore.ll('Refresh', '刷新数据') }}</a-button></template>
     </TyPageHeader>
@@ -17,11 +17,11 @@
             <article v-for="(tool, index) in tools" :key="tool.toolName" class="tool-row" :class="{ disabled: !tool.enabled }">
               <span class="tool-index-number">{{ String(index + 1).padStart(2, '0') }}</span>
               <div class="tool-copy">
-                <div class="tool-title"><strong>{{ tool.displayName }}</strong><code>{{ tool.toolName }}</code></div>
-                <p>{{ tool.description || '暂无说明' }}</p>
-                <div class="tool-badges"><span>{{ tool.readOnly ? '只读' : '写入' }}</span><span v-if="tool.requiresConfirmation">需确认</span><span>{{ tool.category || '通用' }}</span></div>
+                <div class="tool-title"><strong>{{ displayToolName(tool.displayName, tool.toolName) }}</strong><code>{{ tool.toolName }}</code></div>
+                <p>{{ displayToolDescription(tool) }}</p>
+                <div class="tool-badges"><span>{{ tool.readOnly ? localeStore.ll('Read only', '只读') : localeStore.ll('Write', '写入') }}</span><span v-if="tool.requiresConfirmation">{{ localeStore.ll('Needs confirmation', '需确认') }}</span><span>{{ displayToolCategory(tool.category) }}</span></div>
               </div>
-              <a-switch :checked="tool.enabled" size="small" @change="toggle(tool, $event)" />
+              <a-switch :checked="tool.enabled" :loading="togglingTool === tool.toolName" :disabled="Boolean(togglingTool)" size="small" @change="toggle(tool, $event)" />
             </article>
           </div>
           <TyEmptyState v-else :title="localeStore.ll('No tools registered', '工具目录为空')" :description="localeStore.ll('Sign in as an administrator to inspect registered agent tools.', '登录管理员账号后可查看当前注册的 Agent 工具。')" />
@@ -34,7 +34,7 @@
           <div v-if="calls.length" class="audit-list">
             <div v-for="call in calls" :key="call.id" class="audit-row">
               <span class="audit-state" :class="call.status?.toLowerCase()"></span>
-              <div class="audit-copy"><strong>{{ call.displayName || call.toolName }}</strong><p>{{ call.summary || call.errorMessage || '调用已记录' }}</p><small>turn #{{ call.turnId }} · {{ call.status }}</small></div>
+              <div class="audit-copy"><strong>{{ displayToolName(call.displayName, call.toolName) }}</strong><p>{{ displayAuditText(call.summary || call.errorMessage) }}</p><small>turn #{{ call.turnId }} · {{ call.status }}</small></div>
             </div>
           </div>
           <TyEmptyState v-else :title="localeStore.ll('No calls yet', '还没有调用记录')" :description="localeStore.ll('Tool execution summaries appear after a curator conversation.', '发起一次图库策展对话后，工具执行摘要会显示在这里。')" />
@@ -56,7 +56,30 @@ const localeStore = useLocaleStore()
 const tools = ref<AgentToolConfigVO[]>([])
 const calls = ref<AgentToolCallVO[]>([])
 const loading = ref(false)
+const togglingTool = ref('')
 const enabledCount = computed(() => tools.value.filter((tool) => tool.enabled).length)
+const humanizeToolName = (toolName?: string) => (toolName || 'tool').split('_').filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
+const displayToolName = (displayName?: string, toolName?: string) => {
+  const translated = localeStore.entity(displayName)
+  if (!localeStore.isEnglish || !translated || !/[\u4e00-\u9fff]/.test(translated)) return translated || humanizeToolName(toolName)
+  return humanizeToolName(toolName)
+}
+const displayToolCategory = (category?: string) => {
+  const translated = localeStore.entity(category)
+  if (!localeStore.isEnglish || !translated || !/[\u4e00-\u9fff]/.test(translated)) return translated || localeStore.ll('General', '通用')
+  return localeStore.ll('Archive', '图库')
+}
+const displayAuditText = (value?: string) => {
+  if (!value?.trim()) return localeStore.ll('Call recorded', '调用已记录')
+  if (localeStore.isEnglish && /[\u4e00-\u9fff]/.test(value)) return localeStore.ll('Execution recorded in the audit trail.', '执行结果已记录。')
+  return value
+}
+const displayToolDescription = (tool: AgentToolConfigVO) => {
+  const description = tool.description?.trim()
+  if (!description) return localeStore.ll('No description', '暂无说明')
+  if (localeStore.isEnglish && /[\u4e00-\u9fff]/.test(description)) return localeStore.ll('Registered assistant capability.', '已注册的助手能力。')
+  return description
+}
 
 const loadAll = async () => {
   loading.value = true
@@ -65,19 +88,23 @@ const loadAll = async () => {
     tools.value = toolRes.data.data ?? []
     calls.value = callRes.data.data ?? []
   } catch (error: any) {
-    message.error(error?.message || 'Agent 管理数据加载失败')
+    message.error(error?.message || localeStore.ll('Unable to load agent operations', 'Agent 管理数据加载失败'))
   } finally {
     loading.value = false
   }
 }
 
 const toggle = async (tool: AgentToolConfigVO, value: boolean | string | number) => {
+  if (togglingTool.value) return
+  togglingTool.value = tool.toolName
   try {
     await setAgentToolEnabled(tool.toolName, Boolean(value))
     tool.enabled = Boolean(value)
-    message.success(`${tool.displayName} 已${value ? '启用' : '停用'}`)
+    message.success(tool.displayName + localeStore.ll(value ? ' enabled' : ' disabled', value ? ' 已启用' : ' 已停用'))
   } catch (error: any) {
-    message.error(error?.message || '工具状态更新失败')
+    message.error(error?.message || localeStore.ll('Unable to update tool state', '工具状态更新失败'))
+  } finally {
+    togglingTool.value = ''
   }
 }
 

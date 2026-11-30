@@ -12,24 +12,39 @@
     <TyMetricGrid class="space-metrics" :items="metrics" />
 
     <section class="space-section">
-      <div class="section-head"><div><span class="ty-kicker">Private</span><h2>{{ localeStore.ll('Personal Spaces', '个人空间') }}</h2></div><span>{{ privateSpaces.length }} {{ localeStore.ll('spaces', '个') }}</span></div>
-      <div v-if="loading" class="space-grid"><div v-for="i in 2" :key="i" class="space-card skeleton"></div></div>
-      <div v-else-if="privateSpaces.length" class="space-grid">
-        <router-link v-for="space in privateSpaces" :key="space.id" :to="{ path: '/space/' + space.id }" class="space-card">
-          <div class="space-cover" :style="{ backgroundImage: coverMap[String(space.id)] ? 'url(' + coverMap[String(space.id)] + ')' : undefined }"></div>
-          <div class="space-copy">
-            <div class="space-card-top"><span>PRIVATE / {{ String(space.id).slice(-4) }}</span><span>↗</span></div>
-            <h3>{{ localeStore.entity(space.spaceName) }}</h3>
-            <p>{{ space.totalCount ?? 0 }} {{ localeStore.ll('assets', '张素材') }} · {{ formatBytes(space.totalSize) }}</p>
-            <div class="capacity-bar"><i :style="{ width: capacityPercent(space) + '%' }"></i></div>
+      <div class="section-head"><div><span class="ty-kicker">Private</span><h2>{{ localeStore.ll('Personal Spaces', '个人空间') }}</h2></div><span>{{ formatSpaceCount(privateSpaces.length) }}</span></div>
+      <div class="private-layout">
+        <div class="private-list">
+          <div v-if="loading" class="space-grid"><div v-for="i in 2" :key="i" class="space-card skeleton"></div></div>
+          <div v-else-if="privateSpaces.length" class="space-grid">
+            <router-link v-for="space in privateSpaces" :key="space.id" :to="{ path: '/space/' + space.id }" class="space-card">
+              <div class="space-cover" :style="{ backgroundImage: coverMap[String(space.id)] ? 'url(' + coverMap[String(space.id)] + ')' : undefined }"></div>
+              <div class="space-copy">
+                <div class="space-card-top"><span>PRIVATE / {{ String(space.id).slice(-4) }}</span><span>↗</span></div>
+                <h3>{{ localeStore.entity(space.spaceName) }}</h3>
+                <p>{{ space.totalCount ?? 0 }} {{ localeStore.ll('assets', '张素材') }} · {{ formatBytes(space.totalSize) }}</p>
+                <div class="capacity-bar"><i :style="{ width: capacityPercent(space) + '%' }"></i></div>
+              </div>
+            </router-link>
           </div>
-        </router-link>
+          <TyEmptyState v-else :title="localeStore.ll('No personal spaces yet', '还没有个人空间')" :description="localeStore.ll('Create a workspace for private files, curation and review.', '创建一个空间来保存、整理和审核你的个人视觉资产。')"><router-link to="/add_space">{{ localeStore.ll('Create personal space', '创建个人空间') }} ↗</router-link></TyEmptyState>
+        </div>
+        <aside v-if="privateSpaces.length" class="space-brief">
+          <span class="ty-kicker">Archive brief</span>
+          <h3>{{ localeStore.ll('Private collection', '个人收藏') }}</h3>
+          <p>{{ localeStore.ll('A quiet place for source files, personal curation and work that is not ready for the public archive.', '用于保存源文件、个人策展与尚未准备公开的素材。') }}</p>
+          <div class="brief-stats">
+            <div><span>{{ localeStore.ll('Assets', '资产') }}</span><strong>{{ privateAssets }}</strong></div>
+            <div><span>{{ localeStore.ll('Storage', '容量') }}</span><strong>{{ formatBytes(privateSize) }}</strong></div>
+          </div>
+          <div class="brief-capacity"><span>{{ localeStore.ll('Collection capacity', '收藏容量') }}</span><i><b :style="{ width: privateCapacity + '%' }"></b></i><small>{{ privateCapacity }}%</small></div>
+          <router-link to="/add_space">{{ localeStore.ll('Create another space', '再创建一个空间') }} ↗</router-link>
+        </aside>
       </div>
-      <TyEmptyState v-else title="还没有个人空间" description="创建一个空间来保存、整理和审核你的个人视觉资产。"><router-link to="/add_space">创建个人空间 ↗</router-link></TyEmptyState>
     </section>
 
     <section class="space-section">
-      <div class="section-head"><div><span class="ty-kicker">Collaboration</span><h2>{{ localeStore.ll('Team Spaces', '团队空间') }}</h2></div><span>{{ teamSpaces.length }} {{ localeStore.ll('spaces', '个') }}</span></div>
+      <div class="section-head"><div><span class="ty-kicker">Collaboration</span><h2>{{ localeStore.ll('Team Spaces', '团队空间') }}</h2></div><span>{{ formatSpaceCount(teamSpaces.length) }}</span></div>
       <div v-if="teamSpaces.length" class="team-grid">
         <router-link v-for="(space, index) in teamSpaces" :key="space.id" :to="{ path: '/space/' + space.id }" class="team-card">
           <div class="team-cover" :style="{ backgroundImage: coverMap[String(space.id)] ? 'url(' + coverMap[String(space.id)] + ')' : undefined }">
@@ -39,7 +54,7 @@
           <div class="team-meta"><span>{{ space.totalCount ?? 0 }} {{ localeStore.ll('ASSETS', '件素材') }}</span><span>{{ formatBytes(space.totalSize) }}</span><span>↗</span></div>
         </router-link>
       </div>
-      <TyEmptyState v-else title="还没有加入团队空间" description="空间管理员邀请你之后，团队素材与协作项目会出现在这里。" />
+      <TyEmptyState v-else :title="localeStore.ll('No team spaces yet', '还没有加入团队空间')" :description="localeStore.ll('Team assets and shared projects appear here after an administrator invites you.', '空间管理员邀请你之后，团队素材与协作项目会出现在这里。')" />
     </section>
   </div>
 </template>
@@ -53,6 +68,7 @@ import { listPictureVoByPageUsingPost } from '@/api/pictureController'
 import { listSpaceVoByPageUsingPost } from '@/api/spaceController'
 import { listMyTeamSpaceUsingPost } from '@/api/spaceUserController'
 import { SPACE_ROLE_MAP } from '@/constants/space'
+import { message } from 'ant-design-vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { formatSize } from '@/util'
@@ -64,6 +80,13 @@ const privateSpaces = ref<API.SpaceVO[]>([])
 type TeamSpaceView = API.SpaceVO & { memberRole?: string }
 const teamSpaces = ref<TeamSpaceView[]>([])
 const coverMap = ref<Record<string, string>>({})
+const privateAssets = computed(() => privateSpaces.value.reduce((sum, item) => sum + Number(item.totalCount ?? 0), 0))
+const privateSize = computed(() => privateSpaces.value.reduce((sum, item) => sum + Number(item.totalSize ?? 0), 0))
+const privateCapacity = computed(() => {
+  const max = privateSpaces.value.reduce((sum, item) => sum + Number(item.maxSize ?? 0), 0)
+  return max ? Math.min(100, Math.round((privateSize.value / max) * 100)) : 0
+})
+const formatSpaceCount = (count: number) => count + ' ' + localeStore.ll(count === 1 ? 'space' : 'spaces', '个')
 
 const metrics = computed(() => {
   const all = [...privateSpaces.value, ...teamSpaces.value]
@@ -79,7 +102,7 @@ const metrics = computed(() => {
 
 const formatBytes = (size?: number) => (size ? formatSize(size) : '0 B')
 
-const roleLabel = (role?: string) => localeStore.entity(role ? SPACE_ROLE_MAP[role] || '团队成员' : '团队成员')
+const roleLabel = (role?: string) => localeStore.entity(role ? SPACE_ROLE_MAP[role] || '团队成员' : '团队成员') || localeStore.ll('Team member', '团队成员')
 
 const capacityPercent = (space: API.SpaceVO) => {
   if (!space.maxSize || !space.totalSize) return 0
@@ -121,6 +144,8 @@ const loadSpaces = async () => {
       .map((item: any) => (item?.space ? { ...item.space, memberRole: item.spaceRole } : item))
       .filter((item: any) => item?.id) as TeamSpaceView[]
   }
+  const failed = privateRes.status === 'rejected' && teamRes.status === 'rejected'
+  if (failed) message.error(localeStore.ll('Unable to load workspaces. Please try again.', '空间加载失败，请稍后重试。'))
   await loadCovers()
   loading.value = false
 }
@@ -129,5 +154,6 @@ onMounted(loadSpaces)
 </script>
 
 <style scoped>
-.space-metrics{margin-top:52px}.create-space-link{display:inline-flex;gap:8px;padding-bottom:5px;color:var(--ty-ink);font-size:11px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.space-section{margin-top:106px}.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:20px;border-bottom:1px solid var(--ty-line-strong)}.section-head h2{margin:12px 0 0;font-size:clamp(30px,4vw,54px);font-weight:500;letter-spacing:-.05em}.section-head>span{color:var(--ty-muted);font-size:10px;letter-spacing:.12em}.space-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:24px;margin-top:28px}.space-card{display:flex;min-height:390px;flex-direction:column;border:1px solid var(--ty-line);background:var(--ty-surface);overflow:hidden}.space-card.skeleton{background:linear-gradient(90deg,var(--ty-paper-deep),var(--ty-surface),var(--ty-paper-deep));background-size:200% 100%;animation:skeleton 1.4s infinite}.space-cover{min-height:270px;background:linear-gradient(140deg,var(--ty-paper-deep),#dedede);background-position:center;background-size:cover;filter:grayscale(.15);transition:transform .7s ease}.space-card:hover .space-cover{transform:scale(1.01)}.space-copy{padding:20px 22px 22px}.space-card-top{display:flex;justify-content:space-between;color:var(--ty-muted);font-size:8px;font-weight:700;letter-spacing:.14em}.space-copy h3{margin:17px 0 5px;font-size:27px;font-weight:500;letter-spacing:-.04em}.space-copy p{margin:0;color:var(--ty-muted);font-size:11px}.capacity-bar{height:1px;margin-top:22px;background:var(--ty-line)}.capacity-bar i{display:block;height:1px;background:var(--ty-ink)}.team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 20px;margin-top:28px}.team-card{display:block}.team-cover{position:relative;aspect-ratio:4/5;overflow:hidden;background:linear-gradient(140deg,var(--ty-paper-deep),#dfdfdf);background-position:center;background-size:cover}.team-cover::after{position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,17,15,.1),transparent 45%,rgba(17,17,15,.55));content:''}.team-cover>span{position:absolute;z-index:2;top:14px;left:14px;color:rgba(255,255,255,.76);font-size:9px}.team-overlay{position:absolute;z-index:2;right:16px;bottom:16px;left:16px;color:#fff}.team-overlay strong{display:block;font-size:19px;font-weight:500}.team-overlay small{margin-top:3px;color:rgba(255,255,255,.55);font-size:9px}.team-meta{display:flex;justify-content:space-between;gap:10px;padding:10px 0 0;color:var(--ty-muted);font-size:8px;letter-spacing:.1em}.empty-state-link{margin-top:16px}@keyframes skeleton{to{background-position:-100% 0}}@media(max-width:1100px){.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:800px){.space-grid{grid-template-columns:1fr}.team-grid{grid-template-columns:1fr}.space-section{margin-top:80px}}
+.space-metrics{margin-top:52px}.create-space-link{display:inline-flex;gap:8px;padding-bottom:5px;color:var(--ty-ink);font-size:11px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.space-section{margin-top:106px}.section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-bottom:20px;border-bottom:1px solid var(--ty-line-strong)}.section-head h2{margin:12px 0 0;font-size:clamp(30px,4vw,54px);font-weight:500;letter-spacing:-.05em}.section-head>span{color:var(--ty-muted);font-size:10px;letter-spacing:.12em}.private-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:24px;margin-top:22px}.private-list{min-width:0}.space-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px;margin-top:0}.space-brief{padding:24px;border:1px solid var(--ty-line);background:var(--ty-surface);align-self:start}.space-brief h3{margin:14px 0 8px;font-size:28px;font-weight:500;letter-spacing:-.04em}.space-brief p{margin:0;color:var(--ty-muted);font-size:11px;line-height:1.8}.brief-stats{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:24px;border-top:1px solid var(--ty-line);border-left:1px solid var(--ty-line)}.brief-stats>div{padding:14px;border-right:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line)}.brief-stats span{display:block;color:var(--ty-muted);font-size:8px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.brief-stats strong{display:block;margin-top:8px;font-size:25px;font-weight:400;letter-spacing:-.04em}.brief-capacity{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:8px 12px;align-items:center;margin-top:22px;color:var(--ty-muted);font-size:9px}.brief-capacity i{grid-column:1/3;height:1px;background:var(--ty-line)}.brief-capacity b{display:block;height:1px;background:var(--ty-ink)}.brief-capacity small{justify-self:end;grid-column:2;grid-row:1}.space-brief>a{display:inline-block;margin-top:24px;padding-bottom:4px;color:var(--ty-ink);font-size:10px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.space-card{display:flex;min-height:390px;flex-direction:column;border:1px solid var(--ty-line);background:var(--ty-surface);overflow:hidden}.space-card.skeleton{background:linear-gradient(90deg,var(--ty-paper-deep),var(--ty-surface),var(--ty-paper-deep));background-size:200% 100%;animation:skeleton 1.4s infinite}.space-cover{min-height:270px;background:linear-gradient(140deg,var(--ty-paper-deep),#dedede);background-position:center;background-size:cover;filter:grayscale(.15);transition:transform .7s ease}.space-card:hover .space-cover{transform:scale(1.01)}.space-copy{padding:20px 22px 22px}.space-card-top{display:flex;justify-content:space-between;color:var(--ty-muted);font-size:8px;font-weight:700;letter-spacing:.14em}.space-copy h3{margin:17px 0 5px;font-size:27px;font-weight:500;letter-spacing:-.04em}.space-copy p{margin:0;color:var(--ty-muted);font-size:11px}.capacity-bar{height:1px;margin-top:22px;background:var(--ty-line)}.capacity-bar i{display:block;height:1px;background:var(--ty-ink)}.team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 20px;margin-top:28px}.team-card{display:block}.team-cover{position:relative;aspect-ratio:4/5;overflow:hidden;background:linear-gradient(140deg,var(--ty-paper-deep),#dfdfdf);background-position:center;background-size:cover}.team-cover::after{position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,17,15,.1),transparent 45%,rgba(17,17,15,.55));content:''}.team-cover>span{position:absolute;z-index:2;top:14px;left:14px;color:rgba(255,255,255,.76);font-size:9px}.team-overlay{position:absolute;z-index:2;right:16px;bottom:16px;left:16px;color:#fff}.team-overlay strong{display:block;font-size:19px;font-weight:500}.team-overlay small{margin-top:3px;color:rgba(255,255,255,.55);font-size:9px}.team-meta{display:flex;justify-content:space-between;gap:10px;padding:10px 0 0;color:var(--ty-muted);font-size:8px;letter-spacing:.1em}.empty-state-link{margin-top:16px}@keyframes skeleton{to{background-position:-100% 0}}@media(max-width:1100px){.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:800px){.private-layout{grid-template-columns:1fr}.space-grid{grid-template-columns:1fr}.team-grid{grid-template-columns:1fr}.space-section{margin-top:80px}}
+.space-metrics{margin-top:34px}.space-section{margin-top:72px}.space-section+.space-section{margin-top:84px}.space-grid{margin-top:22px}.team-grid{margin-top:22px}.space-card{min-height:350px}.space-cover{min-height:230px}.space-copy{padding:18px 20px 20px}.section-head{padding-bottom:17px}.section-head h2{font-size:clamp(28px,3.4vw,46px)}@media(max-width:800px){.space-section{margin-top:60px}.space-section+.space-section{margin-top:68px}}
 </style>

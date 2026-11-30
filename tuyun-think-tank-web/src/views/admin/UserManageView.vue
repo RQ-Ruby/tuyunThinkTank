@@ -4,34 +4,34 @@
       kicker="Control room / Identity"
       title="用户与权限"
       description="维护账号身份、公开资料与管理员权限。角色变更会影响后台治理和空间协作范围。"
-      :aside="`${total} 个账号`"
+      :aside="total + ' ' + localeStore.ll('accounts', '个账号')"
     >
       <template #aside>
-        <div class="header-actions"><span>最近同步 {{ lastUpdated }}</span><a-button @click="fetchData">刷新名单</a-button></div>
+        <div class="header-actions"><span>{{ localeStore.ll('Last sync ', '最近同步 ') }}{{ lastUpdated }}</span><a-button @click="fetchData">{{ localeStore.ll('Refresh list', '刷新名单') }}</a-button></div>
       </template>
     </TyPageHeader>
 
     <section class="admin-filter-panel">
       <a-form layout="vertical" :model="searchParams" class="admin-filter-grid" @finish="doSearch">
-        <a-form-item label="账号">
-          <a-input v-model:value="searchParams.userAccount" placeholder="按登录账号搜索" allow-clear />
+        <a-form-item :label="localeStore.ll('Account', '账号')">
+          <a-input v-model:value="searchParams.userAccount" :placeholder="localeStore.ll('Search by account', '按登录账号搜索')" allow-clear />
         </a-form-item>
-        <a-form-item label="用户名">
-          <a-input v-model:value="searchParams.userName" placeholder="按显示名称搜索" allow-clear />
+        <a-form-item :label="localeStore.ll('Display name', '用户名')">
+          <a-input v-model:value="searchParams.userName" :placeholder="localeStore.ll('Search by display name', '按显示名称搜索')" allow-clear />
         </a-form-item>
-        <a-form-item label="用户角色">
-          <a-select v-model:value="searchParams.userRole" placeholder="全部身份" allow-clear>
-            <a-select-option value="">全部身份</a-select-option>
-            <a-select-option value="user">普通用户</a-select-option>
-            <a-select-option value="admin">管理员</a-select-option>
+        <a-form-item :label="localeStore.ll('User role', '用户角色')">
+          <a-select v-model:value="searchParams.userRole" :placeholder="localeStore.ll('All roles', '全部身份')" allow-clear>
+            <a-select-option value="">{{ localeStore.ll('All roles', '全部身份') }}</a-select-option>
+            <a-select-option value="user">{{ localeStore.ll('Member', '普通用户') }}</a-select-option>
+            <a-select-option value="admin">{{ localeStore.ll('Administrator', '管理员') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item class="filter-action"><a-button type="primary" html-type="submit">搜索用户</a-button></a-form-item>
+        <a-form-item class="filter-action"><a-button type="primary" html-type="submit">{{ localeStore.ll('Search users', '搜索用户') }}</a-button></a-form-item>
       </a-form>
     </section>
 
     <section class="admin-table-panel">
-      <div class="table-head"><span>ACCOUNT INDEX</span><small>当前页 {{ dataList.length }} 条 · 共 {{ total }} 条</small></div>
+      <div class="table-head"><span>ACCOUNT INDEX</span><small>{{ localeStore.ll('Page', '当前页') }} {{ dataList.length }} · {{ localeStore.ll('Total', '共') }} {{ total }}</small></div>
       <a-table
         :columns="columns"
         :data-source="dataList"
@@ -44,14 +44,14 @@
           <template v-if="column.key === 'user'">
             <div class="user-cell">
               <span class="user-avatar">{{ initialOf(record) }}</span>
-              <div><strong>{{ record.userName || '未命名用户' }}</strong><span>@{{ record.userAccount }}</span><small>ID {{ record.id }}</small></div>
+              <div><strong>{{ record.userName || localeStore.ll('Unnamed user', '未命名用户') }}</strong><span>@{{ record.userAccount }}</span><small>ID {{ record.id }}</small></div>
             </div>
           </template>
           <template v-else-if="column.key === 'profile'">
-            <p class="profile-copy">{{ record.userProfile || '尚未补充公开简介' }}</p>
+            <p class="profile-copy">{{ record.userProfile || localeStore.ll('No public bio yet', '尚未补充公开简介') }}</p>
           </template>
           <template v-else-if="column.key === 'role'">
-            <span class="role-text" :class="{ admin: record.userRole === 'admin' }">{{ record.userRole === 'admin' ? '管理员' : '普通用户' }}</span>
+            <span class="role-text" :class="{ admin: record.userRole === 'admin' }">{{ record.userRole === 'admin' ? localeStore.ll('Administrator', '管理员') : localeStore.ll('Member', '普通用户') }}</span>
           </template>
           <template v-else-if="column.key === 'createTime'">
             <span class="time-text">{{ formatTime(record.createTime) }}</span>
@@ -61,9 +61,9 @@
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="row-actions">
-              <a-button type="link" @click="doEdit(record.id)">编辑</a-button>
-              <a-popconfirm title="确定删除该用户？" description="账号删除后无法继续登录，请先确认没有未完成的空间协作。" @confirm="doDelete(record.id)">
-                <a-button type="link" danger>删除</a-button>
+              <a-button type="link" @click="doEdit(record.id)">{{ localeStore.ll('Edit', '编辑') }}</a-button>
+              <a-popconfirm :title="localeStore.ll('Delete this user?', '确定删除该用户？')" :description="localeStore.ll('The account can no longer sign in. Confirm there are no active workspace collaborations.', '账号删除后无法继续登录，请先确认没有未完成的空间协作。')" :ok-text="localeStore.ll('Delete', '删除')" :cancel-text="localeStore.ll('Cancel', '取消')" @confirm="doDelete(record.id)">
+                <a-button type="link" danger :loading="deletingId === record.id">{{ localeStore.ll('Delete', '删除') }}</a-button>
               </a-popconfirm>
             </div>
           </template>
@@ -71,15 +71,15 @@
       </a-table>
     </section>
 
-    <a-modal v-model:open="open" title="编辑用户" ok-text="保存修改" cancel-text="取消" @ok="handleUpdate">
+    <a-modal v-model:open="open" :title="localeStore.ll('Edit user', '编辑用户')" :ok-text="localeStore.ll('Save changes', '保存修改')" :cancel-text="localeStore.ll('Cancel', '取消')" :confirm-loading="updating" @ok="handleUpdate">
       <a-form :model="updateForm" layout="vertical">
-        <a-form-item label="用户名"><a-input v-model:value="updateForm.userName" placeholder="请输入用户名" /></a-form-item>
-        <a-form-item label="头像地址"><a-input v-model:value="updateForm.userAvatar" placeholder="https://..." /></a-form-item>
-        <a-form-item label="公开简介"><a-textarea v-model:value="updateForm.userProfile" :rows="3" placeholder="描述用户在图库中的职责" /></a-form-item>
-        <a-form-item label="用户角色">
+        <a-form-item :label="localeStore.ll('Display name', '用户名')"><a-input v-model:value="updateForm.userName" placeholder="请输入用户名" /></a-form-item>
+        <a-form-item :label="localeStore.ll('Avatar URL', '头像地址')"><a-input v-model:value="updateForm.userAvatar" placeholder="https://..." /></a-form-item>
+        <a-form-item :label="localeStore.ll('Public bio', '公开简介')"><a-textarea v-model:value="updateForm.userProfile" :rows="3" :placeholder="localeStore.ll('Describe this member’s role in the archive', '描述用户在图库中的职责')" /></a-form-item>
+        <a-form-item :label="localeStore.ll('User role', '用户角色')">
           <a-select v-model:value="updateForm.userRole">
-            <a-select-option value="user">普通用户</a-select-option>
-            <a-select-option value="admin">管理员</a-select-option>
+            <a-select-option value="user">{{ localeStore.ll('Member', '普通用户') }}</a-select-option>
+            <a-select-option value="admin">{{ localeStore.ll('Administrator', '管理员') }}</a-select-option>
           </a-select>
         </a-form-item>
       </a-form>
@@ -92,20 +92,24 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
 import { deleteUserUsingPost, getUserVoByIdUsingGet, listUserVoByPageUsingPost, updateUserUsingPost } from '@/api/userController'
 
-const columns = [
-  { title: '用户', key: 'user', width: 280 },
-  { title: '公开简介', key: 'profile', width: 300 },
-  { title: '角色', key: 'role', width: 100 },
-  { title: '创建时间', key: 'createTime', width: 160 },
-  { title: '更新时间', key: 'updateTime', width: 160 },
-  { title: '操作', key: 'action', width: 120, fixed: 'right' as const },
-]
+const localeStore = useLocaleStore()
+const columns = computed(() => [
+  { title: localeStore.ll('User', '用户'), key: 'user', width: 280 },
+  { title: localeStore.ll('Public bio', '公开简介'), key: 'profile', width: 300 },
+  { title: localeStore.ll('Role', '角色'), key: 'role', width: 100 },
+  { title: localeStore.ll('Created', '创建时间'), key: 'createTime', width: 160 },
+  { title: localeStore.ll('Updated', '更新时间'), key: 'updateTime', width: 160 },
+  { title: localeStore.ll('Actions', '操作'), key: 'action', width: 120, fixed: 'right' as const },
+])
 
 const dataList = ref<API.UserVO[]>([])
 const total = ref(0)
 const lastUpdated = ref('—')
+const updating = ref(false)
+const deletingId = ref('')
 const open = ref(false)
 const searchParams = reactive<API.UserQueryRequest>({ current: 1, pageSize: 20, userName: '', userAccount: '', userRole: '' })
 const updateForm = reactive<API.UserUpdateRequest>({ id: undefined, userName: '', userRole: 'user', userProfile: '', userAvatar: '' })
@@ -121,10 +125,10 @@ const fetchData = async () => {
       total.value = Number(res.data.data.total ?? 0)
       lastUpdated.value = dayjs().format('MM-DD HH:mm')
     } else {
-      message.error('用户名单加载失败：' + res.data.message)
+      message.error(localeStore.ll('Unable to load users: ', '用户名单加载失败：') + res.data.message)
     }
   } catch {
-    message.error('用户名单接口暂不可用')
+    message.error(localeStore.ll('User service is temporarily unavailable', '用户名单接口暂不可用'))
   }
 }
 
@@ -133,7 +137,7 @@ const paging = computed(() => ({
   pageSize: searchParams.pageSize ?? 20,
   total: total.value,
   showSizeChanger: true,
-  showTotal: (value: number) => `共 ${value} 条`,
+  showTotal: (value: number) => localeStore.ll('Total ' + value + ' records', '共 ' + value + ' 条'),
 }))
 
 const doTableChange = (page: any) => {
@@ -155,38 +159,44 @@ const doEdit = async (id: string) => {
       open.value = true
     }
   } catch {
-    message.error('读取用户资料失败')
+    message.error(localeStore.ll('Unable to read the user profile', '读取用户资料失败'))
   }
 }
 
 const handleUpdate = async () => {
-  if (!updateForm.id) return
+  if (!updateForm.id || updating.value) return
+  updating.value = true
   try {
     const res = await updateUserUsingPost(updateForm)
     if (res.data.code === 0) {
-      message.success('用户资料已更新')
+      message.success(localeStore.ll('User profile updated', '用户资料已更新'))
       open.value = false
       await fetchData()
     } else {
-      message.error(res.data.message || '更新失败')
+      message.error(res.data.message || localeStore.ll('Update failed', '更新失败'))
     }
   } catch {
-    message.error('更新用户资料失败')
+    message.error(localeStore.ll('Unable to update the user profile', '更新用户资料失败'))
+  } finally {
+    updating.value = false
   }
 }
 
 const doDelete = async (id: string) => {
-  if (!id) return
+  if (!id || deletingId.value) return
+  deletingId.value = id
   try {
     const res = await deleteUserUsingPost({ id })
-    if (res.data.code === 0 && res.data.data) {
-      message.success('用户已删除')
+    if (res.data.code === 0) {
+      message.success(localeStore.ll('User deleted', '用户已删除'))
       await fetchData()
     } else {
-      message.error(res.data.message || '删除失败')
+      message.error(res.data.message || localeStore.ll('Delete failed', '删除失败'))
     }
   } catch {
-    message.error('删除用户失败')
+    message.error(localeStore.ll('Unable to delete the user', '删除用户失败'))
+  } finally {
+    deletingId.value = ''
   }
 }
 

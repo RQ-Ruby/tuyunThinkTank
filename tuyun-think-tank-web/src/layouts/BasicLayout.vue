@@ -2,7 +2,7 @@
   <router-view v-if="hideLayout" />
   <div v-else class="app-shell">
     <AppHeader />
-    <main class="site-main" :class="{ 'site-main--home': route.path === '/', 'site-main--admin': isAdminArea }">
+    <main class="site-main" :class="{ 'site-main--home': route.path === '/', 'site-main--admin': isAdminArea, 'site-main--agent': isAgentArea }">
       <div v-if="isAdminArea" class="admin-layout">
         <AdminSidebar />
         <div class="admin-content">
@@ -15,8 +15,7 @@
         <transition name="page" mode="out-in"><component :is="Component" /></transition>
       </router-view>
     </main>
-    <AppFooter v-if="!isAdminArea" />
-    <AgentDrawer v-if="hasLoggedInUser && !isAdminArea" />
+    <AppFooter v-if="!isAdminArea && !isAgentArea" />
   </div>
 </template>
 
@@ -26,14 +25,11 @@ import { useRoute } from 'vue-router'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import AdminSidebar from '@/components/layout/AdminSidebar.vue'
-import AgentDrawer from '@/components/agent/AgentDrawer.vue'
-import { useLoginUserStore } from '@/stores/useLoginUserStore'
 
 const route = useRoute()
-const loginUserStore = useLoginUserStore()
 const hideLayout = computed(() => Boolean(route.meta.hideLayout))
 const isAdminArea = computed(() => route.path.startsWith('/admin'))
-const hasLoggedInUser = computed(() => Boolean(loginUserStore.loginUser.id))
+const isAgentArea = computed(() => route.path === '/agent')
 </script>
 
 <style scoped>

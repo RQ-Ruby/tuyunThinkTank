@@ -3,19 +3,19 @@
     <AccountNav />
     <TyPageHeader
       kicker="Saved collection"
-      title="我的收藏"
-      description="收藏用于保留值得再次使用的素材。你可以在这里重新找到主题、作者和相似作品。"
+      :title="localeStore.ll('Saved', '我的收藏')"
+      :description="localeStore.ll('Keep the assets you want to return to. Theme, contributor and similar works stay easy to find here.', '收藏用于保留值得再次使用的素材。你可以在这里重新找到主题、作者和相似作品。')"
       :aside="total + localeStore.ll(' saved', ' 件收藏')"
     />
 
     <div class="favorite-toolbar">
-      <div class="favorite-count"><strong>{{ total }}</strong><span>件已收藏素材</span></div>
+      <div class="favorite-count"><strong>{{ total }}</strong><span>{{ localeStore.ll('saved assets', '件已收藏素材') }}</span></div>
       <div class="favorite-search">
-        <input v-model="searchText" placeholder="搜索收藏中的名称、标签或简介" @keyup.enter="doSearch" />
-        <button @click="doSearch">搜索</button>
+        <input v-model="searchText" :placeholder="localeStore.ll('Search saved assets', '搜索收藏中的名称、标签或简介')" @keyup.enter="doSearch" />
+        <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
         <button v-if="searchText" @click="clearSearch">×</button>
       </div>
-      <router-link to="/">继续探索图库 ↗</router-link>
+      <router-link to="/">{{ localeStore.ll('Continue exploring', '继续探索图库') }} ↗</router-link>
     </div>
 
     <PictureList :data-list="dataList" :loading="loading" compact />
@@ -30,6 +30,7 @@ import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import PictureList from '@/components/PictureList.vue'
 import { listMyFavoritePictureByPageUsingPost } from '@/api/pictureFavoriteController'
 import { useLocaleStore } from '@/stores/useLocaleStore'
+import { message } from 'ant-design-vue'
 
 const localeStore = useLocaleStore()
 const dataList = ref<API.PictureVO[]>([])
@@ -52,7 +53,13 @@ const fetchData = async () => {
     if (res.data.code === 0 && res.data.data) {
       dataList.value = res.data.data.records ?? []
       total.value = Number(res.data.data.total ?? 0)
+    } else {
+      throw new Error(res.data.message || localeStore.ll('Unable to load saved assets', '收藏加载失败'))
     }
+  } catch (error: any) {
+    dataList.value = []
+    total.value = 0
+    message.error(error?.message || localeStore.ll('Unable to load saved assets', '收藏加载失败'))
   } finally { loading.value = false }
 }
 const doSearch = () => { current.value = 1; fetchData() }

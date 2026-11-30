@@ -39,6 +39,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
+import { message } from 'ant-design-vue'
 import { useRoute, useRouter } from 'vue-router'
 import { exploreGraphUsingPost } from '@/api/pictureController'
 import PictureList from '@/components/PictureList.vue'
@@ -84,15 +85,17 @@ const fetchExplore = async () => {
       pageSize: page.pageSize,
     })
     const data = res.data.data
-    if (res.data.code === 0 && data) {
-      dataList.value = normalizePictures(data)
-      total.value = Number((data as any).total ?? dataList.value.length)
-      availableTags.value = normalizeTags((data as any).relatedTags)
-    } else {
-      dataList.value = []
-      total.value = 0
-      availableTags.value = []
+    if (res.data.code !== 0 || !data) {
+      throw new Error(res.data.message || localeStore.ll('Unable to load themes', '主题加载失败'))
     }
+    dataList.value = normalizePictures(data)
+    total.value = Number((data as any).total ?? dataList.value.length)
+    availableTags.value = normalizeTags((data as any).relatedTags)
+  } catch (error: any) {
+    dataList.value = []
+    total.value = 0
+    availableTags.value = []
+    message.error(error?.message || localeStore.ll('Unable to load themes', '主题加载失败'))
   } finally { loading.value = false }
 }
 const toggleTag = async (tag: string) => {

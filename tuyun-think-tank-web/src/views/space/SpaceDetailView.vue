@@ -4,18 +4,18 @@
       <div class="space-hero-wash"></div>
       <div class="space-hero-inner ty-container">
         <div class="space-hero-top">
-          <router-link to="/my_space">← 空间索引</router-link>
+          <router-link to="/my_space">← {{ localeStore.ll('Workspace index', '空间索引') }}</router-link>
           <span>{{ spaceTypeText }} / {{ String(id).slice(-6) }}</span>
         </div>
         <div class="space-title-block">
           <span class="space-label">WORKSPACE</span>
-          <h1>{{ space.spaceName || '空间' }}</h1>
-          <p>{{ space.user?.userName || '图云空间' }} · {{ space.totalCount ?? 0 }} 张素材 · {{ formatBytes(space.totalSize) }}</p>
+          <h1>{{ localeStore.entity(space.spaceName) || localeStore.ll('Workspace', '空间') }}</h1>
+          <p>{{ space.user?.userName || localeStore.ll('TUYUN workspace', '图云空间') }} · {{ space.totalCount ?? 0 }} {{ localeStore.ll('assets', '张素材') }} · {{ formatBytes(space.totalSize) }}</p>
         </div>
         <div class="space-hero-actions">
-          <router-link v-if="canUpload" :to="{ path: '/add_picture', query: { spaceId: id } }" class="hero-action primary">上传素材 ↗</router-link>
-          <router-link v-if="canManageUser" :to="{ path: '/spaceUserManage/' + id }" class="hero-action">成员管理</router-link>
-          <router-link v-if="canEditSpace" :to="{ path: '/space/edit/' + id }" class="hero-action">空间设置</router-link>
+          <router-link v-if="canUpload" :to="{ path: '/add_picture', query: { spaceId: id } }" class="hero-action primary">{{ localeStore.ll('Upload asset', '上传素材') }} ↗</router-link>
+          <router-link v-if="canManageUser" :to="{ path: '/spaceUserManage/' + id }" class="hero-action">{{ localeStore.ll('Members', '成员管理') }}</router-link>
+          <router-link v-if="canEditSpace" :to="{ path: '/space/edit/' + id }" class="hero-action">{{ localeStore.ll('Workspace settings', '空间设置') }}</router-link>
         </div>
       </div>
       <div class="space-capacity"><i :style="{ width: spaceUsagePercent + '%' }"></i></div>
@@ -23,10 +23,10 @@
 
     <section class="space-content ty-container">
       <div class="space-toolbar">
-        <div class="asset-count"><strong>{{ total }}</strong><span>件可见资产</span></div>
+        <div class="asset-count"><strong>{{ total }}</strong><span>{{ localeStore.ll('visible assets', '件可见资产') }}</span></div>
         <div class="space-search">
-          <input v-model="keyword" placeholder="在当前空间搜索名称、标签或简介" @keyup.enter="doSearch" />
-          <button @click="doSearch">搜索</button>
+          <input v-model="keyword" :placeholder="localeStore.ll('Search this workspace by name, tag or description', '在当前空间搜索名称、标签或简介')" @keyup.enter="doSearch" />
+          <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
           <button v-if="keyword" class="clear-search" @click="clearSearch">×</button>
         </div>
         <div class="capacity-copy"><span>{{ formatBytes(space.totalSize) }} / {{ formatBytes(space.maxSize) }}</span><small>{{ spaceUsagePercent }}% USED</small></div>
@@ -56,6 +56,7 @@ import { formatSize } from '@/util'
 const props = defineProps<{ id: string | number }>()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
+const localeStore = useLocaleStore()
 const space = ref<API.SpaceVO>({})
 const dataList = ref<API.PictureVO[]>([])
 const loading = ref(true)
@@ -65,7 +66,7 @@ const pageSize = ref(12)
 const keyword = ref('')
 const coverUrl = ref('')
 
-const spaceTypeText = computed(() => (space.value.spaceType == null ? '空间' : SPACE_TYPE_MAP[space.value.spaceType] || '空间'))
+const spaceTypeText = computed(() => localeStore.entity(space.value.spaceType == null ? '空间' : SPACE_TYPE_MAP[space.value.spaceType] || '空间'))
 const spaceUsagePercent = computed(() => {
   const totalSize = Number(space.value.totalSize ?? 0)
   const maxSize = Number(space.value.maxSize ?? 0)
@@ -73,7 +74,7 @@ const spaceUsagePercent = computed(() => {
 })
 const canUpload = computed(() => (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.PICTURE_UPLOAD))
 const canManageUser = computed(() => (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.SPACE_USER_MANAGE))
-const canEditSpace = computed(() => Boolean(loginUserStore.loginUser.id && space.value.user?.id === loginUserStore.loginUser.id))
+const canEditSpace = computed(() => Boolean(loginUserStore.loginUser.id && (loginUserStore.loginUser.userRole === 'admin' || String(space.value.user?.id) === String(loginUserStore.loginUser.id))))
 
 const formatBytes = (size?: number) => (size ? formatSize(size) : '0 B')
 
@@ -82,7 +83,7 @@ const loadSpace = async () => {
   if (res.data.code === 0 && res.data.data) {
     space.value = res.data.data
   } else {
-    message.error('空间不存在或不可访问')
+    message.error(localeStore.ll('Workspace not found or access is restricted', '空间不存在或不可访问'))
     await router.replace('/my_space')
   }
 }
@@ -104,14 +105,21 @@ const loadPictures = async () => {
       if (!coverUrl.value && dataList.value[0]) {
         coverUrl.value = dataList.value[0].thumbnailUrl || dataList.value[0].url || ''
       }
+    } else {
+      throw new Error(res.data.message || localeStore.ll('Unable to load workspace assets', '空间素材加载失败'))
     }
+  } catch (error: any) {
+    dataList.value = []
+    total.value = 0
+    message.error(error?.message || localeStore.ll('Unable to load workspace assets', '空间素材加载失败'))
   } finally {
     loading.value = false
   }
 }
 
 const loadAll = async () => {
-  await Promise.allSettled([loadSpace(), loadPictures()])
+  const results = await Promise.allSettled([loadSpace(), loadPictures()])
+  if (results.every((item) => item.status === 'rejected')) message.error(localeStore.ll('Unable to load this workspace', '空间加载失败'))
 }
 
 const doSearch = () => { current.value = 1; void loadPictures() }

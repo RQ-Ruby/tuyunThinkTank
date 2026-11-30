@@ -18,14 +18,14 @@
             </button>
           </div>
 
-          <a-form-item :label="localeStore.ll('Workspace name', '空间名称')" name="spaceName" :rules="[{ required: true, message: '请输入空间名称' }]">
+          <a-form-item :label="localeStore.ll('Workspace name', '空间名称')" name="spaceName" :rules="[{ required: true, message: localeStore.ll('Enter a workspace name', '请输入空间名称') }]">
             <a-input v-model:value="formData.spaceName" size="large" :placeholder="localeStore.ll('e.g. Brand Visual Archive 2026', '例如：2026 品牌视觉资产')" />
           </a-form-item>
 
           <a-form-item v-if="!isEdit" :label="localeStore.ll('Capacity', '容量级别')">
             <div class="level-grid">
               <button v-for="item in SPACE_LEVEL_OPTIONS" :key="item.value" type="button" :class="{ active: formData.spaceLevel === item.value }" @click="formData.spaceLevel = item.value">
-                <span>{{ item.label }}</span><small>{{ formatLevel(item.value) }}</small>
+                <span>{{ localeStore.entity(item.label) }}</span><small>{{ formatLevel(item.value) }}</small>
               </button>
             </div>
           </a-form-item>
@@ -41,7 +41,7 @@
         <span class="ty-kicker">Notes</span>
         <div v-for="(note, index) in notes" :key="note.title" class="aside-note">
           <span>{{ String(index + 1).padStart(2, '0') }}</span>
-          <div><strong>{{ note.title }}</strong><p>{{ note.text }}</p></div>
+          <div><strong>{{ localeStore.entity(note.title) }}</strong><p>{{ note.text }}</p></div>
         </div>
       </aside>
     </div>
@@ -55,11 +55,13 @@ import { message } from 'ant-design-vue'
 import { addSpaceUsingPost, editSpaceUsingPost, getSpaceVoByIdUsingGet } from '@/api/spaceController'
 import { SPACE_LEVEL_OPTIONS, SPACE_TYPE_ENUM } from '@/constants/space'
 import { useLocaleStore } from '@/stores/useLocaleStore'
+import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { formatSize } from '@/util'
 
 const route = useRoute()
 const router = useRouter()
 const localeStore = useLocaleStore()
+const loginUserStore = useLoginUserStore()
 const loading = ref(false)
 const spaceId = computed(() => {
   const raw = Array.isArray(route.params.id) ? route.params.id[0] : route.params.id
@@ -70,11 +72,29 @@ const isEdit = computed(() => Boolean(spaceId.value))
 const isTeamSpace = computed(() => Number(route.query.type) === SPACE_TYPE_ENUM.TEAM)
 
 const formData = reactive<API.SpaceAddRequest>({ spaceName: '', spaceLevel: 0, spaceType: undefined })
-const notes = [
-  { title: '用途先于规模', text: '空间可以服务一个品牌、一个项目，也可以承载整个团队的长期资产。' },
-  { title: '权限边界清晰', text: '个人空间默认私有；团队空间按浏览者、编辑者和管理员分配权限。' },
-  { title: '后续可以继续调整', text: '创建后仍可在空间设置中修改名称，并在成员页添加或移除协作者。' },
-]
+const notes = computed(() => [
+  {
+    title: '用途先于规模',
+    text: localeStore.ll(
+      'A workspace can serve one brand, one project, or a team’s long-term visual memory.',
+      '空间可以服务一个品牌、一个项目，也可以承载整个团队的长期资产。',
+    ),
+  },
+  {
+    title: '权限边界清晰',
+    text: localeStore.ll(
+      'Personal spaces stay private by default. Team spaces assign viewer, editor and admin roles.',
+      '个人空间默认私有；团队空间按浏览者、编辑者和管理员分配权限。',
+    ),
+  },
+  {
+    title: '后续可以继续调整',
+    text: localeStore.ll(
+      'Rename the workspace later, and add or remove collaborators from the members page.',
+      '创建后仍可在空间设置中修改名称，并在成员页添加或移除协作者。',
+    ),
+  },
+])
 
 const levelCapacity: Record<number, { size: number; count: number }> = {
   0: { size: 100 * 1024 * 1024, count: 100 },
@@ -84,14 +104,14 @@ const levelCapacity: Record<number, { size: number; count: number }> = {
 
 const formatLevel = (value: number) => {
   const item = levelCapacity[value] ?? levelCapacity[0]
-  return formatSize(item.size) + ' / ' + item.count + ' 张'
+  return formatSize(item.size) + ' / ' + item.count + localeStore.ll(' assets', ' 张')
 }
 
 const cancel = () => router.back()
 
 const handleSubmit = async () => {
   if (!formData.spaceName?.trim()) {
-    message.warning('请输入空间名称')
+    message.warning(localeStore.ll('Enter a workspace name', '请输入空间名称'))
     return
   }
   loading.value = true
@@ -99,18 +119,21 @@ const handleSubmit = async () => {
     if (isEdit.value && spaceId.value) {
       const res = await editSpaceUsingPost({ id: spaceId.value, spaceName: formData.spaceName.trim() })
       if (res.data.code === 0) {
-        message.success('空间信息已更新')
+        message.success(localeStore.ll('Workspace updated', '空间信息已更新'))
         await router.push('/space/' + spaceId.value)
       } else message.error(res.data.message)
       return
     }
     const res = await addSpaceUsingPost(formData)
     if (res.data.code === 0 && res.data.data) {
-      message.success('空间已创建')
+      message.success(localeStore.ll('Workspace created', '空间已创建'))
       await router.push('/space/' + res.data.data)
     } else message.error(res.data.message)
   } catch (error: any) {
-    message.error((isEdit.value ? '保存失败：' : '创建失败：') + (error?.message || '请稍后重试'))
+    message.error(
+      (isEdit.value ? localeStore.ll('Save failed: ', '保存失败：') : localeStore.ll('Create failed: ', '创建失败：')) +
+        (error?.message || localeStore.ll('Please try again later', '请稍后重试')),
+    )
   } finally {
     loading.value = false
   }
@@ -118,8 +141,23 @@ const handleSubmit = async () => {
 
 onMounted(async () => {
   if (isEdit.value && spaceId.value) {
-    const res = await getSpaceVoByIdUsingGet({ id: spaceId.value })
-    if (res.data.code === 0 && res.data.data) Object.assign(formData, res.data.data)
+    try {
+      const res = await getSpaceVoByIdUsingGet({ id: spaceId.value })
+      if (res.data.code !== 0 || !res.data.data) {
+        throw new Error(res.data.message || localeStore.ll('Workspace not found', '空间不存在'))
+      }
+      const data = res.data.data
+      const canEdit = loginUserStore.loginUser.userRole === 'admin' || data.user?.id === loginUserStore.loginUser.id
+      if (!canEdit) {
+        message.error(localeStore.ll('You do not have permission to edit this workspace', '你没有编辑该空间的权限'))
+        await router.replace('/space/' + spaceId.value)
+        return
+      }
+      Object.assign(formData, data)
+    } catch (error: any) {
+      message.error(error?.message || localeStore.ll('Unable to load workspace', '空间加载失败'))
+      await router.replace('/my_space')
+    }
   } else {
     formData.spaceType = Number(route.query.type) === SPACE_TYPE_ENUM.TEAM ? SPACE_TYPE_ENUM.TEAM : 0
   }

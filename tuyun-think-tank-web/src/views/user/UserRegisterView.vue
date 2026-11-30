@@ -13,17 +13,17 @@
         <p class="auth-subtitle">{{ localeStore.ll('For personal files, team workspaces, image search and review.', '用于个人素材管理、团队空间协作，以及图像检索与审批流程。') }}</p>
 
         <a-form class="auth-form" :model="formState" @finish="handleSubmit" autocomplete="off">
-          <a-form-item name="userAccount" :rules="[{ required: true, message: '请输入账号' }, { min: 4, message: '账号至少 4 位' }]">
+          <a-form-item name="userAccount" :rules="[{ required: true, message: localeStore.ll('Enter an account', '请输入账号') }, { min: 4, message: localeStore.ll('Use at least 4 characters', '账号至少 4 位') }]">
             <a-input v-model:value="formState.userAccount" size="large" :placeholder="localeStore.ll('Account', '账号')">
               <template #prefix><UserOutlined /></template>
             </a-input>
           </a-form-item>
-          <a-form-item name="userPassword" :rules="[{ required: true, message: '请输入密码' }, { min: 8, message: '密码至少 8 位' }]">
+          <a-form-item name="userPassword" :rules="[{ required: true, message: localeStore.ll('Enter a password', '请输入密码') }, { min: 8, message: localeStore.ll('Use at least 8 characters', '密码至少 8 位') }]">
             <a-input-password v-model:value="formState.userPassword" size="large" :placeholder="localeStore.ll('Password (8+ characters)', '密码，至少 8 位')">
               <template #prefix><LockOutlined /></template>
             </a-input-password>
           </a-form-item>
-          <a-form-item name="checkPassword" :rules="[{ required: true, message: '请再次输入密码' }]">
+          <a-form-item name="checkPassword" :rules="[{ required: true, message: localeStore.ll('Confirm your password', '请再次输入密码') }]">
             <a-input-password v-model:value="formState.checkPassword" size="large" :placeholder="localeStore.ll('Confirm password', '确认密码')">
               <template #prefix><SafetyOutlined /></template>
             </a-input-password>

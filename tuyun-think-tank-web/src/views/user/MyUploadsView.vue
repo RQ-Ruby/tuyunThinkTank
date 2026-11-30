@@ -3,8 +3,8 @@
     <AccountNav />
     <TyPageHeader
       kicker="My contribution"
-      title="上传与审批"
-      description="查看你上传的素材、审核状态和每一次提交版本。退回后可直接修改并重新提交。"
+      :title="localeStore.ll('Uploads & Review', '上传与审批')"
+      :description="localeStore.ll('Review the assets you uploaded, their approval state and every submission version. Returned assets can be edited and resubmitted.', '查看你上传的素材、审核状态和每一次提交版本。退回后可直接修改并重新提交。')"
       :aside="localeStore.ll('Total ', '当前共 ') + total + localeStore.ll(' assets', ' 件素材')"
     >
       <template #aside><router-link class="new-upload-link" to="/add_picture">{{ localeStore.ll('Upload asset', '上传新素材') }} <span>↗</span></router-link></template>
@@ -18,7 +18,7 @@
           {{ localeStore.entity(filter.label) }}<span v-if="filter.count !== undefined">{{ filter.count }}</span>
         </button>
       </div>
-      <div class="toolbar-meta"><span>{{ loading ? 'LOADING' : 'UPDATED NOW' }}</span><span>{{ localeStore.ll('Page', '第') }} {{ searchParams.current }}</span></div>
+      <div class="toolbar-meta"><span>{{ loading ? localeStore.ll('LOADING', '加载中') : localeStore.ll('UPDATED NOW', '刚刚更新') }}</span><span>{{ localeStore.ll('Page', '第') }} {{ searchParams.current }}</span></div>
     </div>
 
     <PictureList
@@ -51,8 +51,8 @@
           </div>
         </a-spin>
         <div v-if="reviewWorkflow?.status === 'WAITING_RESUBMIT'" class="resubmit-strip">
-          <span>当前版本已被退回，请根据意见修改后重新提交。</span>
-          <button @click="editSelectedPicture">修改并重提 ↗</button>
+          <span>{{ localeStore.ll('This version was returned. Revise it and submit again.', '当前版本已被退回，请根据意见修改后重新提交。') }}</span>
+          <button @click="editSelectedPicture">{{ localeStore.ll('Edit and resubmit', '修改并重提') }} ↗</button>
         </div>
       </div>
     </a-drawer>
@@ -95,18 +95,18 @@ const searchParams = reactive<API.PictureQueryRequest>({ current: 1, pageSize: 9
 const pageSize = 9
 const drawerWidth = computed(() => (window.innerWidth < 720 ? '100%' : '820px'))
 const filters = computed(() => [
-  { label: '全部', value: 'all' as const, count: counts.all },
-  { label: '草稿', value: 'draft' as const, count: counts.draft },
-  { label: '审核中', value: 'reviewing' as const, count: counts.reviewing },
-  { label: '需修改', value: 'returned' as const, count: counts.returned },
-  { label: '已拒绝', value: 'rejected' as const, count: counts.rejected },
-  { label: '已发布', value: 'published' as const, count: counts.published },
+  { label: localeStore.ll('All', '全部'), value: 'all' as const, count: counts.all },
+  { label: localeStore.ll('Draft', '草稿'), value: 'draft' as const, count: counts.draft },
+  { label: localeStore.ll('In review', '审核中'), value: 'reviewing' as const, count: counts.reviewing },
+  { label: localeStore.ll('Needs changes', '需修改'), value: 'returned' as const, count: counts.returned },
+  { label: localeStore.ll('Rejected', '已拒绝'), value: 'rejected' as const, count: counts.rejected },
+  { label: localeStore.ll('Published', '已发布'), value: 'published' as const, count: counts.published },
 ])
 const metrics = computed(() => [
-  { label: '总素材', value: counts.all, note: '个人全部上传' },
-  { label: '审核中', value: counts.reviewing, note: '等待人工复核' },
-  { label: '需处理', value: counts.returned, note: '退回或拒绝' },
-  { label: '已发布', value: counts.published, note: '进入公共图库' },
+  { label: localeStore.ll('Total assets', '总素材'), value: counts.all, note: localeStore.ll('All personal uploads', '个人全部上传') },
+  { label: localeStore.ll('In review', '审核中'), value: counts.reviewing, note: localeStore.ll('Waiting for a human decision', '等待人工复核') },
+  { label: localeStore.ll('Needs attention', '需处理'), value: counts.returned, note: localeStore.ll('Returned or rejected', '退回或拒绝') },
+  { label: localeStore.ll('Published', '已发布'), value: counts.published, note: localeStore.ll('In the public archive', '进入公共图库') },
 ])
 
 const applyFilter = (params: API.PictureQueryRequest) => {
@@ -128,7 +128,13 @@ const fetchData = async () => {
     if (res.data.code === 0 && res.data.data) {
       dataList.value = res.data.data.records ?? []
       total.value = Number(res.data.data.total ?? 0)
+    } else {
+      throw new Error(res.data.message || localeStore.ll('Unable to load uploads', '上传记录加载失败'))
     }
+  } catch (error: any) {
+    dataList.value = []
+    total.value = 0
+    message.error(error?.message || localeStore.ll('Unable to load uploads', '上传记录加载失败'))
   } finally { loading.value = false }
 }
 
@@ -153,7 +159,7 @@ const editPicture = (picture: API.PictureVO) => router.push({ path: '/add_pictur
 
 const viewReview = async (picture: API.PictureVO) => {
   selectedPictureId.value = picture.id
-  selectedPictureName.value = picture.name || '未命名素材'
+  selectedPictureName.value = localeStore.entity(picture.name) || localeStore.ll('Untitled asset', '未命名素材')
   reviewDrawerOpen.value = true
   reviewLoading.value = true
   reviewHistory.value = []
@@ -163,8 +169,16 @@ const viewReview = async (picture: API.PictureVO) => {
       listPictureSubmissionsUsingGet({ pictureId: picture.id as string }),
       getPictureReviewWorkflowUsingGet({ pictureId: picture.id as string }),
     ])
-    if (historyRes.data.code === 0) reviewHistory.value = historyRes.data.data ?? []
-    if (workflowRes.data.code === 0) reviewWorkflow.value = workflowRes.data.data
+    if (historyRes.data.code !== 0) {
+      throw new Error(historyRes.data.message || localeStore.ll('Unable to load submission history', '提交记录加载失败'))
+    }
+    reviewHistory.value = historyRes.data.data ?? []
+    if (workflowRes.data.code !== 0) {
+      throw new Error(workflowRes.data.message || localeStore.ll('Unable to load approval workflow', '审批流程加载失败'))
+    }
+    reviewWorkflow.value = workflowRes.data.data
+  } catch (error: any) {
+    message.error(error?.message || localeStore.ll('Unable to load review details', '审批详情加载失败'))
   } finally { reviewLoading.value = false }
 }
 const syncWorkflow = async () => {
@@ -172,9 +186,9 @@ const syncWorkflow = async () => {
   syncingWorkflow.value = true
   try {
     const res = await syncPictureReviewWorkflowUsingPost({ pictureId: selectedPictureId.value })
-    if (res.data.code === 0) { reviewWorkflow.value = res.data.data; message.success('审批流程已同步') }
-    else message.error(res.data.message)
-  } catch { message.error('暂时无法同步审批流程') }
+    if (res.data.code === 0) { reviewWorkflow.value = res.data.data; message.success(localeStore.ll('Workflow synced', '审批流程已同步')) }
+    else message.error(res.data.message || localeStore.ll('Unable to sync workflow', '审批流程同步失败'))
+  } catch { message.error(localeStore.ll('Unable to sync workflow right now', '暂时无法同步审批流程')) }
   finally { syncingWorkflow.value = false }
 }
 const editSelectedPicture = () => { if (selectedPictureId.value) router.push({ path: '/add_picture', query: { id: selectedPictureId.value } }) }

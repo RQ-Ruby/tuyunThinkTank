@@ -18,12 +18,15 @@
       @edit-picture="(item) => emit('editPicture', item)"
     />
   </div>
-  <TyEmptyState v-else title="这里还没有作品" description="当素材进入图库后，它们会以完整、可检索的方式出现在这里。" />
+  <TyEmptyState v-else :title="localeStore.ll('No assets here yet', '这里还没有作品')" :description="localeStore.ll('Assets appear here with their full, searchable context once they enter the archive.', '当素材进入图库后，它们会以完整、可检索的方式出现在这里。')" />
 </template>
 
 <script setup lang="ts">
 import GalleryCard from '@/components/gallery/GalleryCard.vue'
 import TyEmptyState from '@/components/common/TyEmptyState.vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
+
+const localeStore = useLocaleStore()
 
 withDefaults(
   defineProps<{

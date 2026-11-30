@@ -2,11 +2,11 @@
   <div class="studio-page ty-page ty-container">
     <TyPageHeader
       kicker="Asset studio"
-      :title="route.query?.id ? '编辑素材' : '素材创作台'"
-      :description="route.query?.id ? '更新素材元数据、画面版本与发布状态。提交后会进入审批流程。' : '上传一张视觉素材，补充可检索的元数据，再决定保存为草稿或提交审核。'"
-      :aside="spaceId ? '目标空间 ' + (space?.spaceName || spaceId) : '公共图库'"
+      :title="route.query?.id ? localeStore.ll('Edit asset', '编辑素材') : localeStore.ll('Asset studio', '素材创作台')"
+      :description="route.query?.id ? localeStore.ll('Update metadata, visual revision and publishing state. Submissions enter the approval flow.', '更新素材元数据、画面版本与发布状态。提交后会进入审批流程。') : localeStore.ll('Upload a visual asset, add searchable metadata, then save a draft or submit it for review.', '上传一张视觉素材，补充可检索的元数据，再决定保存为草稿或提交审核。')"
+      :aside="spaceId ? localeStore.ll('Target space ', '目标空间 ') + (space?.spaceName || spaceId) : localeStore.ll('Public archive', '公共图库')"
     >
-      <template #aside><router-link v-if="spaceId" class="target-space-link" :to="{ path: '/space/' + spaceId }">{{ space?.spaceName || '返回目标空间' }} ↗</router-link></template>
+      <template #aside><router-link v-if="spaceId" class="target-space-link" :to="{ path: '/space/' + spaceId }">{{ space?.spaceName || localeStore.ll('Back to target space', '返回目标空间') }} ↗</router-link></template>
     </TyPageHeader>
 
     <section v-if="!picture" class="upload-workbench">
@@ -20,7 +20,7 @@
           <PictureUpload v-if="uploadType === 'file'" :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
           <UrlPictureUpload v-else :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
         </div>
-        <div class="upload-guidance"><span>JPG / PNG / WEBP</span><span>单文件不超过 10 MB</span><span>上传后进入元数据编辑</span></div>
+        <div class="upload-guidance"><span>JPG / PNG / WEBP</span><span>{{ localeStore.ll('Up to 10 MB per file', '单文件不超过 10 MB') }}</span><span>{{ localeStore.ll('Edit metadata after upload', '上传后进入元数据编辑') }}</span></div>
       </div>
       <div class="upload-side-notes">
         <div><span>02</span><strong>{{ localeStore.ll('Add searchable context', '补充内容语义') }}</strong><p>{{ localeStore.ll('Titles, descriptions, categories and tags determine whether an asset can be found.', '标题、简介、分类与标签决定素材能否被准确检索。') }}</p></div>
@@ -32,31 +32,31 @@
       <div class="preview-column">
         <div class="preview-topline">
           <span>{{ localeStore.entity(pictureStatus) }}</span>
-          <div><button v-if="canEditPicture" @click="doEditPicture">裁剪与旋转</button><button v-if="canEditPicture" @click="doImageOut">AI 扩图</button></div>
+          <div><button v-if="canEditPicture" @click="doEditPicture">{{ localeStore.ll('Crop & rotate', '裁剪与旋转') }}</button><button v-if="canEditPicture" @click="doImageOut">{{ localeStore.ll('AI expand', 'AI 扩图') }}</button></div>
         </div>
         <div class="preview-surface">
-          <img :src="picture.url" :alt="picture.name || '素材预览'" />
+          <img :src="picture.url" :alt="picture.name || localeStore.ll('Asset preview', '素材预览')" />
           <span class="preview-code">{{ picture.picFormat?.toUpperCase() || 'IMAGE' }} / {{ picture.picWidth || '—' }} × {{ picture.picHeight || '—' }}</span>
         </div>
         <div class="preview-facts">
           <div><span>FILE SIZE</span><strong>{{ picture.picSize ? formatSize(picture.picSize) : '—' }}</strong></div>
           <div><span>FORMAT</span><strong>{{ picture.picFormat?.toUpperCase() || '—' }}</strong></div>
-          <div><span>SPACE</span><strong>{{ space?.spaceName || '公共图库' }}</strong></div>
+          <div><span>SPACE</span><strong>{{ space?.spaceName || localeStore.ll('Public archive', '公共图库') }}</strong></div>
         </div>
       </div>
 
       <aside class="metadata-panel">
         <div class="panel-heading"><div><span class="ty-kicker">Metadata & publishing</span><h2>{{ picture.isDraft === 1 ? localeStore.ll('Complete and submit', '完善并提交') : localeStore.ll('Edit asset', '编辑素材') }}</h2></div><span class="panel-index">02</span></div>
         <div class="ai-action-row">
-          <button :disabled="recognizing" @click="handleRecognize"><span>{{ recognizing ? '识别中…' : 'AI 识别简介与标签' }}</span><b>↗</b></button>
-          <small>识别结果会先预览，确认后才覆盖现有内容。</small>
+          <button :disabled="recognizing" @click="handleRecognize"><span>{{ recognizing ? localeStore.ll('Analysing…', '识别中…') : localeStore.ll('Generate description & tags', 'AI 识别简介与标签') }}</span><b>↗</b></button>
+          <small>{{ localeStore.ll('Review the result before replacing existing metadata.', '识别结果会先预览，确认后才覆盖现有内容。') }}</small>
         </div>
         <a-form layout="vertical" :model="pictureForm">
-          <a-form-item label="素材名称"><a-input v-model:value="pictureForm.name" placeholder="为素材取一个可检索的名称" /></a-form-item>
-          <a-form-item label="内容简介"><a-textarea v-model:value="pictureForm.introduction" :auto-size="{ minRows: 3, maxRows: 7 }" placeholder="描述画面、用途和视觉特征" allow-clear /></a-form-item>
+          <a-form-item :label="localeStore.ll('Asset name', '素材名称')"><a-input v-model:value="pictureForm.name" :placeholder="localeStore.ll('Give the asset a searchable name', '为素材取一个可检索的名称')" /></a-form-item>
+          <a-form-item :label="localeStore.ll('Description', '内容简介')"><a-textarea v-model:value="pictureForm.introduction" :auto-size="{ minRows: 3, maxRows: 7 }" :placeholder="localeStore.ll('Describe the image, use case and visual character', '描述画面、用途和视觉特征')" allow-clear /></a-form-item>
           <div class="form-row">
-            <a-form-item label="分类"><a-auto-complete v-model:value="pictureForm.category" placeholder="选择或输入分类" :options="categoryOptions" allow-clear /></a-form-item>
-            <a-form-item label="标签"><a-select v-model:value="pictureForm.tags" mode="tags" placeholder="回车添加标签" :options="tagOptions" allow-clear /></a-form-item>
+            <a-form-item :label="localeStore.ll('Category', '分类')"><a-auto-complete v-model:value="pictureForm.category" :placeholder="localeStore.ll('Choose or enter a category', '选择或输入分类')" :options="categoryOptions" allow-clear /></a-form-item>
+            <a-form-item :label="localeStore.ll('Tags', '标签')"><a-select v-model:value="pictureForm.tags" mode="tags" :placeholder="localeStore.ll('Press enter to add a tag', '回车添加标签')" :options="tagOptions" allow-clear /></a-form-item>
           </div>
         </a-form>
         <div v-if="picture.reviewMessage" class="review-message"><span>REVIEW NOTE</span><p>{{ picture.reviewMessage }}</p></div>
@@ -71,9 +71,9 @@
     <CorpPicture ref="imageCropperRef" :imageUrl="picture?.url" :picture="picture" :spaceId="spaceId" :space="space" :editable="canEditPicture" :onSuccess="onCropSuccess" />
     <AiOutPicture ref="imageOutPictureRef" :picture="picture" :on-success="onImageOutSuccess" />
 
-    <a-modal v-model:open="recognizeModalOpen" title="AI 识别结果" ok-text="采用识别结果" cancel-text="保留原内容" @ok="applyRecognition">
-      <a-alert v-if="hasHandwrittenContent" type="warning" show-icon message="采用后会覆盖已有简介或标签，你可以先在下方调整候选结果。" style="margin-bottom:16px" />
-      <a-form layout="vertical"><a-form-item label="简介"><a-textarea v-model:value="recognizeForm.description" :rows="4" /></a-form-item><a-form-item label="候选标签"><a-select v-model:value="recognizeForm.tags" mode="tags" placeholder="可删除或补充标签" /></a-form-item></a-form>
+    <a-modal v-model:open="recognizeModalOpen" :title="localeStore.ll('AI recognition', 'AI 识别结果')" :ok-text="localeStore.ll('Use recognition', '采用识别结果')" :cancel-text="localeStore.ll('Keep current metadata', '保留原内容')" @ok="applyRecognition">
+      <a-alert v-if="hasHandwrittenContent" type="warning" show-icon :message="localeStore.ll('This will replace the existing description or tags. Adjust the draft first if needed.', '采用后会覆盖已有简介或标签，你可以先在下方调整候选结果。')" style="margin-bottom:16px" />
+      <a-form layout="vertical"><a-form-item :label="localeStore.ll('Description', '简介')"><a-textarea v-model:value="recognizeForm.description" :rows="4" /></a-form-item><a-form-item :label="localeStore.ll('Suggested tags', '候选标签')"><a-select v-model:value="recognizeForm.tags" mode="tags" :placeholder="localeStore.ll('Remove or add tags', '可删除或补充标签')" /></a-form-item></a-form>
     </a-modal>
   </div>
 </template>
@@ -132,11 +132,11 @@ const picture = ref<API.PictureVO>()
 const space = ref<API.SpaceVO>()
 const pictureStatus = computed(() => {
   if (!picture.value) return ''
-  if (picture.value.isDraft === 1) return '草稿'
-  if (picture.value.reviewStatus === 3) return '退回修改'
-  if (picture.value.reviewStatus === 2) return '审核未通过'
-  if (picture.value.reviewStatus === 1) return '已发布'
-  return '待审核'
+  if (picture.value.isDraft === 1) return localeStore.ll('Draft', '草稿')
+  if (picture.value.reviewStatus === 3) return localeStore.ll('Returned', '退回修改')
+  if (picture.value.reviewStatus === 2) return localeStore.ll('Rejected', '审核未通过')
+  if (picture.value.reviewStatus === 1) return localeStore.ll('Published', '已发布')
+  return localeStore.ll('In review', '待审核')
 })
 
 const saving = ref(false)
@@ -156,16 +156,17 @@ const canEditPicture = computed(() => {
   if (!currentPicture) {
     return false
   }
-  if (currentPicture.userId && currentPicture.userId === loginUserStore.loginUser.id) {
+  if (currentPicture.userId && String(currentPicture.userId) === String(loginUserStore.loginUser.id)) {
     return true
   }
+  if (loginUserStore.loginUser.userRole === 'admin') return true
   const permissionList = currentPicture.permissionList ?? space.value?.permissionList ?? []
   return permissionList.includes('picture:edit')
 })
 
 // 识别结果先进入独立模态框，只有作者点击采用后才覆盖现有表单
 const handleRecognize = async () => {
-  if (!picture.value?.url || recognizing.value) {
+  if (!canEditPicture.value || !picture.value?.url || recognizing.value) {
     return
   }
   recognizing.value = true
@@ -176,10 +177,10 @@ const handleRecognize = async () => {
       recognizeForm.tags = [...(res.data.data.tags ?? [])]
       recognizeModalOpen.value = true
     } else {
-      message.error('图片识别失败：' + res.data.message)
+      message.error(localeStore.ll('Recognition failed: ', '图片识别失败：') + res.data.message)
     }
   } catch (error: any) {
-    message.error('图片识别失败：' + error.message)
+    message.error(localeStore.ll('Recognition failed: ', '图片识别失败：') + (error?.message || ''))
   } finally {
     recognizing.value = false
   }
@@ -189,7 +190,7 @@ const applyRecognition = () => {
   pictureForm.introduction = recognizeForm.description
   pictureForm.tags = [...recognizeForm.tags]
   recognizeModalOpen.value = false
-  message.success('已采用识别结果，可继续修改后保存')
+  message.success(localeStore.ll('Recognition applied. You can refine it before saving.', '已采用识别结果，可继续修改后保存'))
 }
 /*
  * 上传成功后返回的图片，以及回显图片名称
@@ -260,8 +261,12 @@ const handleSave = async (submitReview: boolean) => {
   if (!pictureId) {
     return
   }
+  if (!canEditPicture.value) {
+    message.error(localeStore.ll('You do not have permission to edit this asset', '你没有编辑该素材的权限'))
+    return
+  }
   if (!pictureForm.name?.trim()) {
-    message.warning('请填写图片名称')
+    message.warning(localeStore.ll('Enter an asset name', '请填写图片名称'))
     return
   }
   saving.value = true
@@ -277,17 +282,17 @@ const handleSave = async (submitReview: boolean) => {
     })
     if (res.data.code === 0 && res.data.data) {
       if (submitReview) {
-        message.success(picture.value?.isDraft === 1 ? '已提交审核' : '已保存并重新提交审核')
+        message.success(picture.value?.isDraft === 1 ? localeStore.ll('Submitted for review', '已提交审核') : localeStore.ll('Saved and resubmitted for review', '已保存并重新提交审核'))
         router.push(`/picture/${pictureId}`)
       } else {
-        message.success('草稿已保存')
+        message.success(localeStore.ll('Draft saved', '草稿已保存'))
         router.push(spaceId.value ? `/space/${spaceId.value}` : '/my_uploads')
       }
     } else {
-      message.error('保存失败：' + res.data.message)
+      message.error(localeStore.ll('Save failed: ', '保存失败：') + res.data.message)
     }
   } catch (error: any) {
-    message.error('保存失败：' + error.message)
+    message.error(localeStore.ll('Save failed: ', '保存失败：') + (error?.message || ''))
   } finally {
     saving.value = false
   }
@@ -320,56 +325,62 @@ const getTagCategoryOptions = async () => {
     })
 
   } else {
-    message.error('加载选项失败' + res.data.message)
+    message.error(localeStore.ll('Unable to load metadata options: ', '加载选项失败：') + res.data.message)
   }
 }
 //钩子函数：在组件挂载后执行
 onMounted(() => {
-  //在页面加载时获取标签和分类选项
   getTagCategoryOptions()
 })
 
 // 获取老数据
 const getOldPicture = async () => {
-  // 获取数据
   const id = route.query?.id
-  if (id) {
-    const routePictureId = String(Array.isArray(id) ? id[0] : id)
-    if (!/^\d+$/.test(routePictureId)) {
-      message.error('图片 ID 无效')
-      return
+  if (!id) return
+  const routePictureId = String(Array.isArray(id) ? id[0] : id)
+  if (!/^\d+$/.test(routePictureId)) {
+    message.error(localeStore.ll('Invalid asset ID', '图片 ID 无效'))
+    await router.replace('/')
+    return
+  }
+  try {
+    const res = await getPictureVoByIdUsingGet({ id: routePictureId })
+    if (res.data.code !== 0 || !res.data.data) {
+      throw new Error(res.data.message || localeStore.ll('Asset not found', '素材不存在'))
     }
-    const res = await getPictureVoByIdUsingGet({
-      id: routePictureId,
-    })
-    if (res.data.code === 0 && res.data.data) {
-      const data = res.data.data
-      picture.value = data
-      pictureForm.name = data.name
-      pictureForm.introduction = data.introduction
-      pictureForm.category = data.category
-      pictureForm.tags = data.tags
-      await fetchSpace()
+    const data = res.data.data
+    picture.value = data
+    pictureForm.name = data.name
+    pictureForm.introduction = data.introduction
+    pictureForm.category = data.category
+    pictureForm.tags = data.tags
+    await fetchSpace()
+    if (!canEditPicture.value) {
+      message.error(localeStore.ll('You do not have permission to edit this asset', '你没有编辑该素材的权限'))
+      await router.replace('/picture/' + routePictureId)
     }
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to load asset', '素材加载失败'))
+    await router.replace('/')
   }
 }
 
 // 获取空间信息
 const fetchSpace = async () => {
-  // 获取数据
-  if (spaceId.value) {
-    const res = await getSpaceVoByIdUsingGet({
-      id: spaceId.value,
-    })
+  if (!spaceId.value) return
+  try {
+    const res = await getSpaceVoByIdUsingGet({ id: spaceId.value })
     if (res.data.code === 0 && res.data.data) {
       space.value = res.data.data
     }
+  } catch (error) {
+    console.error('空间信息加载失败', error)
   }
 }
 
 onMounted(() => {
-  getOldPicture()
-  fetchSpace()
+  void getOldPicture()
+  if (!route.query?.id) void fetchSpace()
 })
 
 </script>

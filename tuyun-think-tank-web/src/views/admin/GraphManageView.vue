@@ -4,41 +4,41 @@
       kicker="Control room / Knowledge graph"
       title="知识图谱"
       description="检查图片、标签与分类关系是否已同步到 Neo4j，并按单张或范围重新补齐。"
-      :aside="`${total} 条同步记录`"
+      :aside="total + ' ' + localeStore.ll('sync records', '条同步记录')"
     >
-      <template #aside><a-button @click="refresh">刷新状态</a-button></template>
+      <template #aside><a-button :loading="loading" @click="refresh">{{ localeStore.ll('Refresh status', '刷新状态') }}</a-button></template>
     </TyPageHeader>
 
     <a-card :bordered="false" class="filter-card">
       <a-form layout="inline" :model="searchParams" class="filter-form" @finish="doSearch">
-        <a-form-item label="关键词" name="searchText">
-          <a-input v-model:value="searchParams.searchText" placeholder="图片名称或 ID" allow-clear />
+        <a-form-item :label="localeStore.ll('Keyword', '关键词')" name="searchText">
+          <a-input v-model:value="searchParams.searchText" :placeholder="localeStore.ll('Asset name or ID', '图片名称或 ID')" allow-clear />
         </a-form-item>
-        <a-form-item label="状态" name="status">
+        <a-form-item :label="localeStore.ll('Status', '状态')" name="status">
           <a-select
             v-model:value="searchParams.status"
             :options="STATUS_OPTIONS"
-            placeholder="全部状态"
+            :placeholder="localeStore.ll('All statuses', '全部状态')"
             class="filter-select"
             allow-clear
           />
         </a-form-item>
-        <a-form-item label="空间 ID" name="spaceId">
-          <a-input v-model:value="searchParams.spaceId" placeholder="按空间筛选" allow-clear />
+        <a-form-item :label="localeStore.ll('Space ID', '空间 ID')" name="spaceId">
+          <a-input v-model:value="searchParams.spaceId" :placeholder="localeStore.ll('Filter by workspace', '按空间筛选')" allow-clear />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">查询</a-button>
+          <a-button type="primary" html-type="submit">{{ localeStore.ll('Search', '查询') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
 
     <a-card :bordered="false" class="table-card">
       <div class="table-toolbar">
-        <span>共 <strong>{{ total }}</strong> 条同步记录</span>
+        <span>{{ localeStore.ll('Total', '共') }} <strong>{{ total }}</strong> {{ localeStore.ll('sync records', '条同步记录') }}</span>
         <a-space wrap>
-          <a-button :disabled="!selectedIds.length" @click="syncSelected">重新同步选中</a-button>
-          <a-button :disabled="!failedIds.length" @click="retryFailed">重试失败</a-button>
-          <a-button type="primary" @click="rebuildFiltered">全量补齐</a-button>
+          <a-button :disabled="!selectedIds.length" :loading="busyAction === 'sync'" @click="syncSelected">{{ localeStore.ll('Sync selected', '重新同步选中') }}</a-button>
+          <a-button :disabled="!failedIds.length" :loading="busyAction === 'sync'" @click="retryFailed">{{ localeStore.ll('Retry failed', '重试失败') }}</a-button>
+          <a-button type="primary" :loading="busyAction === 'rebuild'" @click="rebuildFiltered">{{ localeStore.ll('Rebuild all', '全量补齐') }}</a-button>
         </a-space>
       </div>
 
@@ -61,8 +61,8 @@
                 fallback="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
               />
               <div class="picture-copy">
-                <strong>{{ record.picture?.name ?? record.pictureName ?? `图片 ${record.pictureId ?? '-'}` }}</strong>
-                <span>图片 ID {{ record.pictureId ?? record.picture?.id ?? '-' }}</span>
+                <strong>{{ localeStore.entity(record.picture?.name || record.pictureName) || localeStore.ll('Asset ', '图片 ') + (record.pictureId ?? '-') }}</strong>
+                <span>{{ localeStore.ll('Asset ID ', '图片 ID ') }}{{ record.pictureId ?? record.picture?.id ?? '-' }}</span>
               </div>
             </div>
           </template>
@@ -70,7 +70,7 @@
             {{ getSpaceLabel(record) }}
           </template>
           <template v-else-if="column.key === 'revision'">
-            第 {{ record.revision ?? '-' }} 版
+            {{ localeStore.ll('Version ', '第 ') }}{{ record.revision ?? '-' }}
           </template>
           <template v-else-if="column.key === 'graph'">
             <div class="graph-info">
@@ -91,7 +91,7 @@
             <span class="error-text" :title="record.error || ''">{{ record.error || record.errorMessage || '-' }}</span>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-button type="link" size="small" @click="syncOne(record)">重新同步</a-button>
+            <a-button type="link" size="small" :loading="busyAction === 'sync'" @click="syncOne(record)">{{ localeStore.ll('Resync', '重新同步') }}</a-button>
           </template>
         </template>
       </a-table>
@@ -102,6 +102,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import dayjs from 'dayjs'
 import {
@@ -110,23 +111,26 @@ import {
   syncGraphUsingPost,
 } from '@/api/pictureController'
 
-const STATUS_OPTIONS = [
-  { label: '待同步', value: 'PENDING' },
-  { label: '同步中', value: 'PROCESSING' },
-  { label: '已同步', value: 'SUCCESS' },
-  { label: '失败', value: 'FAILED' },
-]
+const localeStore = useLocaleStore()
+const busyAction = ref('')
+const loading = ref(false)
+const STATUS_OPTIONS = computed(() => [
+  { label: localeStore.ll('Pending', '待同步'), value: 'PENDING' },
+  { label: localeStore.ll('Syncing', '同步中'), value: 'PROCESSING' },
+  { label: localeStore.ll('Synced', '已同步'), value: 'SUCCESS' },
+  { label: localeStore.ll('Failed', '失败'), value: 'FAILED' },
+])
 
-const columns = [
-  { title: '图片', key: 'picture', width: 300 },
-  { title: '空间', key: 'space', width: 150 },
-  { title: '版本', key: 'revision', width: 90 },
-  { title: '图谱信息', key: 'graph', width: 260 },
-  { title: '状态', key: 'status', width: 100 },
-  { title: '更新时间', key: 'updatedAt', width: 150 },
-  { title: '失败原因', key: 'error', width: 230 },
-  { title: '操作', key: 'action', width: 110, fixed: 'right' as const },
-]
+const columns = computed(() => [
+  { title: localeStore.ll('Asset', '图片'), key: 'picture', width: 300 },
+  { title: localeStore.ll('Space', '空间'), key: 'space', width: 150 },
+  { title: localeStore.ll('Version', '版本'), key: 'revision', width: 90 },
+  { title: localeStore.ll('Graph information', '图谱信息'), key: 'graph', width: 260 },
+  { title: localeStore.ll('Status', '状态'), key: 'status', width: 100 },
+  { title: localeStore.ll('Updated', '更新时间'), key: 'updatedAt', width: 150 },
+  { title: localeStore.ll('Failure reason', '失败原因'), key: 'error', width: 230 },
+  { title: localeStore.ll('Actions', '操作'), key: 'action', width: 110, fixed: 'right' as const },
+])
 
 const searchParams = reactive<API.GraphSyncQueryRequest>({
   current: 1,
@@ -163,7 +167,7 @@ const getStatusLabel = (status?: string, statusText?: string) => {
     FAILED: '失败',
     DISABLED: '已停用',
   }
-  return labels[status ?? ''] ?? status ?? '未知'
+  return localeStore.entity(labels[status ?? '']) || status || localeStore.ll('Unknown', '未知')
 }
 
 const getStatusColor = (status?: string) => {
@@ -174,7 +178,7 @@ const getStatusColor = (status?: string) => {
 }
 
 const getSpaceLabel = (record: API.GraphSyncVO) =>
-  record.spaceName || (record.spaceId ? `空间 #${record.spaceId}` : '公共图库')
+  record.spaceName || (record.spaceId ? localeStore.ll('Space #', '空间 #') + record.spaceId : localeStore.ll('Public archive', '公共图库'))
 
 const formatTime = (value?: string) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-')
 
@@ -194,12 +198,12 @@ const fetchData = async () => {
     } else {
       dataList.value = []
       total.value = 0
-      message.error(res.data.message || '图谱同步列表加载失败')
+      message.error(res.data.message || localeStore.ll('Unable to load graph sync records', '图谱同步列表加载失败'))
     }
   } catch {
     dataList.value = []
     total.value = 0
-    message.error('图谱管理接口暂不可用，请确认后端管理接口已实现')
+    message.error(localeStore.ll('Graph sync service is unavailable', '图谱管理接口暂不可用'))
   }
 }
 
@@ -209,7 +213,10 @@ const doSearch = () => {
   fetchData()
 }
 
-const refresh = () => fetchData()
+const refresh = async () => {
+  loading.value = true
+  try { await fetchData() } finally { loading.value = false }
+}
 
 const doTableChange = (pagination: any) => {
   searchParams.current = pagination.current
@@ -219,20 +226,20 @@ const doTableChange = (pagination: any) => {
 
 const sync = async (pictureIds: string[]) => {
   if (!pictureIds.length) {
-    message.warning('没有可同步的图片')
+    message.warning(localeStore.ll('There are no assets to sync', '没有可同步的图片'))
     return
   }
   try {
     const res = await syncGraphUsingPost({ pictureIds, force: true })
     if (res.data.code === 0) {
-      message.success(`已提交 ${pictureIds.length} 张图片的图谱同步`)
+      message.success(localeStore.ll('Graph sync submitted for ', '已提交 ') + pictureIds.length + localeStore.ll(' assets', ' 张图片的图谱同步'))
       selectedIds.value = []
       await fetchData()
     } else {
-      message.error(res.data.message || '图谱同步失败')
+      message.error(res.data.message || localeStore.ll('Graph sync failed', '图谱同步失败'))
     }
   } catch {
-    message.error('图谱同步接口暂不可用')
+    message.error(localeStore.ll('Graph sync service is unavailable', '图谱同步接口暂不可用'))
   }
 }
 
@@ -243,13 +250,13 @@ const rebuildFiltered = async () => {
   try {
     const res = await rebuildGraphUsingPost({ force: true })
     if (res.data.code === 0) {
-      message.success('已提交全量图谱补齐')
+      message.success(localeStore.ll('Full graph rebuild submitted', '已提交全量图谱补齐'))
       await fetchData()
     } else {
-      message.error(res.data.message || '图谱补齐失败')
+      message.error(res.data.message || localeStore.ll('Graph rebuild failed', '图谱补齐失败'))
     }
   } catch {
-    message.error('图谱补齐接口暂不可用')
+    message.error(localeStore.ll('Graph rebuild service is unavailable', '图谱补齐接口暂不可用'))
   }
 }
 

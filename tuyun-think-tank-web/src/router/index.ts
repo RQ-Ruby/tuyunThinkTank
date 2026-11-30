@@ -19,6 +19,7 @@ import GraphManageView from '@/views/admin/GraphManageView.vue'
 import AgentManageView from '@/views/admin/AgentManageView.vue'
 import AdminHomeView from '@/views/admin/AdminHomeView.vue'
 import AboutView from '@/views/AboutView.vue'
+import AgentView from '@/views/agent/AgentView.vue'
 /**
  * 路由配置
  */
@@ -40,7 +41,7 @@ const router = createRouter({
       path: '/add_picture/batch',
       name: '批量创建图片',
       component: AddPictureBatchView,
-      meta: { requiresAuth: true },
+      meta: { requiresAuth: true, requiresAdmin: true },
     },
   {
     path: '/user/login',
@@ -150,6 +151,7 @@ const router = createRouter({
       name: '空间详情',
       component: SpaceDetailView,
       props: true,
+      meta: { requiresAuth: true },
     },
     {
       path: '/spaceUserManage/:id',
@@ -160,11 +162,22 @@ const router = createRouter({
     },
 
     {
+      path: '/agent',
+      name: 'AI 策展工作台',
+      component: AgentView,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/about',
       name: '关于',
       component: AboutView,
     },
   ],
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition
+    if (to.hash) return { el: to.hash, behavior: 'smooth', top: 90 }
+    return { top: 0 }
+  },
 })
 
 

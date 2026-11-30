@@ -174,7 +174,7 @@ img {
 
 .ty-page {
   min-height: 70vh;
-  padding: clamp(130px, 15vw, 188px) 0 var(--ty-section-y);
+  padding: calc(var(--ty-header-height) + clamp(22px, 3vw, 34px)) 0 var(--ty-section-y);
 }
 
 .ty-page--flush {
@@ -186,7 +186,7 @@ img {
   grid-template-columns: minmax(0, 1fr) minmax(260px, 440px);
   align-items: end;
   gap: 36px;
-  padding-bottom: clamp(28px, 5vw, 58px);
+  padding-bottom: clamp(26px, 3.4vw, 44px);
   border-bottom: 1px solid var(--ty-line-strong);
 }
 
@@ -239,7 +239,7 @@ img {
 }
 
 .ty-metric {
-  min-height: 142px;
+  min-height: 122px;
   padding: 24px 22px;
   border-right: 1px solid var(--ty-line);
 }
@@ -400,6 +400,26 @@ img {
   box-shadow: none !important;
 }
 
+input:autofill,
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+.ant-input:-webkit-autofill,
+.ant-input-affix-wrapper input:-webkit-autofill {
+  color: var(--ty-ink) !important;
+  background-color: transparent !important;
+  -webkit-text-fill-color: var(--ty-ink) !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--ty-paper) inset !important;
+  caret-color: var(--ty-ink);
+  transition: background-color 9999s ease-out 0s;
+}
+
+.ant-input-affix-wrapper:has(input:-webkit-autofill),
+.ant-input-affix-wrapper:has(input:-webkit-autofill):hover,
+.ant-input-affix-wrapper:has(input:-webkit-autofill):focus-within {
+  background: var(--ty-paper) !important;
+  box-shadow: none !important;
+}
 .ant-input::placeholder,
 .ant-input-affix-wrapper input::placeholder,
 .ant-select-selection-placeholder,
@@ -740,6 +760,37 @@ img {
 .page-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+.ty-page > * {
+  animation: ty-page-reveal 0.72s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.ty-page > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.ty-page > *:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.ty-page > *:nth-child(4) {
+  animation-delay: 0.14s;
+}
+
+@keyframes ty-page-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:where(button, a, [role='button'], input, textarea, select):focus-visible {
+  outline: 1px solid var(--ty-ink);
+  outline-offset: 4px;
 }
 
 @media (max-width: 1100px) {

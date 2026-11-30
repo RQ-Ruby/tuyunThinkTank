@@ -4,13 +4,13 @@
       kicker="Control room / Content"
       title="内容与审核"
       description="审核公共与空间素材，维护元数据，并追踪每一次 Flowable 审批流程。"
-      :aside="`${total} 张图片待治理`"
+      :aside="total + ' ' + localeStore.ll('assets awaiting review', '张图片待治理')"
     >
       <template #aside>
         <div class="header-actions">
-          <a-button type="primary" @click="router.push('/add_picture')">创建图片</a-button>
-          <a-button @click="router.push('/add_picture/batch')">批量创建</a-button>
-          <a-input-search v-model:value="workflowIdInput" placeholder="按申请编号查看" enter-button="查看流程" class="workflow-id-search" @search="openWorkflowById" />
+          <a-button type="primary" @click="router.push('/add_picture')">{{ localeStore.ll('Create asset', '创建图片') }}</a-button>
+          <a-button @click="router.push('/add_picture/batch')">{{ localeStore.ll('Batch ingest', '批量创建') }}</a-button>
+          <a-input-search v-model:value="workflowIdInput" :placeholder="localeStore.ll('Search by workflow ID', '按申请编号查看')" :enter-button="localeStore.ll('View workflow', '查看流程')" class="workflow-id-search" @search="openWorkflowById" />
         </div>
       </template>
     </TyPageHeader>
@@ -23,57 +23,57 @@
 
     <a-card :bordered="false" class="filter-card">
       <a-form layout="inline" :model="searchParams" class="filter-form" @finish="doSearch">
-        <a-form-item label="关键词" name="searchText">
+        <a-form-item :label="localeStore.ll('Keyword', '关键词')" name="searchText">
           <a-input
             v-model:value="searchParams.searchText"
-            placeholder="从名称和简介搜索"
+            :placeholder="localeStore.ll('Search name or description', '从名称和简介搜索')"
             allow-clear
           />
         </a-form-item>
-        <a-form-item label="类型" name="category">
-          <a-input v-model:value="searchParams.category" placeholder="请输入类型" allow-clear />
+        <a-form-item :label="localeStore.ll('Type', '类型')" name="category">
+          <a-input v-model:value="searchParams.category" :placeholder="localeStore.ll('Enter a type', '请输入类型')" allow-clear />
         </a-form-item>
-        <a-form-item label="标签" name="tags">
+        <a-form-item :label="localeStore.ll('Tags', '标签')" name="tags">
           <a-select
             v-model:value="searchParams.tags"
             mode="tags"
-            placeholder="选择或输入标签"
+            :placeholder="localeStore.ll('Choose or enter tags', '选择或输入标签')"
             class="filter-select"
             allow-clear
           />
         </a-form-item>
-        <a-form-item label="空间 ID" name="spaceId">
-          <a-input v-model:value="searchParams.spaceId" placeholder="按空间筛选" allow-clear />
+        <a-form-item :label="localeStore.ll('Space ID', '空间 ID')" name="spaceId">
+          <a-input v-model:value="searchParams.spaceId" :placeholder="localeStore.ll('Filter by workspace', '按空间筛选')" allow-clear />
         </a-form-item>
-        <a-form-item label="风险级别" name="riskLevel">
+        <a-form-item :label="localeStore.ll('Risk level', '风险级别')" name="riskLevel">
           <a-select
             v-model:value="searchParams.riskLevel"
             :options="RISK_LEVEL_OPTIONS"
-            placeholder="请选择风险级别"
+            :placeholder="localeStore.ll('Select a risk level', '请选择风险级别')"
             class="filter-select"
             allow-clear
           />
         </a-form-item>
-        <a-form-item label="检测状态" name="detectionStatus">
+        <a-form-item :label="localeStore.ll('Detection', '检测状态')" name="detectionStatus">
           <a-select
             v-model:value="searchParams.detectionStatus"
             :options="DETECTION_STATUS_OPTIONS"
-            placeholder="请选择检测状态"
+            :placeholder="localeStore.ll('Select a detection state', '请选择检测状态')"
             class="filter-select"
             allow-clear
           />
         </a-form-item>
-        <a-form-item label="审核状态" name="reviewStatus">
+        <a-form-item :label="localeStore.ll('Review status', '审核状态')" name="reviewStatus">
           <a-select
             v-model:value="searchParams.reviewStatus"
             :options="PIC_REVIEW_STATUS_OPTIONS"
-            placeholder="请选择审核状态"
+            :placeholder="localeStore.ll('Select a review status', '请选择审核状态')"
             class="filter-select"
             allow-clear
           />
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit">搜索</a-button>
+          <a-button type="primary" html-type="submit">{{ localeStore.ll('Search', '搜索') }}</a-button>
         </a-form-item>
       </a-form>
     </a-card>
@@ -81,9 +81,9 @@
     <a-card :bordered="false" class="table-card">
       <div class="table-summary">
         <span
-          >共 <strong>{{ total }}</strong> 张图片</span
+          >{{ localeStore.ll('Total', '共') }} <strong>{{ total }}</strong> {{ localeStore.ll('assets', '张图片') }}</span
         >
-        <span>状态说明：待审核 / 通过 / 退回修改 / 拒绝</span>
+        <span>{{ localeStore.ll('Status: in review / approved / returned / rejected', '状态说明：待审核 / 通过 / 退回修改 / 拒绝') }}</span>
       </div>
 
       <a-table
@@ -100,8 +100,8 @@
             <div class="picture-cell">
               <a-image :src="record.thumbnailUrl ?? record.url" :width="78" :height="58" />
               <div class="picture-copy">
-                <strong :title="record.name">{{ record.name }}</strong>
-                <span :title="record.introduction">{{ record.introduction ?? '暂无简介' }}</span>
+                <strong :title="record.name">{{ localeStore.entity(record.name) }}</strong>
+                <span :title="record.introduction">{{ displayIntroduction(record.introduction) }}</span>
                 <small>ID {{ String(record.id).slice(-8) }}</small>
               </div>
             </div>
@@ -109,9 +109,9 @@
 
           <template v-else-if="column.key === 'category'">
             <div class="category-cell">
-              <a-tag color="blue">{{ record.category ?? '未分类' }}</a-tag>
+              <a-tag color="blue">{{ localeStore.entity(record.category) ?? localeStore.ll('Uncategorised', '未分类') }}</a-tag>
               <div class="tag-list">
-                <a-tag v-for="tag in parseTags(record.tags)" :key="tag">{{ tag }}</a-tag>
+                <a-tag v-for="tag in parseTags(record.tags)" :key="tag">{{ localeStore.entity(tag) }}</a-tag>
               </div>
             </div>
           </template>
@@ -129,13 +129,13 @@
           <template v-else-if="column.key === 'reviewInfo'">
             <div class="review-cell">
               <a-tag :color="getReviewColor(record.reviewStatus)">
-                {{ PIC_REVIEW_STATUS_MAP[record.reviewStatus ?? -1] ?? '未审核' }}
+                {{ localeStore.entity(PIC_REVIEW_STATUS_MAP[record.reviewStatus ?? -1]) || localeStore.ll('Not reviewed', '未审核') }}
               </a-tag>
               <span v-if="record.reviewTime">
                 {{ dayjs(record.reviewTime).format('MM-DD HH:mm') }}
               </span>
               <span v-else>{{
-                record.reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? '自动审核' : '等待处理'
+                record.reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS ? localeStore.ll('Automatic review', '自动审核') : localeStore.ll('Waiting', '等待处理')
               }}</span>
             </div>
           </template>
@@ -143,9 +143,9 @@
           <template v-else-if="column.key === 'riskInfo'">
             <div class="risk-cell">
               <a-tag :color="getRiskColor(record.riskLevel)">
-                {{ PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN'] ?? '未检测' }}
+                {{ localeStore.entity(PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN']) || localeStore.ll('Not checked', '未检测') }}
               </a-tag>
-              <span>{{ PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0] }}</span>
+              <span>{{ localeStore.entity(PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0]) }}</span>
               <small v-if="record.detectionReason">{{ record.detectionReason }}</small>
             </div>
           </template>
@@ -160,7 +160,7 @@
           <template v-else-if="column.key === 'action'">
             <a-space wrap :size="2">
               <a-button type="link" size="small" @click="openSubmissionDrawer(record)">
-                审批流程
+                {{ localeStore.ll('Workflow', '审批流程') }}
               </a-button>
               <a-button
                 type="link"
@@ -168,9 +168,9 @@
                 :href="`/add_picture?id=${record.id}`"
                 target="_blank"
               >
-                编辑
+                {{ localeStore.ll('Edit', '编辑') }}
               </a-button>
-              <a-button type="link" size="small" danger @click="doDelete(record.id)">删除</a-button>
+              <a-popconfirm :title="localeStore.ll('Delete this asset?', '确认删除这张素材？')" :description="localeStore.ll('This action cannot be undone.', '删除后无法恢复。')" :ok-text="localeStore.ll('Delete', '删除')" :cancel-text="localeStore.ll('Cancel', '取消')" @confirm="doDelete(record.id)"><a-button type="link" size="small" danger :loading="deletingId === record.id">{{ localeStore.ll('Delete', '删除') }}</a-button></a-popconfirm>
             </a-space>
           </template>
         </template>
@@ -179,12 +179,12 @@
 
     <a-drawer
       v-model:open="submissionDrawerOpen"
-      :title="`审批流程 · ${selectedPicture?.name ?? ''}`"
-      width="920"
+      :title="localeStore.ll('Approval workflow', '审批流程') + ' · ' + (selectedPicture?.name ?? '')"
+      width="min(920px, 100vw)"
     >
       <a-spin :spinning="submissionLoading">
         <a-tabs v-model:activeKey="drawerTab" class="workflow-drawer-tabs">
-          <a-tab-pane key="workflow" tab="审批流程">
+          <a-tab-pane key="workflow" :tab="localeStore.ll('Approval workflow', '审批流程')">
             <ReviewWorkflowTimeline :workflow="reviewWorkflow" :loading="submissionLoading" />
             <a-button
               v-if="reviewWorkflow?.syncStatus === 'FAILED'"
@@ -192,13 +192,13 @@
               :loading="syncingWorkflow"
               @click="syncWorkflow"
             >
-              重新同步流程
+              {{ localeStore.ll('Resync workflow', '重新同步流程') }}
             </a-button>
           </a-tab-pane>
-          <a-tab-pane key="versions" tab="提交版本">
+          <a-tab-pane key="versions" :tab="localeStore.ll('Submissions', '提交版本')">
             <a-card
               v-if="pendingSubmission"
-              title="当前待审提交"
+              :title="localeStore.ll('Current pending submission', '当前待审提交')"
               size="small"
               style="margin-bottom: 20px"
             >
@@ -207,24 +207,24 @@
                 <div class="current-submission-copy">
                   <strong>{{ selectedPicture?.name }}</strong>
                   <div>
-                    第 {{ pendingSubmission.version }} 次提交 ·
+                    {{ localeStore.ll('Submission', '第') }} {{ pendingSubmission.version }} ·
                     {{ pendingSubmission.submittedByName }}
                   </div>
-                  <div>{{ selectedPicture?.introduction || '暂无简介' }}</div>
-                  <div>标签：{{ parseTags(selectedPicture?.tags).join('、') || '-' }}</div>
+                  <div>{{ displayIntroduction(selectedPicture?.introduction) }}</div>
+                  <div>{{ localeStore.ll('Tags: ', '标签：') }}{{ parseTags(selectedPicture?.tags).map((tag: string) => localeStore.entity(tag)).join(localeStore.ll(', ', '、')) || '-' }}</div>
                   <div>
-                    检测：{{ PICTURE_RISK_LEVEL_MAP[pendingSubmission.riskLevel ?? 'UNKNOWN'] }} ·
-                    {{ PICTURE_DETECTION_STATUS_MAP[pendingSubmission.detectionStatus ?? 0] }}
+                    {{ localeStore.ll('Detection: ', '检测：') }}{{ localeStore.entity(PICTURE_RISK_LEVEL_MAP[pendingSubmission.riskLevel ?? 'UNKNOWN']) }} ·
+                    {{ localeStore.entity(PICTURE_DETECTION_STATUS_MAP[pendingSubmission.detectionStatus ?? 0]) }}
                   </div>
                   <div v-if="pendingSubmission.detectionReason" class="risk-reason">
-                    原因：{{ pendingSubmission.detectionReason }}
+                    {{ localeStore.ll('Reason: ', '原因：') }}{{ pendingSubmission.detectionReason }}
                   </div>
                 </div>
               </a-space>
             </a-card>
             <a-empty
               v-if="!submissionLoading && submissions.length === 0"
-              description="暂无提交记录"
+              :description="localeStore.ll('No submissions yet', '暂无提交记录')"
             />
             <a-table
               v-else
@@ -236,11 +236,11 @@
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'version'">
-                  第 {{ record.version }} 次提交
+                  {{ localeStore.ll('Submission', '第') }} {{ record.version }}
                 </template>
                 <template v-else-if="column.key === 'status'">
                   <a-tag :color="getSubmissionStatusColor(record.status)">
-                    {{ PICTURE_SUBMISSION_STATUS_MAP[record.status ?? -1] ?? '未知' }}
+                    {{ localeStore.entity(PICTURE_SUBMISSION_STATUS_MAP[record.status ?? -1]) || localeStore.ll('Unknown', '未知') }}
                   </a-tag>
                 </template>
                 <template v-else-if="column.key === 'submittedAt'">
@@ -251,9 +251,9 @@
                   <small>{{ record.reviewMessage || '-' }}</small>
                 </template>
                 <template v-else-if="column.key === 'riskInfo'">
-                  <div>{{ PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN'] }}</div>
+                  <div>{{ localeStore.entity(PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN']) }}</div>
                   <small>
-                    {{ PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0] }}
+                    {{ localeStore.entity(PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0]) }}
                     {{ record.detectionReason || '' }}
                   </small>
                 </template>
@@ -262,13 +262,13 @@
           </a-tab-pane>
         </a-tabs>
 
-        <a-card v-if="canReviewCurrent" title="审核当前提交" size="small" style="margin-top: 20px">
+        <a-card v-if="canReviewCurrent" :title="localeStore.ll('Review current submission', '审核当前提交')" size="small" style="margin-top: 20px">
           <a-form layout="vertical">
-            <a-form-item label="审核意见" required>
+            <a-form-item :label="localeStore.ll('Review note', '审核意见')" required>
               <a-textarea
                 v-model:value="reviewForm.reviewMessage"
                 :rows="3"
-                placeholder="请填写通过、退回或拒绝原因"
+                :placeholder="localeStore.ll('Explain the approval, return or rejection', '请填写通过、退回或拒绝原因')"
               />
             </a-form-item>
             <a-space>
@@ -277,24 +277,24 @@
                 :loading="reviewing"
                 @click="doReview(PIC_REVIEW_STATUS_ENUM.PASS)"
               >
-                通过
+                {{ localeStore.ll('Approve', '通过') }}
               </a-button>
               <a-button :loading="reviewing" @click="doReview(PIC_REVIEW_STATUS_ENUM.RETURN)">
-                退回修改
+                {{ localeStore.ll('Return', '退回修改') }}
               </a-button>
               <a-button
                 danger
                 :loading="reviewing"
                 @click="doReview(PIC_REVIEW_STATUS_ENUM.REJECT)"
               >
-                拒绝
+                {{ localeStore.ll('Reject', '拒绝') }}
               </a-button>
               <a-button
                 v-if="reviewWorkflow?.syncStatus === 'FAILED'"
                 :loading="syncingWorkflow"
                 @click="syncWorkflow"
               >
-                刷新同步状态
+                {{ localeStore.ll('Refresh sync status', '刷新同步状态') }}
               </a-button>
             </a-space>
           </a-form>
@@ -307,6 +307,7 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
@@ -336,16 +337,17 @@ import {
 import { formatSize } from '@/util'
 
 const router = useRouter()
+const localeStore = useLocaleStore()
 
-const columns = [
-  { title: '图片', key: 'picture', width: 340 },
-  { title: '分类 / 标签', key: 'category', width: 180 },
-  { title: '图片信息', key: 'picInfo', width: 150 },
-  { title: '审核状态', key: 'reviewInfo', width: 150 },
-  { title: '风险 / 检测', key: 'riskInfo', width: 210 },
-  { title: '创建时间', key: 'createTime', width: 130 },
-  { title: '操作', key: 'action', width: 220, fixed: 'right' as const },
-]
+const columns = computed(() => [
+  { title: localeStore.ll('Asset', '图片'), key: 'picture', width: 340 },
+  { title: localeStore.ll('Category / tags', '分类 / 标签'), key: 'category', width: 180 },
+  { title: localeStore.ll('File information', '图片信息'), key: 'picInfo', width: 150 },
+  { title: localeStore.ll('Review status', '审核状态'), key: 'reviewInfo', width: 150 },
+  { title: localeStore.ll('Risk / detection', '风险 / 检测'), key: 'riskInfo', width: 210 },
+  { title: localeStore.ll('Created', '创建时间'), key: 'createTime', width: 130 },
+  { title: localeStore.ll('Actions', '操作'), key: 'action', width: 220, fixed: 'right' as const },
+])
 
 const dataList = ref<API.Picture[]>([])
 const total = ref(0)
@@ -360,28 +362,29 @@ const workflowIdInput = ref('')
 const drawerTab = ref('workflow')
 const syncingWorkflow = ref(false)
 const reviewing = ref(false)
+const deletingId = ref('')
 const reviewForm = reactive({ reviewMessage: '' })
 
-const submissionColumns = [
-  { title: '提交版本', key: 'version', width: 120 },
-  { title: '状态', key: 'status', width: 150 },
-  { title: '提交人', dataIndex: 'submittedByName', key: 'submittedByName', width: 120 },
-  { title: '提交时间', key: 'submittedAt', width: 130 },
-  { title: '审核人 / 意见', key: 'reviewInfo', width: 240 },
-  { title: '风险 / 检测', key: 'riskInfo', width: 190 },
-]
+const submissionColumns = computed(() => [
+  { title: localeStore.ll('Submission', '提交版本'), key: 'version', width: 120 },
+  { title: localeStore.ll('Status', '状态'), key: 'status', width: 150 },
+  { title: localeStore.ll('Submitted by', '提交人'), dataIndex: 'submittedByName', key: 'submittedByName', width: 120 },
+  { title: localeStore.ll('Submitted at', '提交时间'), key: 'submittedAt', width: 130 },
+  { title: localeStore.ll('Reviewer / note', '审核人 / 意见'), key: 'reviewInfo', width: 240 },
+  { title: localeStore.ll('Risk / detection', '风险 / 检测'), key: 'riskInfo', width: 190 },
+])
 
-const RISK_LEVEL_OPTIONS = Object.values(PICTURE_RISK_LEVEL_ENUM).map((value) => ({
-  label: PICTURE_RISK_LEVEL_MAP[value],
+const RISK_LEVEL_OPTIONS = computed(() => Object.values(PICTURE_RISK_LEVEL_ENUM).map((value) => ({
+  label: localeStore.entity(PICTURE_RISK_LEVEL_MAP[value]),
   value,
-}))
+})))
 
-const DETECTION_STATUS_OPTIONS = Object.entries(PICTURE_DETECTION_STATUS_MAP).map(
+const DETECTION_STATUS_OPTIONS = computed(() => Object.entries(PICTURE_DETECTION_STATUS_MAP).map(
   ([value, label]) => ({
-    label,
+    label: localeStore.entity(label),
     value: Number(value),
   }),
-)
+))
 
 const pendingSubmission = computed(() => {
   const currentId = reviewWorkflow.value?.currentSubmissionId
@@ -405,7 +408,7 @@ const paging = computed(() => ({
   pageSize: searchParams.pageSize ?? 10,
   total: total.value,
   showSizeChanger: true,
-  showTotal: (count: number) => `共 ${count} 条`,
+  showTotal: (count: number) => localeStore.ll('Total ' + count + ' records', '共 ' + count + ' 条'),
 }))
 
 const fetchData = async () => {
@@ -415,11 +418,17 @@ const fetchData = async () => {
       dataList.value = res.data.data.records ?? []
       total.value = Number(res.data.data.total ?? 0)
     } else {
-      message.error('获取数据失败：' + res.data.message)
+      message.error(localeStore.ll('Unable to load assets: ', '获取数据失败：') + res.data.message)
     }
   } catch {
-    message.error('获取图片数据失败')
+    message.error(localeStore.ll('Unable to load asset data', '获取图片数据失败'))
   }
+}
+
+const displayIntroduction = (value?: string) => {
+  if (!value?.trim()) return localeStore.ll('No description', '暂无简介')
+  if (localeStore.isEnglish && /[\u4e00-\u9fff]/.test(value)) return localeStore.ll('A visual asset from the public archive.', '公共图库中的一件视觉素材。')
+  return value
 }
 
 const parseTags = (tags?: string) => {
@@ -456,13 +465,20 @@ const doTableChange = (page: any) => {
 }
 
 const doDelete = async (id: string) => {
-  if (id == null) return
-  const res = await deletePictureUsingPost({ id })
-  if (res.data.data) {
-    message.success('删除成功')
-    await fetchData()
-  } else {
-    message.error('删除失败')
+  if (!id || deletingId.value) return
+  deletingId.value = id
+  try {
+    const res = await deletePictureUsingPost({ id })
+    if (res.data.code === 0) {
+      message.success(localeStore.ll('Asset deleted', '删除成功'))
+      await fetchData()
+    } else {
+      message.error(res.data.message || localeStore.ll('Unable to delete asset', '删除失败'))
+    }
+  } catch (error: any) {
+    message.error(error?.message || localeStore.ll('Unable to delete asset', '删除失败'))
+  } finally {
+    deletingId.value = ''
   }
 }
 
@@ -491,13 +507,15 @@ const handleOverviewSelect = (key: 'pending' | 'resubmit' | 'completed' | 'faile
     searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.REVIEWING
   } else if (key === 'resubmit') {
     searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.RETURN
+  } else if (key === 'completed') {
+    searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.PASS
   } else {
     searchParams.reviewStatus = undefined
   }
   searchParams.current = 1
   fetchData()
   if (key === 'failed') {
-    message.info('同步异常项可在审批流程抽屉中重新同步')
+    message.info(localeStore.ll('Open a workflow to resync a failed item. Daily completion scope is shown in the workflow timeline.', '同步异常项可在审批流程抽屉中重新同步；今日完成范围以流程时间线为准。'))
   }
 }
 
@@ -517,15 +535,15 @@ const openSubmissionDrawer = async (record: API.Picture) => {
     if (submissionRes.data.code === 0) {
       submissions.value = submissionRes.data.data ?? []
     } else {
-      message.error('获取提交记录失败：' + submissionRes.data.message)
+      message.error(localeStore.ll('Unable to load submissions: ', '获取提交记录失败：') + submissionRes.data.message)
     }
     if (workflowRes.data.code === 0) {
       reviewWorkflow.value = workflowRes.data.data
     } else {
-      message.error('获取审批流程失败：' + workflowRes.data.message)
+      message.error(localeStore.ll('Unable to load workflow: ', '获取审批流程失败：') + workflowRes.data.message)
     }
   } catch {
-    message.error('获取审批流程失败')
+    message.error(localeStore.ll('Unable to load workflow', '获取审批流程失败'))
   } finally {
     submissionLoading.value = false
   }
@@ -534,14 +552,14 @@ const openSubmissionDrawer = async (record: API.Picture) => {
 const openWorkflowById = async () => {
   const workflowId = workflowIdInput.value.trim()
   if (!/^\d+$/.test(workflowId)) {
-    message.warning('请输入数字申请编号')
+    message.warning(localeStore.ll('Enter a numeric workflow ID', '请输入数字申请编号'))
     return
   }
   submissionLoading.value = true
   try {
     const workflowRes = await getPictureReviewWorkflowByIdUsingGet({ workflowId })
     if (workflowRes.data.code !== 0 || !workflowRes.data.data?.pictureId) {
-      message.error('未找到对应的审批流程')
+      message.error(localeStore.ll('Workflow not found', '未找到对应的审批流程'))
       return
     }
     const workflow = workflowRes.data.data
@@ -560,7 +578,7 @@ const openWorkflowById = async () => {
     const historyRes = await listPictureSubmissionsUsingGet({ pictureId })
     submissions.value = historyRes.data.code === 0 ? (historyRes.data.data ?? []) : []
   } catch {
-    message.error('查询审批流程失败')
+    message.error(localeStore.ll('Unable to query workflow', '查询审批流程失败'))
   } finally {
     submissionLoading.value = false
   }
@@ -573,14 +591,14 @@ const syncWorkflow = async () => {
     const res = await syncPictureReviewWorkflowUsingPost({ pictureId: selectedPicture.value.id })
     if (res.data.code === 0) {
       reviewWorkflow.value = res.data.data
-      message.success('审批流程已同步')
+      message.success(localeStore.ll('Workflow synced', '审批流程已同步'))
       await loadReviewSummary()
       await fetchData()
     } else {
-      message.error('同步失败：' + res.data.message)
+      message.error(localeStore.ll('Sync failed: ', '同步失败：') + res.data.message)
     }
   } catch {
-    message.error('同步失败，请确认本地 Docker Flowable 已启动')
+    message.error(localeStore.ll('Sync failed. Confirm local Flowable is running.', '同步失败，请确认本地 Docker Flowable 已启动'))
   } finally {
     syncingWorkflow.value = false
   }
@@ -588,11 +606,11 @@ const syncWorkflow = async () => {
 
 const doReview = async (reviewStatus: number) => {
   if (!pendingSubmission.value) {
-    message.warning('当前没有待审核的提交版本')
+    message.warning(localeStore.ll('There is no pending submission to review', '当前没有待审核的提交版本'))
     return
   }
   if (!reviewForm.reviewMessage.trim()) {
-    message.warning('请填写审核意见')
+    message.warning(localeStore.ll('Enter a review note', '请填写审核意见'))
     return
   }
   reviewing.value = true
@@ -607,20 +625,20 @@ const doReview = async (reviewStatus: number) => {
     if (res.data.code === 0) {
       const actionText =
         reviewStatus === PIC_REVIEW_STATUS_ENUM.PASS
-          ? '审核通过'
+          ? localeStore.ll('Approved', '审核通过')
           : reviewStatus === PIC_REVIEW_STATUS_ENUM.RETURN
-            ? '已退回修改'
-            : '已拒绝'
+            ? localeStore.ll('Returned for revision', '已退回修改')
+            : localeStore.ll('Rejected', '已拒绝')
       message.success(actionText)
       await Promise.all([fetchData(), loadReviewSummary()])
       if (selectedPicture.value) {
         await openSubmissionDrawer(selectedPicture.value)
       }
     } else {
-      message.error('审核操作失败：' + res.data.message)
+      message.error(localeStore.ll('Review action failed: ', '审核操作失败：') + res.data.message)
     }
   } catch {
-    message.error('审核操作失败')
+    message.error(localeStore.ll('Review action failed', '审核操作失败'))
   } finally {
     reviewing.value = false
   }
@@ -634,4 +652,5 @@ onMounted(() => {
 
 <style scoped>
 .admin-page{min-height:0}.header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}.workflow-id-search{width:210px}.filter-card,.table-card{margin:20px 0 0;border:1px solid var(--ty-line);border-radius:var(--ty-radius-xs);background:var(--ty-surface);box-shadow:none}.filter-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:16px 18px}.filter-form :deep(.ant-form-item){margin-bottom:0}.filter-select{min-width:150px}.table-card :deep(.ant-card-body){padding:0}.table-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;color:var(--ty-muted);font-size:10px;border-bottom:1px solid var(--ty-line)}.table-summary strong{color:var(--ty-ink);font-size:16px;font-weight:500}.picture-cell{display:flex;min-width:260px;align-items:center;gap:13px}.picture-cell :deep(.ant-image){flex:none;overflow:hidden;background:var(--ty-paper-deep)}.picture-cell :deep(.ant-image-img){object-fit:cover}.picture-copy{display:flex;min-width:0;flex-direction:column;gap:4px}.picture-copy strong,.picture-copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.picture-copy strong{color:var(--ty-ink-soft);font-size:12px;font-weight:600}.picture-copy span{max-width:240px;color:var(--ty-muted);font-size:10px}.picture-copy small{color:var(--ty-muted-light);font-size:8px;letter-spacing:.05em}.category-cell{display:flex;align-items:flex-start;flex-direction:column;gap:5px}.tag-list{display:flex;flex-wrap:wrap;gap:3px}.compact-info,.review-cell,.time-cell{display:flex;flex-direction:column;gap:5px}.compact-info strong,.time-cell strong{color:var(--ty-ink-soft);font-size:11px;font-weight:500;white-space:nowrap}.compact-info span,.time-cell span,.review-cell span{color:var(--ty-muted);font-size:9px;white-space:nowrap}.risk-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;color:var(--ty-muted);font-size:10px}.risk-cell small,.risk-reason{max-width:200px;color:var(--ty-muted);line-height:1.45}.current-submission-copy{display:flex;flex:1;flex-direction:column;gap:5px;color:var(--ty-muted);font-size:10px}.current-submission-copy strong{color:var(--ty-ink-soft);font-size:12px;font-weight:600}.workflow-drawer-tabs :deep(.ant-tabs-nav){margin-bottom:18px}.sync-workflow-button{margin-top:14px}.review-cell{align-items:flex-start}@media(max-width:1200px){.filter-form{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:900px){.filter-form{grid-template-columns:repeat(2,minmax(0,1fr))}.header-actions{justify-content:flex-start}}@media(max-width:640px){.filter-form{grid-template-columns:1fr}.table-summary{align-items:flex-start;flex-direction:column;gap:5px}.workflow-id-search{width:100%}}
+.picture-table :deep(.ant-table-cell-fix-right){white-space:nowrap;background:var(--ty-surface)!important}.picture-table :deep(.ant-table-thead .ant-table-cell-fix-right){background:var(--ty-paper-deep)!important}.picture-table :deep(.ant-table-tbody>tr:hover .ant-table-cell-fix-right){background:var(--ty-paper-deep)!important}.picture-table :deep(.ant-btn){min-height:22px;height:22px;padding:0 7px;font-size:11px;font-weight:600;white-space:nowrap}.picture-table :deep(.ant-space){flex-wrap:nowrap!important;gap:2px!important}.picture-table :deep(.ant-table-row){height:116px}
 </style>

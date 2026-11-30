@@ -2,7 +2,7 @@
   <a-modal
     class="AIOutPicture"
     v-model:open="open"
-    title="编辑图片"
+    :title="localeStore.ll('Edit image', '编辑图片')"
     :footer="false"
     @cancel="closeModal"
   >
@@ -10,14 +10,14 @@
     <div v-if="isTeamSpace" class="collaboration-info">
       <a-alert
         v-if="editingUser && editingUser.id !== loginUser?.id"
-        :message="`${editingUser.userName} 正在编辑图片`"
+        :message="editingUser.userName + localeStore.ll(' is editing this image', ' 正在编辑图片')"
         type="info"
         show-icon
         style="margin-bottom: 16px"
       />
       <a-alert
         v-else-if="editingUser && editingUser.id === loginUser?.id"
-        message="你正在编辑图片"
+        :message="localeStore.ll('You are editing this image', '你正在编辑图片')"
         type="success"
         show-icon
         style="margin-bottom: 16px"
@@ -40,21 +40,21 @@
     <!-- 协同编辑操作 -->
     <div class="image-edit-actions" v-if="isTeamSpace">
       <a-space>
-        <a-button v-if="editingUser" disabled>{{ editingUser.userName }}正在编辑</a-button>
-        <a-button v-if="canEnterEdit" type="primary" ghost @click="enterEdit">进入编辑</a-button>
-        <a-button v-if="canExitEdit" danger ghost @click="exitEdit">退出编辑</a-button>
+        <a-button v-if="editingUser" disabled>{{ editingUser.userName }}{{ localeStore.ll(' is editing', '正在编辑') }}</a-button>
+        <a-button v-if="canEnterEdit" type="primary" ghost @click="enterEdit">{{ localeStore.ll('Enter editing', '进入编辑') }}</a-button>
+        <a-button v-if="canExitEdit" danger ghost @click="exitEdit">{{ localeStore.ll('Exit editing', '退出编辑') }}</a-button>
       </a-space>
     </div>
 
     <!-- 图片操作 -->
     <div class="image-cropper-actions">
       <a-space>
-        <a-button @click="rotateLeft" :disabled="!canEdit">向左旋转</a-button>
-        <a-button @click="rotateRight" :disabled="!canEdit">向右旋转</a-button>
-        <a-button @click="changeScale(1)" :disabled="!canEdit">放大</a-button>
-        <a-button @click="changeScale(-1)" :disabled="!canEdit">缩小</a-button>
+        <a-button @click="rotateLeft" :disabled="!canEdit">{{ localeStore.ll('Rotate left', '向左旋转') }}</a-button>
+        <a-button @click="rotateRight" :disabled="!canEdit">{{ localeStore.ll('Rotate right', '向右旋转') }}</a-button>
+        <a-button @click="changeScale(1)" :disabled="!canEdit">{{ localeStore.ll('Zoom in', '放大') }}</a-button>
+        <a-button @click="changeScale(-1)" :disabled="!canEdit">{{ localeStore.ll('Zoom out', '缩小') }}</a-button>
         <a-button type="primary" :loading="loading" @click="handleConfirm" :disabled="!canEdit">
-          确认
+          {{ localeStore.ll('Confirm', '确认') }}
         </a-button>
       </a-space>
     </div>
@@ -69,6 +69,7 @@ import PictureEditWebSocket from '@/util/PictureEditWebSocket'
 import { PICTURE_EDIT_MESSAGE_TYPE_ENUM, PICTURE_EDIT_ACTION_ENUM } from '@/constants/picyure'
 import { SPACE_TYPE_ENUM } from '@/constants/space'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
+import { useLocaleStore } from '@/stores/useLocaleStore'
 
 interface Props {
   imageUrl?: string
@@ -83,6 +84,7 @@ const props = defineProps<Props>()
 
 // 获取登录用户
 const loginUserStore = useLoginUserStore()
+const localeStore = useLocaleStore()
 const loginUser = computed(() => loginUserStore.loginUser)
 
 // 获取图片裁切器的引用
@@ -292,7 +294,7 @@ const rotateRight = () => {
 // 确认裁切
 const handleConfirm = () => {
   if (!canEdit.value) {
-    message.warning('当前无法编辑，请先进入编辑状态')
+    message.warning(localeStore.ll('You cannot edit yet. Enter editing mode first.', '当前无法编辑，请先进入编辑状态'))
     return
   }
   cropperRef.value.getCropBlob((blob: Blob) => {
@@ -332,17 +334,17 @@ const handleUpload = async ({ file }: { file: File }) => {
 
     // 处理API响应：状态码为0且data存在时视为成功
     if (res.data.code === 0 && res.data.data) {
-      message.success('图片上传成功')
+      message.success(localeStore.ll('Image updated', '图片上传成功'))
       // 将上传成功的图片信息传递给父组件
       props.onSuccess?.(res.data.data)
       // 关闭弹窗
       closeModal()
     } else {
-      message.error('图片上传失败：' + (res.data.message || '未知错误'))
+      message.error(localeStore.ll('Image upload failed: ', '图片上传失败：') + (res.data.message || localeStore.ll('Unknown error', '未知错误')))
     }
   } catch (error) {
     console.error('图片上传失败:', error)
-    message.error('图片上传失败')
+    message.error(localeStore.ll('Image upload failed', '图片上传失败'))
   } finally {
     loading.value = false
   }

@@ -14,12 +14,12 @@
         <p class="auth-subtitle">{{ localeStore.ll('Continue to the archive, workspaces and review tasks.', '继续浏览、收藏、管理空间并进入你的审核工作台。') }}</p>
 
         <a-form class="auth-form" :model="formState" @finish="handleSubmit" autocomplete="off">
-          <a-form-item name="userAccount" :rules="[{ required: true, message: '请输入账号' }]">
+          <a-form-item name="userAccount" :rules="[{ required: true, message: localeStore.ll('Enter your account', '请输入账号') }]">
             <a-input v-model:value="formState.userAccount" size="large" :placeholder="localeStore.ll('Account', '账号')">
               <template #prefix><UserOutlined /></template>
             </a-input>
           </a-form-item>
-          <a-form-item name="userPassword" :rules="[{ required: true, message: '请输入密码' }]">
+          <a-form-item name="userPassword" :rules="[{ required: true, message: localeStore.ll('Enter your password', '请输入密码') }]">
             <a-input-password v-model:value="formState.userPassword" size="large" :placeholder="localeStore.ll('Password', '密码')">
               <template #prefix><LockOutlined /></template>
             </a-input-password>

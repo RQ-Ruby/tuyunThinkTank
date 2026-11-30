@@ -38,16 +38,16 @@ const localeStore = useLocaleStore()
 type BeforeUploadFile = Parameters<NonNullable<UploadProps['beforeUpload']>>[0]
 
 const beforeUpload = (file: BeforeUploadFile) => {
-  const isJpgOrPng = file.type === 'image/jpeg' || file.type === 'image/png'
-  if (!isJpgOrPng) {
-    message.error(localeStore.ll('Unsupported image format. Use JPG or PNG.', '不支持上传该格式的图片，推荐 jpg 或 png'))
+  const isSupportedImage = ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+  if (!isSupportedImage) {
+    message.error(localeStore.ll('Unsupported image format. Use JPG, PNG or WEBP.', '不支持上传该格式的图片，请使用 JPG、PNG 或 WEBP'))
   }
   const isLt10M = file.size / 1024 / 1024 < 10
 
   if (!isLt10M) {
     message.error(localeStore.ll('Image must be smaller than 10 MB', '不能上传超过 10M 的图片'))
   }
-  return isJpgOrPng && isLt10M
+  return isSupportedImage && isLt10M
 }
 
 const loading = ref<boolean>(false)
