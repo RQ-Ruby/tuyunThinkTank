@@ -34,7 +34,7 @@
             :key="'back-' + picture.id"
             class="hero-image hero-image-back"
             :class="'hero-image-back-' + (index + 1)"
-            :style="{ backgroundImage: picture.url ? 'url(' + (picture.thumbnailUrl || picture.url) + ')' : undefined, '--image-delay': (0.03 + index * 0.022) + 's' }"
+            :style="{ backgroundImage: picture.url ? 'url(' + (picture.thumbnailUrl || picture.url) + ')' : undefined }"
           >
             <span>{{ String(index + 1).padStart(2, '0') }}</span>
           </div>
@@ -44,7 +44,7 @@
             :key="'front-' + picture.id"
             class="hero-image hero-image-front"
             :class="'hero-image-front-' + (index + 1)"
-            :style="{ backgroundImage: picture.url ? 'url(' + (picture.thumbnailUrl || picture.url) + ')' : undefined, '--image-delay': (0.06 + index * 0.022) + 's' }"
+            :style="{ backgroundImage: picture.url ? 'url(' + (picture.thumbnailUrl || picture.url) + ')' : undefined }"
           >
             <span>{{ String(index + 8).padStart(2, '0') }}</span>
           </div>
@@ -297,7 +297,7 @@ const searchParams = reactive<API.PictureQueryRequest>({
   sortOrder: 'descend',
 })
 
-const heroFallbackPictures = Array.from({ length: 14 }, (_, index) => ({
+const heroFallbackPictures = Array.from({ length: 13 }, (_, index) => ({
   id: 'hero-' + (index + 1),
   url: '/gallery/' + String(index + 1).padStart(2, '0') + '.jpg',
   thumbnailUrl: '/gallery/' + String(index + 1).padStart(2, '0') + '.jpg',
@@ -305,8 +305,8 @@ const heroFallbackPictures = Array.from({ length: 14 }, (_, index) => ({
 const heroPictures = ref<API.PictureVO[]>(heroFallbackPictures)
 const featuredPictures = ref<API.PictureVO[]>([])
 const hasLoadedFeatured = ref(false)
-const heroBackPictures = computed(() => heroPictures.value.slice(0, 7))
-const heroFrontPictures = computed(() => heroPictures.value.slice(7, 14))
+const heroBackPictures = computed(() => heroPictures.value.slice(0, 10))
+const heroFrontPictures = computed(() => heroPictures.value.slice(10, 13))
 const hasActiveFilter = computed(() => {
   if (searchMode.value === 'keyword') {
     return selectedCategory.value !== 'all' || selectedTags.value.length > 0 || Boolean(searchParams.searchText?.trim())
@@ -596,12 +596,19 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 :global(html[lang='zh-CN']) .hero-copy h1{font-size:clamp(42px,5vw,78px);letter-spacing:-.055em}:global(html[lang='zh-CN']) .hero-copy h1 span{white-space:nowrap}
 
 .hero-stage{aspect-ratio:16/10;min-height:0;align-self:center;container-type:inline-size;margin:54px 0 34px;background:linear-gradient(140deg,#ededed,#f7f7f7 58%,#e4e4e4)}
-.hero-stage-word{top:50%;left:50%;z-index:2;color:rgba(17,17,15,.12);font-family:var(--ty-font-display);font-size:18cqw;font-weight:600;letter-spacing:-.1em;line-height:.72;transform:translate(-50%,-50%);opacity:0;transition:opacity .8s ease .08s}
+.hero-stage-word{top:50%;left:50%;z-index:10;color:rgba(17,17,15,.12);font-family:var(--ty-font-display);font-size:18cqw;font-weight:600;letter-spacing:-.1em;line-height:.72;transform:translate(-50%,-50%);opacity:0;transition:opacity .8s ease .08s}
 .hero-stage-word span{display:block;margin-top:1.7cqw;color:rgba(17,17,15,.3);font-family:var(--ty-font-ui);font-size:3.1cqw;font-weight:600;letter-spacing:.22em;line-height:1.2;text-align:center}
 .intro-ready .hero-stage-word{opacity:1}
-.hero-image{z-index:1;opacity:0;transform:translateY(12px) scale(.97);transition:opacity .8s cubic-bezier(.2,.65,.2,1),transform .9s cubic-bezier(.2,.65,.2,1),filter .45s ease;transition-delay:var(--image-delay,0s);will-change:opacity,transform;border:1px solid rgba(17,17,15,.08);box-shadow:0 10px 22px rgba(17,17,15,.06)}
-.hero-image-back{z-index:1}.hero-image-front{z-index:3}.hero-ready .hero-image{opacity:1;transform:translateY(0) scale(1)}
-.hero-image-back-1{top:5%;left:5%;width:21%;aspect-ratio:4/5}.hero-image-back-2{top:5%;right:4%;width:17%;aspect-ratio:1/1}.hero-image-back-3{top:42%;left:2%;width:16%;aspect-ratio:3/4}.hero-image-back-4{bottom:4%;left:12%;width:22%;aspect-ratio:4/3}.hero-image-back-5{top:34%;right:3%;width:18%;aspect-ratio:3/4}.hero-image-back-6{bottom:5%;right:18%;width:19%;aspect-ratio:4/3}.hero-image-back-7{top:4%;left:38%;width:13%;aspect-ratio:2/3}.hero-image-front-1{top:22%;left:20%;width:18%;aspect-ratio:3/2}.hero-image-front-2{top:25%;right:22%;width:18%;aspect-ratio:3/2}.hero-image-front-3{bottom:3%;left:30%;width:17%;aspect-ratio:4/3}.hero-image-front-4{right:8%;bottom:8%;width:17%;aspect-ratio:3/2}.hero-image-front-5{top:62%;left:5%;width:18%;aspect-ratio:1/1}.hero-image-front-6{top:56%;right:4%;width:16%;aspect-ratio:1/1}.hero-image-front-7{top:46%;left:48%;width:10%;aspect-ratio:3/4}.hero-image{border-radius:1px}.stage-label,.stage-index{z-index:5}.stage-label{padding:4px 6px;color:var(--ty-ink-soft);background:rgba(247,247,247,.72)}.stage-index{padding:4px 6px;background:rgba(247,247,247,.72)}
-@media(max-width:900px){.hero-stage{aspect-ratio:16/11;margin-top:20px}}@media(max-width:700px){.hero-stage{aspect-ratio:4/3;margin-top:30px}.hero-stage-word{font-size:20cqw}.hero-image-back-1,.hero-image-back-2,.hero-image-back-3,.hero-image-back-4,.hero-image-back-5,.hero-image-back-6,.hero-image-back-7,.hero-image-front-1,.hero-image-front-2,.hero-image-front-3,.hero-image-front-4,.hero-image-front-5,.hero-image-front-6,.hero-image-front-7{width:22%}}
+.hero-image{z-index:1;opacity:0;transform:translateY(12px) scale(.97);transition:opacity .8s cubic-bezier(.2,.65,.2,1),transform .9s cubic-bezier(.2,.65,.2,1),filter .45s ease;transition-delay:0s;will-change:opacity,transform;border:1px solid rgba(17,17,15,.08);box-shadow:0 10px 22px rgba(17,17,15,.06)}
+.hero-image-back{z-index:1}.hero-image-front{z-index:1}.hero-ready .hero-image{opacity:1;transform:translateY(0) scale(1)}
+.hero-image{border-radius:1px}.stage-label,.stage-index{z-index:12}.stage-label{padding:4px 6px;color:var(--ty-ink-soft);background:rgba(247,247,247,.72)}.stage-index{padding:4px 6px;background:rgba(247,247,247,.72)}
+@media(max-width:900px){.hero-stage{aspect-ratio:16/11;margin-top:20px}}
+
+
+.hero-stage-word{color:rgba(17,17,15,.82);font-size:18.5cqw;text-shadow:0 1px 0 rgba(255,255,255,.42);transition-delay:0s}
+.hero-stage-word span{color:rgba(17,17,15,.48)}
+.hero-image{transition-delay:0s!important}
+.hero-image-back-1{top:5%;left:4%;width:15%;height:24%}.hero-image-back-2{top:4%;left:39%;width:13%;height:18%}.hero-image-back-3{top:7%;right:4%;width:14%;height:16%}.hero-image-back-4{top:36%;left:1%;width:13%;height:23%}.hero-image-back-5{top:36%;right:1%;width:13%;height:23%}.hero-image-back-6{bottom:4%;left:5%;width:16%;height:17%}.hero-image-back-7{bottom:3%;left:35%;width:17%;height:18%}.hero-image-back-8{bottom:4%;right:4%;width:16%;height:20%}.hero-image-back-9{bottom:5%;left:24%;width:13%;height:18%}.hero-image-back-10{bottom:8%;right:23%;width:11%;height:15%}.hero-image-front-1{top:27%;left:24%;width:11%;height:12%}.hero-image-front-2{top:53%;left:55%;width:10%;height:12%}.hero-image-front-3{top:35%;right:12%;width:8%;height:14%}
+@media(max-width:700px){.hero-stage-word{font-size:20cqw}.hero-image-back-1,.hero-image-back-2,.hero-image-back-3,.hero-image-back-4,.hero-image-back-5,.hero-image-back-6,.hero-image-back-7,.hero-image-back-8,.hero-image-back-9,.hero-image-back-10,.hero-image-front-1,.hero-image-front-2,.hero-image-front-3{width:17%;height:18%}}
 
 </style>
