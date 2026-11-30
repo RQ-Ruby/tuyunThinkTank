@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView  from '@/views/HomeView.vue'
+import ExploreView from '@/views/ExploreView.vue'
 import UserLoginView from '@/views/user/UserLoginView.vue'
 import UserRegisterView from '@/views/user/UserRegisterView.vue'
 import UserProfileView from '@/views/user/userProfile.vue'
@@ -30,6 +31,11 @@ const router = createRouter({
     path: '/',
     name: '主页',
     component: HomeView,
+  },
+  {
+    path: '/explore',
+    name: '图库检索',
+    component: ExploreView,
   },
     {
       path: '/add_picture',

@@ -126,7 +126,7 @@ img {
 .ty-title {
   margin: 0;
   font-family: var(--ty-font-display);
-  font-size: clamp(30px, 3.6vw, 48px);
+  font-size: clamp(28px, 2.6vw, 34px);
   font-weight: 500;
   letter-spacing: -0.045em;
   line-height: 1.08;
@@ -710,9 +710,9 @@ input:-webkit-autofill:focus,
 .tt-admin-title {
   margin: 0;
   font-family: var(--ty-font-display);
-  font-size: clamp(30px, 4vw, 52px);
+  font-size: clamp(26px, 2.4vw, 34px);
   font-weight: 500;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.025em;
 }
 
 .tt-admin-subtitle {

@@ -17,7 +17,7 @@
             {{ localeStore.ll('Every asset keeps its source, its context and its path to use.', '每一份素材都保留来源、上下文与使用路径。') }}
           </p>
           <div class="hero-actions">
-            <button class="text-action primary-text-action" @click="scrollToGallery">
+            <button class="text-action primary-text-action" @click="goExplore">
               {{ localeStore.ll('Browse the archive', '浏览视觉资产') }} <span>↘</span>
             </button>
             <button class="text-action" @click="goUpload">{{ localeStore.ll('Upload an asset', '上传素材') }} <span>↗</span></button>
@@ -89,7 +89,7 @@
         :title="localeStore.ll('Selected Works', '精选作品')"
         :description="localeStore.ll('A considered selection for brand, editorial and campaign teams.', '以策展视角选择适合品牌、编辑与传播团队的视觉素材。')"
       >
-        <button class="section-link" @click="scrollToGallery">{{ localeStore.ll('View all', '查看全部') }} <span>↗</span></button>
+        <router-link class="section-link" to="/explore">{{ localeStore.ll('View all', '查看全部') }} <span>↗</span></router-link>
       </TySectionHeader>
       <div v-if="featuredPictures.length" class="selected-grid">
         <GalleryCard
@@ -126,83 +126,24 @@
       </div>
     </section>
 
-    <section id="gallery-search" class="discover-section ty-container">
-      <div id="discover" class="discover-anchor"></div>
+    <section class="archive-gateway ty-container">
       <TySectionHeader
         kicker="Explore the archive"
-        :title="localeStore.ll('Archive', '资产库')"
-        :description="localeStore.ll('Keyword, visual prompt and reference-image search share the same permission-aware scope.', '关键词、画面描述与参考图检索共用同一个权限范围。')"
+        :title="localeStore.ll('Choose how to look', '选择检索方式')"
+        :description="localeStore.ll('The archive is a dedicated public search surface. Spaces remain private working collections for you and your team.', '图库是独立的公共检索页面；空间则用于管理个人与团队的私有素材。')"
       >
-        <span class="result-count">{{ total }} <small>ASSETS</small></span>
+        <router-link class="section-link" to="/explore">{{ localeStore.ll('Open the archive', '进入图库检索') }} <span>↗</span></router-link>
       </TySectionHeader>
-
-      <div class="search-panel">
-        <div class="search-modes">
-          <button :class="{ active: searchMode === 'keyword' }" @click="switchMode('keyword')">{{ localeStore.ll('Keyword', '关键词') }}</button>
-          <button :class="{ active: searchMode === 'semantic' }" @click="switchMode('semantic')">{{ localeStore.ll('Visual Prompt', '画面描述') }}</button>
-          <button :class="{ active: searchMode === 'similar' }" @click="switchMode('similar')">{{ localeStore.ll('Image Match', '以图搜图') }}</button>
-        </div>
-        <div class="search-main">
-          <template v-if="searchMode === 'keyword'">
-            <input v-model="searchParams.searchText" type="search" :placeholder="localeStore.ll('Search title, tag, category or description', '搜索名称、标签、分类或简介')" @keyup.enter="doSearch" />
-            <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
-          </template>
-          <template v-else-if="searchMode === 'semantic'">
-            <input v-model="semanticQuery" type="search" :placeholder="localeStore.ll('Describe the image in your mind', '描述你脑海中的画面')" @keyup.enter="doSearch" />
-            <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
-          </template>
-          <template v-else>
-            <button class="similar-picker" @click="chooseReferenceFile">
-              {{ referenceFile?.name || localeStore.ll('Choose a reference image', '选择一张参考图') }}
-            </button>
-            <button :disabled="!referenceFile" @click="doSearch">{{ localeStore.ll('Compare', '开始比对') }}</button>
-            <input ref="referenceFileInput" class="hidden-file" type="file" accept="image/*" @change="onReferenceFileChange" />
-          </template>
-        </div>
-        <div class="search-note">
-          <span>{{ modeHint }}</span>
-          <button v-if="hasActiveFilter" @click="resetFilters">{{ localeStore.ll('Clear filters', '清除筛选') }}</button>
-        </div>
-      </div>
-
-      <div class="filter-strip">
-        <div v-if="searchMode === 'keyword'" class="category-filter">
-          <button :class="{ active: selectedCategory === 'all' }" @click="selectCategory('all')">{{ localeStore.ll('All', '全部') }}</button>
-          <button v-for="category in categoryList" :key="category" :class="{ active: selectedCategory === category }" @click="selectCategory(category)">
-            {{ localeStore.entity(category) }}
-          </button>
-        </div>
-        <button class="agent-entry" @click="openAgent">
-          <ThunderboltOutlined /> {{ localeStore.ll('Ask the curator', '把需求交给 AI 策展') }}
-        </button>
-      </div>
-
-      <div v-if="searchMode === 'keyword'" class="tag-filter">
-        <span>INDEX</span>
-        <button v-for="tag in tagList" :key="tag" :class="{ active: selectedTags.includes(tag) }" @click="toggleTag(tag)">
-          {{ localeStore.entity(tag) }}
-        </button>
-      </div>
-
-      <div class="result-bar">
-        <span>{{ resultNote }}</span>
-        <span>{{ total }} results / page {{ searchParams.current }}</span>
-      </div>
-
-      <PictureList
-        :data-list="dataList"
-        :loading="loading"
-        :match-map="matchMap"
-      />
-
-      <div v-if="total > (searchParams.pageSize ?? 18)" class="pagination-row">
-        <a-pagination
-          :current="searchParams.current"
-          :page-size="searchParams.pageSize"
-          :total="total"
-          :show-size-changer="false"
-          @change="onPageChange"
-        />
+      <div class="archive-mode-grid">
+        <router-link v-for="(mode, index) in archiveModes" :key="mode.to" :to="mode.to" class="archive-mode-card ty-reveal">
+          <span class="archive-mode-index">{{ String(index + 1).padStart(2, '0') }}</span>
+          <component :is="mode.icon" class="archive-mode-icon" />
+          <div>
+            <h3>{{ mode.title }}</h3>
+            <p>{{ mode.description }}</p>
+          </div>
+          <span class="archive-mode-arrow">↗</span>
+        </router-link>
       </div>
     </section>
 
@@ -242,60 +183,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import {
-  AppstoreOutlined,
-  PictureOutlined,
-  RobotOutlined,
-  SafetyCertificateOutlined,
-  SearchOutlined,
-  TeamOutlined,
-  ThunderboltOutlined,
-  UploadOutlined,
-} from '@ant-design/icons-vue'
-import {
-  listPictureTagCategoryUsingGet,
-  searchKeywordUsingPost,
-  searchSemanticUsingPost,
-  searchSimilarUsingPost,
-} from '@/api/pictureController'
+import { AppstoreOutlined, PictureOutlined, RobotOutlined, SafetyCertificateOutlined, SearchOutlined, TeamOutlined } from '@ant-design/icons-vue'
+import { searchKeywordUsingPost } from '@/api/pictureController'
 import GalleryCard from '@/components/gallery/GalleryCard.vue'
-import PictureList from '@/components/PictureList.vue'
 import TySectionHeader from '@/components/common/TySectionHeader.vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
 
-type SearchMode = 'keyword' | 'semantic' | 'similar'
-
-const route = useRoute()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
 const localeStore = useLocaleStore()
 
 const introReady = ref(false)
 const heroImagesReady = ref(false)
-const categoryList = ref<string[]>([])
-const tagList = ref<string[]>([])
-const selectedCategory = ref('all')
-const selectedTags = ref<string[]>([])
-const dataList = ref<API.PictureVO[]>([])
-const matchMap = ref<Record<string, API.PictureMatchVO>>({})
-const total = ref(0)
-const loading = ref(true)
-const searchMode = ref<SearchMode>('keyword')
-const semanticQuery = ref('')
-const referenceFile = ref<File>()
-const referenceFileInput = ref<HTMLInputElement>()
+const featuredPictures = ref<API.PictureVO[]>([])
 let revealObserver: IntersectionObserver | undefined
-
-const searchParams = reactive<API.PictureQueryRequest>({
-  current: 1,
-  pageSize: 18,
-  sortField: 'createTime',
-  sortOrder: 'descend',
-})
 
 const HERO_IMAGE_COUNT = 13
 const HERO_BACK_IMAGE_COUNT = 10
@@ -307,8 +212,6 @@ const heroFallbackPictures = Array.from({ length: HERO_IMAGE_COUNT }, (_, index)
   thumbnailUrl: '/gallery/' + String(index + 1).padStart(2, '0') + '.jpg',
 })) as API.PictureVO[]
 const heroPictures = ref<API.PictureVO[]>(heroFallbackPictures)
-const featuredPictures = ref<API.PictureVO[]>([])
-const hasLoadedFeatured = ref(false)
 const heroBackPictures = computed(() => heroPictures.value.slice(0, HERO_BACK_IMAGE_COUNT))
 const heroFrontPictures = computed(() => heroPictures.value.slice(HERO_BACK_IMAGE_COUNT, HERO_IMAGE_COUNT))
 const heroImageDelay = (index: number) => {
@@ -320,30 +223,34 @@ const heroImageStyle = (picture: API.PictureVO, index: number): Record<string, s
   backgroundImage: picture.url ? 'url(' + (picture.thumbnailUrl || picture.url) + ')' : undefined,
   '--image-delay': heroImageDelay(index),
 })
-const hasActiveFilter = computed(() => {
-  if (searchMode.value === 'keyword') {
-    return selectedCategory.value !== 'all' || selectedTags.value.length > 0 || Boolean(searchParams.searchText?.trim())
-  }
-  if (searchMode.value === 'semantic') return Boolean(semanticQuery.value.trim())
-  return Boolean(referenceFile.value)
-})
-const modeHint = computed(() => {
-  if (searchMode.value === 'keyword') return localeStore.ll('Search by title, tag, category or description', '按标题、标签、分类与简介联合检索')
-  if (searchMode.value === 'semantic') return localeStore.ll('Describe the image you need', '用自然语言描述画面，匹配视觉语义')
-  return localeStore.ll('The reference image is used for this search only', '参考图不会发布到图库，仅用于本次画面相似度检索')
-})
-const resultNote = computed(() => {
-  if (searchMode.value === 'keyword') return localeStore.ll('CURATED ASSETS', '策展资产')
-  if (searchMode.value === 'semantic') return localeStore.ll('VISUAL MATCH / PERMISSION FILTERED', '视觉匹配 / 权限过滤')
-  return localeStore.ll('IMAGE SIMILARITY / ONE-TIME REFERENCE', '画面相似 / 一次性参考')
-})
+
+const archiveModes = computed(() => [
+  {
+    title: localeStore.ll('Keyword search', '关键词检索'),
+    description: localeStore.ll('Search by title, tag, category or editorial description.', '按名称、标签、分类与编辑描述定位素材。'),
+    icon: SearchOutlined,
+    to: '/explore?mode=keyword',
+  },
+  {
+    title: localeStore.ll('Visual prompt', '画面描述'),
+    description: localeStore.ll('Describe a scene and match it against the visual archive.', '描述你需要的画面，在视觉空间中匹配相近素材。'),
+    icon: PictureOutlined,
+    to: '/explore?mode=semantic',
+  },
+  {
+    title: localeStore.ll('Reference image', '以图搜图'),
+    description: localeStore.ll('Use one image as a temporary visual reference.', '选择一张参考图，以像素相似度找到相关画面。'),
+    icon: AppstoreOutlined,
+    to: '/explore?mode=similar',
+  },
+])
 
 const capabilities = computed(() => [
   {
     title: localeStore.ll('Image Search', '像素级检索'),
     description: localeStore.ll('Find visually related assets through one multimodal image and text space.', '图片和文字进入同一个多模态空间，找出画面真正相近的素材。'),
     icon: SearchOutlined,
-    action: () => scrollToGallery(),
+    action: () => router.push('/explore'),
   },
   {
     title: localeStore.ll('Workspaces', '团队空间'),
@@ -355,7 +262,7 @@ const capabilities = computed(() => [
     title: localeStore.ll('Curator Assistant', 'AI 策展助手'),
     description: localeStore.ll('Describe a use case, attach a reference or select assets for comparison.', '描述用途、上传参考图或直接选中素材，让助手完成查找、比较与导入。'),
     icon: RobotOutlined,
-    action: () => openAgent(),
+    action: () => requireLoginAndGo('/agent'),
   },
   {
     title: localeStore.ll('Review Workflow', '可追溯审核'),
@@ -373,171 +280,21 @@ const workflowSteps = computed(() => [
   { title: localeStore.ll('Publish', '发布'), note: localeStore.ll('Search and graph sync', '同步检索与图谱') },
   { title: localeStore.ll('Review', '复盘'), note: localeStore.ll('Full history available', '完整流程可追溯') },
 ])
-const normalizeMatchRecords = (payload: any) => {
-  const container = payload?.data ?? payload
-  const records = Array.isArray(container) ? container : container?.records ?? container?.list ?? []
-  return {
-    records: (Array.isArray(records) ? records : []).map((item: any) => {
-      if (item?.picture) return item as API.PictureMatchVO
-      if (item?.id) return { ...item, picture: item } as API.PictureMatchVO
-      return item as API.PictureMatchVO
-    }),
-    total: Number(container?.total ?? (Array.isArray(records) ? records.length : 0)),
-  }
-}
 
-const applySearchResult = (payload: any) => {
-  const normalized = normalizeMatchRecords(payload)
-  const nextData: API.PictureVO[] = []
-  const nextMap: Record<string, API.PictureMatchVO> = {}
-  normalized.records.forEach((item) => {
-    if (!item.picture?.id) return
-    nextData.push(item.picture)
-    nextMap[String(item.picture.id)] = item
-  })
-  dataList.value = nextData
-  matchMap.value = nextMap
-  total.value = normalized.total
-}
-
-const getTagCategoryOptions = async () => {
+const fetchFeaturedPictures = async () => {
   try {
-    const res = await listPictureTagCategoryUsingGet()
-    if (res.data.code === 0 && res.data.data) {
-      tagList.value = res.data.data.tagList ?? []
-      categoryList.value = res.data.data.categoryList ?? []
-    }
+    const res = await searchKeywordUsingPost({ current: 1, pageSize: 6 })
+    if (res.data.code !== 0) return
+    const payload: any = res.data.data
+    const records = Array.isArray(payload) ? payload : payload?.records ?? payload?.list ?? []
+    featuredPictures.value = records
+      .map((item: any) => item?.picture ?? item)
+      .filter((item: any) => item?.id)
+      .slice(0, 3)
   } catch (error) {
-    tagList.value = ['自然', '建筑', '海岸', '极简', '森林', '人文', '城市', '山谷', '桥梁', '河流']
-    categoryList.value = ['自然', '建筑', '人文', '城市', '极简', '静物']
+    console.error('精选作品加载失败', error)
   }
 }
-
-const fetchData = async () => {
-  loading.value = true
-  try {
-    const current = searchParams.current ?? 1
-    const pageSize = searchParams.pageSize ?? 18
-    let res: any
-    if (searchMode.value === 'semantic') {
-      if (!semanticQuery.value.trim()) {
-        dataList.value = []
-        matchMap.value = {}
-        total.value = 0
-        loading.value = false
-        return
-      }
-      res = await searchSemanticUsingPost({ query: semanticQuery.value.trim(), current, pageSize })
-    } else if (searchMode.value === 'similar') {
-      if (!referenceFile.value) {
-        dataList.value = []
-        matchMap.value = {}
-        total.value = 0
-        loading.value = false
-        return
-      }
-      res = await searchSimilarUsingPost(referenceFile.value, { current, pageSize, limit: pageSize })
-    } else {
-      res = await searchKeywordUsingPost({
-        searchText: searchParams.searchText?.trim() || undefined,
-        category: selectedCategory.value === 'all' ? undefined : selectedCategory.value,
-        tags: selectedTags.value.length ? [...selectedTags.value] : undefined,
-        current,
-        pageSize,
-      })
-    }
-    if (res.data.code === 0) {
-      applySearchResult(res.data.data)
-      if (!hasLoadedFeatured.value && searchMode.value === 'keyword' && current === 1) {
-        featuredPictures.value = dataList.value.slice(14, 17)
-        hasLoadedFeatured.value = true
-      }
-    } else throw new Error(res.data.message || '搜索失败')
-  } catch (error) {
-    dataList.value = []
-    matchMap.value = {}
-    total.value = 0
-    console.error('首页图库加载失败', error)
-    message.error(localeStore.ll('Unable to load the archive: ', '图库加载失败：') + ((error as any)?.response?.data?.message || (error as any)?.message || localeStore.ll('Please try again later', '请稍后重试')))
-  } finally {
-    loading.value = false
-  }
-}
-
-const doSearch = () => {
-  if (searchMode.value === 'semantic' && !semanticQuery.value.trim()) {
-    message.warning(localeStore.ll('Describe the image you need', '请先描述想找的画面'))
-    return
-  }
-  if (searchMode.value === 'similar' && !referenceFile.value) {
-    message.warning(localeStore.ll('Choose a reference image first', '请先选择一张参考图'))
-    return
-  }
-  searchParams.current = 1
-  void fetchData()
-}
-
-const switchMode = (mode: SearchMode) => {
-  if (searchMode.value === mode) return
-  searchMode.value = mode
-  searchParams.current = 1
-  selectedCategory.value = 'all'
-  selectedTags.value = []
-  if (mode === 'keyword') {
-    void fetchData()
-  } else if (mode === 'semantic') {
-    if (semanticQuery.value.trim()) void fetchData()
-    else {
-      dataList.value = []
-      matchMap.value = {}
-      total.value = 0
-      loading.value = false
-    }
-  } else if (referenceFile.value) {
-    void fetchData()
-  } else {
-    dataList.value = []
-    matchMap.value = {}
-    total.value = 0
-    loading.value = false
-  }
-}
-
-const selectCategory = (category: string) => {
-  selectedCategory.value = category
-  doSearch()
-}
-
-const toggleTag = (tag: string) => {
-  selectedTags.value = selectedTags.value.includes(tag)
-    ? selectedTags.value.filter((item) => item !== tag)
-    : [...selectedTags.value, tag]
-  doSearch()
-}
-
-const chooseReferenceFile = () => referenceFileInput.value?.click()
-const onReferenceFileChange = (event: Event) => {
-  const input = event.target as HTMLInputElement
-  referenceFile.value = input.files?.[0]
-  if (referenceFile.value) doSearch()
-}
-
-const resetFilters = () => {
-  searchMode.value = 'keyword'
-  selectedCategory.value = 'all'
-  selectedTags.value = []
-  searchParams.searchText = ''
-  semanticQuery.value = ''
-  referenceFile.value = undefined
-  if (referenceFileInput.value) referenceFileInput.value.value = ''
-  doSearch()
-}
-
-const onPageChange = (page: number) => {
-  searchParams.current = page
-  void fetchData()
-}
-
 
 const preloadHeroPictures = async () => {
   const urls = heroPictures.value.map((picture) => picture.thumbnailUrl || picture.url).filter((url): url is string => Boolean(url))
@@ -555,9 +312,7 @@ const preloadHeroPictures = async () => {
   heroImagesReady.value = true
 }
 
-const scrollToGallery = () => {
-  document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
+const goExplore = () => router.push('/explore')
 
 const requireLoginAndGo = (path: string) => {
   if (loginUserStore.loginUser.id) {
@@ -594,8 +349,7 @@ const setupReveal = () => {
 onMounted(async () => {
   await nextTick()
   window.setTimeout(() => { introReady.value = true }, 60)
-  const heroPreload = preloadHeroPictures()
-  await Promise.all([getTagCategoryOptions(), fetchData(), heroPreload])
+  await Promise.all([fetchFeaturedPictures(), preloadHeroPictures()])
   await nextTick()
   setupReveal()
 })
@@ -623,4 +377,6 @@ onBeforeUnmount(() => revealObserver?.disconnect())
 .hero-image-back-1{top:5%;left:4%;width:15%;height:24%}.hero-image-back-2{top:4%;left:39%;width:13%;height:18%}.hero-image-back-3{top:7%;right:4%;width:14%;height:16%}.hero-image-back-4{top:36%;left:1%;width:13%;height:23%}.hero-image-back-5{top:36%;right:1%;width:13%;height:23%}.hero-image-back-6{bottom:4%;left:5%;width:16%;height:17%}.hero-image-back-7{bottom:3%;left:35%;width:17%;height:18%}.hero-image-back-8{bottom:4%;right:4%;width:16%;height:20%}.hero-image-back-9{bottom:5%;left:24%;width:13%;height:18%}.hero-image-back-10{bottom:8%;right:23%;width:11%;height:15%}.hero-image-front-1{top:27%;left:24%;width:11%;height:12%}.hero-image-front-2{top:53%;left:55%;width:10%;height:12%}.hero-image-front-3{top:35%;right:12%;width:8%;height:14%}
 @media(max-width:700px){.hero-stage-word{font-size:20cqw}.hero-image-back-1,.hero-image-back-2,.hero-image-back-3,.hero-image-back-4,.hero-image-back-5,.hero-image-back-6,.hero-image-back-7,.hero-image-back-8,.hero-image-back-9,.hero-image-back-10,.hero-image-front-1,.hero-image-front-2,.hero-image-front-3{width:17%;height:18%}}
 
+
+.archive-gateway{padding-top:clamp(70px,7vw,104px);padding-bottom:clamp(70px,7vw,108px)}.archive-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:28px;border-top:1px solid var(--ty-line-strong);border-left:1px solid var(--ty-line)}.archive-mode-card{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);gap:7px 16px;min-height:210px;padding:22px;border-right:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line);transition:background .25s ease,transform .25s ease}.archive-mode-card:hover{background:var(--ty-surface);transform:translateY(-2px)}.archive-mode-index{color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:10px;font-style:italic}.archive-mode-icon{width:18px;height:18px;color:var(--ty-muted)}.archive-mode-card>div{grid-column:2;min-width:0}.archive-mode-card h3{margin:34px 0 8px;font-size:24px;font-weight:500;letter-spacing:-.04em}.archive-mode-card p{max-width:250px;margin:0;color:var(--ty-muted);font-size:11px;line-height:1.75}.archive-mode-arrow{position:absolute;right:18px;bottom:16px;color:var(--ty-muted);font-size:18px}@media(max-width:900px){.archive-mode-grid{grid-template-columns:1fr}.archive-mode-card{min-height:150px}.archive-mode-card h3{margin-top:20px}.archive-gateway{padding-top:62px;padding-bottom:72px}}
 </style>
