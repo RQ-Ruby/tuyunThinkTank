@@ -1,121 +1,87 @@
 <template>
-  <div id="addPicturePage">
-    <div v-if="picture" class="edit-bar">
-
-      <CorpPicture
-        ref="imageCropperRef"
-        :imageUrl="picture?.url"
-        :picture="picture"
-        :spaceId="spaceId"
-        :space="space"
-        :editable="canEditPicture"
-        :onSuccess="onCropSuccess"
-      />
-    </div>
-
-
-    <h2 style="margin-bottom: 16px">
-      {{ route.query?.id ? '修改图片' : '创建图片' }}
-    </h2>
-    <a-typography-paragraph v-if="spaceId" type="secondary">
-      保存至空间：<a :href="`/space/${spaceId}`" target="_blank">{{ spaceId }}</a>
-    </a-typography-paragraph>
-
-    <!-- 选择上传方式 -->
-    <a-tabs v-model:activeKey="uploadType"
-    >>
-      <a-tab-pane key="file" tab="文件上传">
-        <PictureUpload :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
-      </a-tab-pane>
-      <a-tab-pane key="url" tab="URL 上传" force-render>
-        <UrlPictureUpload :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
-      </a-tab-pane>
-    </a-tabs>
-<!--图片编辑   -->
-    <a-space v-if="picture" style="margin-bottom: 16px">
-      <a-tag v-if="picture.isDraft === 1" color="orange">草稿</a-tag>
-      <a-tag v-else-if="picture.reviewStatus === 0" color="orange">待审核</a-tag>
-      <a-tag v-else-if="picture.reviewStatus === 1" color="green">已通过</a-tag>
-      <a-tag v-else-if="picture.reviewStatus === 2" color="red">已拒绝</a-tag>
-      <a-tag v-else-if="picture.reviewStatus === 3" color="volcano">退回修改</a-tag>
-      <span v-if="picture.reviewMessage" class="review-message">{{ picture.reviewMessage }}</span>
-    </a-space>
-    <a-button v-if="canEditPicture" :icon="h(EditOutlined)" @click="doEditPicture">编辑图片</a-button>
-<!--AI扩图    -->
-    <AiOutPicture ref="imageOutPictureRef" :picture="picture" :on-success="onImageOutSuccess" />
-    <a-button v-if="canEditPicture" type="primary" @click="doImageOut">AI扩图</a-button>
-    <a-form layout="vertical" v-if="picture" :model="pictureForm">
-<!--      name属性用于标识表单元素的名称，在提交表单时会被提交到服务器-->
-      <a-form-item>
-        <a-space>
-          <a-button :loading="recognizing" @click="handleRecognize">识别图片</a-button>
-          <span class="recognize-hint">一次生成简介和候选标签，结果确认后再写入表单</span>
-        </a-space>
-      </a-form-item>
-      <a-form-item label="名称" name="name">
-        <a-input v-model:value="pictureForm.name" placeholder="请输入名称" />
-      </a-form-item>
-      <a-form-item label="简介" name="introduction">
-        <a-textarea
-          v-model:value="pictureForm.introduction"
-          placeholder="请输入简介"
-          :auto-size="{ minRows: 3, maxRows: 6 }"
-          allowClear
-        />
-      </a-form-item>
-      <a-form-item label="分类" name="category">
-        <a-auto-complete v-model:value="pictureForm.category"
-                         placeholder="请输入分类"
-                         :options="categoryOptions"
-                         allowClear />
-      </a-form-item>
-      <a-form-item label="标签" name="tags">
-        <a-select
-          v-model:value="pictureForm.tags"
-        mode="tags"
-        placeholder="请输入标签"
-        :options="tagOptions"
-        allowClear
-        />
-      </a-form-item>
-      <a-form-item>
-        <a-space style="width: 100%">
-          <a-button style="min-width: 140px" @click="handleSave(false)">保存草稿</a-button>
-          <a-button type="primary" style="min-width: 140px" :loading="saving" @click="handleSave(true)">
-            {{ picture.isDraft === 1 ? '提交审核' : '保存并重新提交' }}
-          </a-button>
-        </a-space>
-      </a-form-item>
-    </a-form>
-
-    <a-modal
-      v-model:open="recognizeModalOpen"
-      title="AI 识别结果"
-      ok-text="采用识别结果"
-      cancel-text="保留原内容"
-      @ok="applyRecognition"
+  <div class="studio-page ty-page ty-container">
+    <TyPageHeader
+      kicker="Asset studio"
+      :title="route.query?.id ? '编辑素材' : '素材创作台'"
+      :description="route.query?.id ? '更新素材元数据、画面版本与发布状态。提交后会进入审批流程。' : '上传一张视觉素材，补充可检索的元数据，再决定保存为草稿或提交审核。'"
+      :aside="spaceId ? '目标空间 ' + (space?.spaceName || spaceId) : '公共图库'"
     >
-      <a-alert
-        v-if="hasHandwrittenContent"
-        type="warning"
-        show-icon
-        message="当前已有手写简介或标签，采用后会覆盖；你可以先在下方修改候选结果。"
-        style="margin-bottom: 16px"
-      />
-      <a-form layout="vertical">
-        <a-form-item label="简介">
-          <a-textarea v-model:value="recognizeForm.description" :rows="3" />
-        </a-form-item>
-        <a-form-item label="候选标签">
-          <a-select v-model:value="recognizeForm.tags" mode="tags" placeholder="可删除或补充标签" />
-        </a-form-item>
-      </a-form>
+      <template #aside><router-link v-if="spaceId" class="target-space-link" :to="{ path: '/space/' + spaceId }">{{ space?.spaceName || '返回目标空间' }} ↗</router-link></template>
+    </TyPageHeader>
+
+    <section v-if="!picture" class="upload-workbench">
+      <div class="upload-intro">
+        <span class="big-index">01</span>
+        <div><span class="ty-kicker">{{ localeStore.ll('Source', '来源') }}</span><h2>{{ localeStore.ll('Choose a source', '选择素材来源') }}</h2><p>{{ localeStore.ll('Upload a local file or use a web image. Nothing is published until metadata and review are complete.', '支持本地文件与网络图片。上传后先预览和补充信息，不会直接发布到公共图库。') }}</p></div>
+      </div>
+      <div class="upload-method">
+        <div class="method-tabs"><button :class="{ active: uploadType === 'file' }" @click="uploadType = 'file'">{{ localeStore.ll('Local file', '本地文件') }}</button><button :class="{ active: uploadType === 'url' }" @click="uploadType = 'url'">{{ localeStore.ll('Web URL', '网络 URL') }}</button></div>
+        <div class="upload-stage">
+          <PictureUpload v-if="uploadType === 'file'" :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
+          <UrlPictureUpload v-else :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
+        </div>
+        <div class="upload-guidance"><span>JPG / PNG / WEBP</span><span>单文件不超过 10 MB</span><span>上传后进入元数据编辑</span></div>
+      </div>
+      <div class="upload-side-notes">
+        <div><span>02</span><strong>{{ localeStore.ll('Add searchable context', '补充内容语义') }}</strong><p>{{ localeStore.ll('Titles, descriptions, categories and tags determine whether an asset can be found.', '标题、简介、分类与标签决定素材能否被准确检索。') }}</p></div>
+        <div><span>03</span><strong>{{ localeStore.ll('Choose the publishing path', '决定发布范围') }}</strong><p>{{ localeStore.ll('Save a draft or submit it for public review.', '可保存为草稿，也可以提交公共图库审核。') }}</p></div>
+      </div>
+    </section>
+
+    <section v-else class="editor-workbench">
+      <div class="preview-column">
+        <div class="preview-topline">
+          <span>{{ localeStore.entity(pictureStatus) }}</span>
+          <div><button v-if="canEditPicture" @click="doEditPicture">裁剪与旋转</button><button v-if="canEditPicture" @click="doImageOut">AI 扩图</button></div>
+        </div>
+        <div class="preview-surface">
+          <img :src="picture.url" :alt="picture.name || '素材预览'" />
+          <span class="preview-code">{{ picture.picFormat?.toUpperCase() || 'IMAGE' }} / {{ picture.picWidth || '—' }} × {{ picture.picHeight || '—' }}</span>
+        </div>
+        <div class="preview-facts">
+          <div><span>FILE SIZE</span><strong>{{ picture.picSize ? formatSize(picture.picSize) : '—' }}</strong></div>
+          <div><span>FORMAT</span><strong>{{ picture.picFormat?.toUpperCase() || '—' }}</strong></div>
+          <div><span>SPACE</span><strong>{{ space?.spaceName || '公共图库' }}</strong></div>
+        </div>
+      </div>
+
+      <aside class="metadata-panel">
+        <div class="panel-heading"><div><span class="ty-kicker">Metadata & publishing</span><h2>{{ picture.isDraft === 1 ? localeStore.ll('Complete and submit', '完善并提交') : localeStore.ll('Edit asset', '编辑素材') }}</h2></div><span class="panel-index">02</span></div>
+        <div class="ai-action-row">
+          <button :disabled="recognizing" @click="handleRecognize"><span>{{ recognizing ? '识别中…' : 'AI 识别简介与标签' }}</span><b>↗</b></button>
+          <small>识别结果会先预览，确认后才覆盖现有内容。</small>
+        </div>
+        <a-form layout="vertical" :model="pictureForm">
+          <a-form-item label="素材名称"><a-input v-model:value="pictureForm.name" placeholder="为素材取一个可检索的名称" /></a-form-item>
+          <a-form-item label="内容简介"><a-textarea v-model:value="pictureForm.introduction" :auto-size="{ minRows: 3, maxRows: 7 }" placeholder="描述画面、用途和视觉特征" allow-clear /></a-form-item>
+          <div class="form-row">
+            <a-form-item label="分类"><a-auto-complete v-model:value="pictureForm.category" placeholder="选择或输入分类" :options="categoryOptions" allow-clear /></a-form-item>
+            <a-form-item label="标签"><a-select v-model:value="pictureForm.tags" mode="tags" placeholder="回车添加标签" :options="tagOptions" allow-clear /></a-form-item>
+          </div>
+        </a-form>
+        <div v-if="picture.reviewMessage" class="review-message"><span>REVIEW NOTE</span><p>{{ picture.reviewMessage }}</p></div>
+        <div class="publish-actions">
+          <button class="draft-button" :disabled="saving" @click="handleSave(false)">{{ localeStore.ll('Save draft', '保存草稿') }}</button>
+          <button class="submit-button" :disabled="saving" @click="handleSave(true)"><span>{{ saving ? localeStore.ll('Saving…', '处理中…') : picture.isDraft === 1 ? localeStore.ll('Submit for review', '提交审核') : localeStore.ll('Save and resubmit', '保存并重新提交') }}</span><b>→</b></button>
+        </div>
+        <div class="publish-note"><span>{{ localeStore.ll('After submission', '提交后') }}</span><p>{{ localeStore.ll('The system runs a content check and routes the asset to automated approval or human review.', '系统会执行内容安全检测，并根据风险结果进入自动通过或人工复核。') }}</p></div>
+      </aside>
+    </section>
+
+    <CorpPicture ref="imageCropperRef" :imageUrl="picture?.url" :picture="picture" :spaceId="spaceId" :space="space" :editable="canEditPicture" :onSuccess="onCropSuccess" />
+    <AiOutPicture ref="imageOutPictureRef" :picture="picture" :on-success="onImageOutSuccess" />
+
+    <a-modal v-model:open="recognizeModalOpen" title="AI 识别结果" ok-text="采用识别结果" cancel-text="保留原内容" @ok="applyRecognition">
+      <a-alert v-if="hasHandwrittenContent" type="warning" show-icon message="采用后会覆盖已有简介或标签，你可以先在下方调整候选结果。" style="margin-bottom:16px" />
+      <a-form layout="vertical"><a-form-item label="简介"><a-textarea v-model:value="recognizeForm.description" :rows="4" /></a-form-item><a-form-item label="候选标签"><a-select v-model:value="recognizeForm.tags" mode="tags" placeholder="可删除或补充标签" /></a-form-item></a-form>
     </a-modal>
   </div>
 </template>
 
+
 <script setup lang="ts">
 import PictureUpload from '@/components/PictureUpload.vue'
+import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import { computed, h, onMounted, reactive, ref } from 'vue'
 // 正确导入语句应为：
 import { useRoute, useRouter } from 'vue-router'
@@ -132,6 +98,8 @@ import CorpPicture from '@/components/CorpPicture.vue'
 import { EditOutlined } from '@ant-design/icons-vue'
 import AiOutPicture from "@/components/AiOutPicture.vue";
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
+import { useLocaleStore } from '@/stores/useLocaleStore'
+import { formatSize } from '@/util'
 // 上传方式
 const uploadType = ref<string>('file')
 
@@ -139,6 +107,7 @@ const uploadType = ref<string>('file')
 const route = useRoute()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
+const localeStore = useLocaleStore()
 // 空间 id
 const spaceId = computed<string | undefined>(() => {
   const querySpaceId = route.query?.spaceId
@@ -161,6 +130,15 @@ const picture = ref<API.PictureVO>()
  * 空间信息
  */
 const space = ref<API.SpaceVO>()
+const pictureStatus = computed(() => {
+  if (!picture.value) return ''
+  if (picture.value.isDraft === 1) return '草稿'
+  if (picture.value.reviewStatus === 3) return '退回修改'
+  if (picture.value.reviewStatus === 2) return '审核未通过'
+  if (picture.value.reviewStatus === 1) return '已发布'
+  return '待审核'
+})
+
 const saving = ref(false)
 const recognizing = ref(false)
 const recognizeModalOpen = ref(false)
@@ -397,30 +375,5 @@ onMounted(() => {
 </script>
 
 <style scoped>
-
-#addPicturePage {
-  background: linear-gradient(145deg, #e0f2f1 0%, #b2dfdb 100%) url('data:image/svg+xml;utf8,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="none" stroke="%23b2dfdb" stroke-width="2" stroke-dasharray="4 6" /></svg>');
-  border: 2px solid #8ab7b5;
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(42,121,121,0.15);
-  padding: 24px 32px;
-}
-
-h2 {
-  font-family: '华文篆书', 'ZCOOL XiaoWei', serif;
-  background: linear-gradient(to right, #2a7979, #3a9e8d);
-  -webkit-background-clip: text;
-  color: transparent;
-  text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
-}
-
-.recognize-hint {
-  color: #7d899c;
-  font-size: 12px;
-}
-
-#addPicturePage {
-  max-width: 720px;
-  margin: 0 auto;
-}
+.target-space-link{display:inline-flex;padding-bottom:5px;color:var(--ty-ink);font-size:10px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.upload-workbench{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.65fr);gap:70px;padding-top:52px}.upload-intro{display:grid;grid-template-columns:52px minmax(0,1fr);gap:18px}.big-index{color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:11px;font-style:italic}.upload-intro h2{margin:13px 0 8px;font-size:38px;font-weight:500;letter-spacing:-.05em}.upload-intro p{max-width:540px;margin:0;color:var(--ty-muted);font-size:12px;line-height:1.8}.upload-method{grid-column:1;margin-top:36px}.method-tabs{display:flex;gap:24px;padding-bottom:14px;border-bottom:1px solid var(--ty-line-strong)}.method-tabs button{padding:0 0 5px;color:var(--ty-muted);font-size:10px;font-weight:700;border:0;border-bottom:1px solid transparent;background:transparent;cursor:pointer}.method-tabs button.active{color:var(--ty-ink);border-color:var(--ty-ink)}.upload-stage{min-height:360px;padding:22px;margin-top:14px;border:1px solid var(--ty-line);background:var(--ty-surface)}.upload-stage :deep(.ant-upload){width:100%!important;height:310px!important;border:1px dashed var(--ty-line-strong)!important;background:transparent!important}.upload-stage :deep(.ant-upload img){max-height:280px;object-fit:contain}.upload-guidance{display:flex;justify-content:space-between;gap:16px;padding-top:11px;color:var(--ty-muted);font-size:8px;letter-spacing:.08em;text-transform:uppercase}.upload-side-notes{grid-column:2;grid-row:1/3;align-self:start;padding:24px;border:1px solid var(--ty-line);background:var(--ty-surface)}.upload-side-notes>div{padding:18px 0;border-bottom:1px solid var(--ty-line)}.upload-side-notes>div:last-child{border-bottom:0}.upload-side-notes span{color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:9px;font-style:italic}.upload-side-notes strong{display:block;margin-top:10px;font-size:14px;font-weight:600}.upload-side-notes p{margin:6px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.7}.editor-workbench{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,.75fr);gap:clamp(36px,5vw,76px);padding-top:44px}.preview-topline{display:flex;justify-content:space-between;gap:20px;padding-bottom:12px;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.08em}.preview-topline div{display:flex;gap:16px}.preview-topline button{padding:0;color:var(--ty-muted);font-size:9px;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.preview-surface{position:relative;display:grid;min-height:600px;background:#dedad2;place-items:center}.preview-surface img{display:block;width:100%;max-height:76vh;object-fit:contain}.preview-code{position:absolute;right:14px;bottom:13px;color:rgba(17,17,15,.42);font-size:8px;letter-spacing:.12em}.preview-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--ty-line);border-left:1px solid var(--ty-line)}.preview-facts>div{padding:12px;border-right:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line)}.preview-facts span,.review-message span,.publish-note span{color:var(--ty-muted-light);font-size:8px;font-weight:700;letter-spacing:.12em}.preview-facts strong{display:block;overflow:hidden;margin-top:5px;font-size:10px;font-weight:500;text-overflow:ellipsis;white-space:nowrap}.metadata-panel{align-self:start;padding-top:20px}.panel-heading{display:flex;justify-content:space-between;gap:20px;padding-bottom:22px;border-bottom:1px solid var(--ty-line-strong)}.panel-heading h2{margin:12px 0 0;font-size:38px;font-weight:500;letter-spacing:-.05em}.panel-index{color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:10px;font-style:italic}.ai-action-row{padding:20px 0;border-bottom:1px solid var(--ty-line)}.ai-action-row>button{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px;color:var(--ty-ink);font-size:10px;font-weight:700;border:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.ai-action-row small{display:block;margin-top:8px;color:var(--ty-muted);font-size:9px}.metadata-panel :deep(.ant-form){margin-top:24px}.metadata-panel :deep(.ant-form-item){margin-bottom:20px}.metadata-panel :deep(.ant-input),.metadata-panel :deep(.ant-input-affix-wrapper),.metadata-panel :deep(.ant-input-textarea textarea),.metadata-panel :deep(.ant-select-selector){border:0!important;border-bottom:1px solid var(--ty-line-strong)!important;border-radius:0!important;background:transparent!important}.metadata-panel :deep(.ant-input:focus){border-bottom-color:var(--ty-ink)!important}.form-row{display:grid;grid-template-columns:1fr 1.2fr;gap:16px}.review-message{padding:16px;margin-top:4px;border:1px solid var(--ty-line);background:var(--ty-surface-muted)}.review-message p{margin:7px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.7}.publish-actions{display:grid;grid-template-columns:.72fr 1.28fr;gap:8px;margin-top:28px}.publish-actions button{height:50px;font-size:10px;font-weight:700;cursor:pointer}.draft-button{color:var(--ty-ink);border:1px solid var(--ty-line-strong);background:transparent}.submit-button{display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:var(--ty-surface);border:1px solid var(--ty-ink);background:var(--ty-ink)}.submit-button b{font-size:18px;font-weight:400}.publish-note{margin-top:18px;padding-top:14px;border-top:1px solid var(--ty-line)}.publish-note p{margin:7px 0 0;color:var(--ty-muted);font-size:9px;line-height:1.7}@media(max-width:980px){.upload-workbench,.editor-workbench{grid-template-columns:1fr;gap:42px}.upload-side-notes{grid-column:auto;grid-row:auto}.preview-surface{min-height:420px}}@media(max-width:600px){.upload-guidance{flex-direction:column;gap:5px}.form-row{grid-template-columns:1fr}.preview-facts{grid-template-columns:1fr}.publish-actions{grid-template-columns:1fr}.metadata-panel h2{font-size:32px}}
 </style>

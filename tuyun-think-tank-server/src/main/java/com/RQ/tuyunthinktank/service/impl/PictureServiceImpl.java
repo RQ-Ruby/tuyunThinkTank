@@ -27,6 +27,7 @@ import com.RQ.tuyunthinktank.model.entity.PictureSubmission;
 import com.RQ.tuyunthinktank.model.entity.Space;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.PictureReviewStatusEnum;
+import com.RQ.tuyunthinktank.model.vo.PictureTagCategory;
 import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
@@ -457,6 +458,52 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return queryWrapper;
     }
 
+    @Override
+    public PictureTagCategory getPictureTagCategory() {
+        List<Picture> pictures = list(new QueryWrapper<Picture>()
+                .select("category", "tags")
+                .eq("isDelete", 0));
+        Map<String, Integer> categoryCounts = new HashMap<>();
+        Map<String, Integer> tagCounts = new HashMap<>();
+        for (Picture picture : pictures) {
+            if (StrUtil.isNotBlank(picture.getCategory())) {
+                categoryCounts.merge(picture.getCategory().trim(), 1, Integer::sum);
+            }
+            if (StrUtil.isBlank(picture.getTags())) {
+                continue;
+            }
+            try {
+                List<String> tags = JSONUtil.toList(picture.getTags(), String.class);
+                for (String tag : tags) {
+                    if (StrUtil.isNotBlank(tag)) {
+                        tagCounts.merge(tag.trim(), 1, Integer::sum);
+                    }
+                }
+            } catch (Exception ignored) {
+                // 单个历史脏标签不阻断筛选选项聚合。
+            }
+        }
+        List<String> categories = categoryCounts.entrySet().stream()
+                .sorted((left, right) -> {
+                    int countCompare = Integer.compare(right.getValue(), left.getValue());
+                    return countCompare == 0 ? left.getKey().compareTo(right.getKey()) : countCompare;
+                })
+                .limit(12)
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+        List<String> tags = tagCounts.entrySet().stream()
+                .sorted((left, right) -> {
+                    int countCompare = Integer.compare(right.getValue(), left.getValue());
+                    return countCompare == 0 ? left.getKey().compareTo(right.getKey()) : countCompare;
+                })
+                .limit(18)
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toList());
+        PictureTagCategory result = new PictureTagCategory();
+        result.setCategoryList(categories);
+        result.setTagList(tags);
+        return result;
+    }
     /**
      * @description 对象转封装类, 只对单条数据进行脱敏
      * @author RQ

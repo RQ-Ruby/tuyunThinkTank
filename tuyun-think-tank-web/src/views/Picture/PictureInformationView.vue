@@ -1,660 +1,210 @@
 <template>
-  <div id="PictureInformationView">
-    <a-row :gutter="[24, 24]">
-      <a-col :sm="24" :md="16" :xl="18">
-        <a-card :bordered="false" class="preview-card">
-          <div class="image-wrapper">
-            <a-image
-              :src="picture.url"
-              :preview="true"
-              class="preview-image"
-            />
-          </div>
-        </a-card>
-      </a-col>
-      <a-col :sm="24" :md="8" :xl="6">
-        <a-card title="图片信息" class="info-card">
-          <a-descriptions :column="1" class="descriptions">
-            <a-descriptions-item label="作者">
-              <a-space>
-                <a-avatar :size="24" :src="picture.user?.userAvatar" />
-                <div>{{ picture.user?.userName }}</div>
-              </a-space>
-            </a-descriptions-item>
-            <a-descriptions-item label="名称">
-              {{ picture.name ?? '未命名' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="简介">
-              {{ picture.introduction ?? '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="分类">
-              {{ picture.category ?? '默认' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="标签">
-              <a-tag
-                v-for="tag in picture.tags"
-                :key="tag"
-                class="tag-link"
-                @click="goTagExplore(tag)"
-              >
-                {{ tag }}
-              </a-tag>
-            </a-descriptions-item>
-            <a-descriptions-item label="格式">
-              {{ picture.picFormat ?? '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="宽度">
-              {{ picture.picWidth ?? '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="高度">
-              {{ picture.picHeight ?? '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="宽高比">
-              {{ picture.picScale ?? '-' }}
-            </a-descriptions-item>
-            <a-descriptions-item label="大小">
-              {{ formatSize(picture.picSize) }}
-            </a-descriptions-item>
-            <a-descriptions-item label="状态">
-              <a-tag v-if="picture.isDraft === 1" color="orange">草稿</a-tag>
-              <a-tag v-else-if="picture.reviewStatus === 0" color="orange">待审核</a-tag>
-              <a-tag v-else-if="picture.reviewStatus === 1" color="green">已通过</a-tag>
-              <a-tag v-else-if="picture.reviewStatus === 2" color="red">已拒绝</a-tag>
-              <a-tag v-else-if="picture.reviewStatus === 3" color="volcano">退回修改</a-tag>
-              <span v-else>-</span>
-            </a-descriptions-item>
-            <a-descriptions-item v-if="picture.reviewMessage" label="审核意见">
-              {{ picture.reviewMessage }}
-            </a-descriptions-item>
-          </a-descriptions>
+  <div class="asset-page">
+    <div class="asset-topbar ty-container">
+      <router-link to="/">← 返回图库</router-link>
+      <span>{{ picture.picFormat?.toUpperCase() || 'IMAGE' }} / TY-{{ String(picture.id || id).slice(-6) }}</span>
+    </div>
 
-          <a-space wrap class="action-buttons">
-            <a-button type="primary" @click="doDownload" class="action-btn">
-              <template #icon><DownloadOutlined class="btn-icon" /></template>
-              下载
-            </a-button>
-            <a-button
-              :class="['action-btn', 'favorite-btn', { 'is-favorite': isFavorite }]"
-              :title="isFavorite ? '取消收藏' : '收藏图片'"
-              @click="toggleFavorite"
-            >
-              <template #icon><HeartOutlined v-if="!isFavorite" class="btn-icon" /><HeartFilled v-else class="btn-icon" /></template>
-              {{ isFavorite ? '已收藏' : '收藏' }}
-            </a-button>
-            <a-button v-if="canEdit" @click="doEdit" class="action-btn">
-              <template #icon><EditOutlined class="btn-icon" /></template>
-              编辑
-            </a-button>
-            <a-button v-if="canEdit" danger @click="doDelete" class="action-btn">
-              <template #icon><DeleteOutlined class="btn-icon" /></template>
-              删除
-            </a-button>
-            <a-button
-              v-if="isAdmin"
-              href="/admin/pictureManage"
-              target="_blank"
-              class="action-btn">
-              前往审核管理
-            </a-button>
-          </a-space>
-        </a-card>
-      </a-col>
-    </a-row>
-
-    <section class="recommend-section">
-      <div class="recommend-heading">
-        <div>
-          <span class="recommend-kicker">主题推荐</span>
-          <h3>主题相关</h3>
-          <p>根据共同标签与分类发现同主题作品，点击卡片可进入详情。</p>
+    <section class="asset-stage ty-container">
+      <div class="asset-image-panel">
+        <div v-if="picture.url" class="asset-image-frame">
+          <a-image :src="picture.url" :preview="true" />
+          <span class="image-index">TY / ASSET / {{ String(picture.id || id).slice(-6) }}</span>
         </div>
-        <a-button type="link" @click="loadRecommendations">刷新推荐</a-button>
+        <div v-else class="asset-loading-block"><span>LOADING VISUAL</span></div>
       </div>
-      <a-spin :spinning="relatedLoading">
-        <div v-if="relatedRecommendations.length" class="recommend-rail">
-          <a-card
-            v-for="item in relatedRecommendations"
-            :key="item.picture?.id"
-            :bordered="false"
-            hoverable
-            class="related-card"
-            @click="openRecommendation(item)"
-          >
-            <img
-              :src="item.picture?.thumbnailUrl ?? item.picture?.url"
-              :alt="item.picture?.name ?? '主题相关图片'"
-              class="related-image"
-              loading="lazy"
-            />
-            <div class="related-copy">
-              <strong>{{ item.picture?.name ?? '相关作品' }}</strong>
-              <span>{{ getRecommendationReason(item) }}</span>
-            </div>
-          </a-card>
+
+      <aside class="asset-info">
+        <div class="asset-status-row"><span class="ty-kicker">Asset record</span><span class="asset-state">{{ localeStore.entity(statusText) }}</span></div>
+        <h1>{{ localeStore.entity(picture.name) || localeStore.ll('Untitled asset', '未命名素材') }}</h1>
+        <div class="author-row">
+          <img :src="picture.user?.userAvatar" alt="" />
+          <div><strong>{{ picture.user?.userName || '图云创作者' }}</strong><span>{{ picture.category || '未分类' }}</span></div>
         </div>
-        <a-empty v-else-if="!relatedLoading" description="暂时没有主题相关作品" />
-      </a-spin>
+        <p class="asset-description">{{ picture.introduction || '这张视觉素材还没有补充简介。' }}</p>
+
+        <div class="asset-actions">
+          <button class="primary-action" @click="doDownload">{{ localeStore.ll('Download original', '下载原图') }} <span>↓</span></button>
+          <button class="secondary-action" :class="{ active: isFavorite }" @click="toggleFavorite">{{ isFavorite ? localeStore.ll('Saved', '已收藏') : localeStore.ll('Save', '收藏') }} <span>{{ isFavorite ? '●' : '○' }}</span></button>
+          <button class="secondary-action" @click="doShare">{{ localeStore.ll('Share', '分享') }} <span>↗</span></button>
+        </div>
+
+        <div class="asset-meta-grid">
+          <div><span>{{ localeStore.ll('Dimensions', '尺寸') }}</span><strong>{{ picture.picWidth || '—' }} × {{ picture.picHeight || '—' }}</strong></div>
+          <div><span>{{ localeStore.ll('Ratio', '比例') }}</span><strong>{{ formatScale(picture.picScale) }}</strong></div>
+          <div><span>{{ localeStore.ll('File size', '文件大小') }}</span><strong>{{ formatSize(picture.picSize) }}</strong></div>
+          <div><span>{{ localeStore.ll('Format', '格式') }}</span><strong>{{ picture.picFormat?.toUpperCase() || '—' }}</strong></div>
+        </div>
+
+        <div class="tag-block">
+          <span class="meta-label">TAGS</span>
+          <div class="tag-list"><button v-for="tag in picture.tags || []" :key="tag" @click="goTagExplore(tag)">#{{ localeStore.entity(tag) }}</button></div>
+        </div>
+
+        <div v-if="picture.reviewMessage || picture.reviewStatus !== undefined" class="review-note">
+          <span class="meta-label">REVIEW NOTE</span>
+          <p>{{ picture.reviewMessage || '当前素材状态已记录在审核链路中。' }}</p>
+        </div>
+
+        <div class="asset-secondary-actions">
+          <button v-if="canEdit" @click="doEdit">{{ localeStore.ll('Edit asset', '编辑素材') }}</button>
+          <button v-if="canEdit" @click="openAgentForPicture">{{ localeStore.ll('Ask the curator', '请助手分析') }}</button>
+          <a-popconfirm v-if="canEdit" title="确定删除这张素材？" description="删除后将无法从当前空间恢复。" @confirm="doDelete">
+            <button class="danger-text">{{ localeStore.ll('Delete asset', '删除素材') }}</button>
+          </a-popconfirm>
+          <router-link v-if="isAdmin" to="/admin/pictureManage">{{ localeStore.ll('Open review centre', '进入审核中心') }} ↗</router-link>
+        </div>
+      </aside>
     </section>
 
-    <section class="recommend-section">
-      <div class="recommend-heading">
-        <div>
-          <span class="recommend-kicker">画面相似</span>
-          <h3>画面相似</h3>
-          <p>使用当前图片的画面特征查找视觉上接近的作品。</p>
-        </div>
-        <a-button type="link" @click="loadSimilarPictures">刷新相似图</a-button>
+    <section v-if="relatedRecommendations.length" class="asset-related ty-container">
+      <div class="related-head"><div><span class="ty-kicker">Graph recommendation</span><h2>{{ localeStore.ll('Related Themes', '同主题作品') }}</h2></div><button @click="loadRecommendations">{{ localeStore.ll('Refresh', '刷新') }} ↗</button></div>
+      <div class="related-grid">
+        <button v-for="item in relatedRecommendations" :key="item.picture?.id" class="related-card" @click="openRecommendation(item)">
+          <img :src="item.picture?.thumbnailUrl || item.picture?.url" alt="" />
+          <strong>{{ localeStore.entity(item.picture?.name) }}</strong><span>{{ getRecommendationReason(item) }}</span>
+        </button>
       </div>
-      <a-spin :spinning="similarLoading">
-        <div v-if="similarPictures.length" class="recommend-rail">
-          <a-card
-            v-for="item in similarPictures"
-            :key="item.picture?.id"
-            :bordered="false"
-            hoverable
-            class="related-card"
-            @click="openSimilarPicture(item)"
-          >
-            <img
-              :src="item.picture?.thumbnailUrl ?? item.picture?.url"
-              :alt="item.picture?.name ?? '相似图片'"
-              class="related-image"
-              loading="lazy"
-            />
-            <div class="related-copy">
-              <strong>{{ item.picture?.name ?? '相似作品' }}</strong>
-              <span>{{ getMatchReason(item) }}</span>
-            </div>
-          </a-card>
-        </div>
-        <a-empty v-else-if="!similarLoading" description="暂时没有相似画面" />
-      </a-spin>
     </section>
+
+    <section v-if="similarPictures.length" class="asset-related ty-container">
+      <div class="related-head"><div><span class="ty-kicker">Pixel similarity</span><h2>{{ localeStore.ll('Similar Images', '画面相似') }}</h2></div><button @click="loadSimilarPictures">{{ localeStore.ll('Refresh', '刷新') }} ↗</button></div>
+      <div class="related-grid">
+        <button v-for="item in similarPictures" :key="item.picture?.id" class="related-card" @click="openSimilarPicture(item)">
+          <img :src="item.picture?.thumbnailUrl || item.picture?.url" alt="" />
+          <strong>{{ localeStore.entity(item.picture?.name) }}</strong><span>{{ getMatchReason(item) }}</span>
+        </button>
+      </div>
+    </section>
+
+    <ShareModal ref="shareModalRef" :link="shareLink" />
   </div>
 </template>
 
-
-
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import {
-  deletePictureUsingPost,
-  getGraphRecommendationsUsingGet,
-  getPictureVoByIdUsingGet,
-  searchSimilarByIdUsingPost,
-} from '@/api/pictureController'
-import { addFavoriteUsingPost, removeFavoriteUsingPost, checkFavoriteUsingGet } from '@/api/pictureFavoriteController'
 import { message } from 'ant-design-vue'
-import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { useRouter } from 'vue-router'
-import { downloadImage, formatSize } from '@/util'
 import { DeleteOutlined, DownloadOutlined, EditOutlined, HeartFilled, HeartOutlined } from '@ant-design/icons-vue'
-/*图片下载  */
-const doDownload = () => {
-  downloadImage(picture.value.url)
-}
-//增管理员判断
+import ShareModal from '@/components/ShareModal.vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
+import { addFavoriteUsingPost, checkFavoriteUsingGet, removeFavoriteUsingPost } from '@/api/pictureFavoriteController'
+import { deletePictureUsingPost, getGraphRecommendationsUsingGet, getPictureVoByIdUsingGet, searchSimilarByIdUsingPost } from '@/api/pictureController'
+import { useAgentStore } from '@/stores/useAgentStore'
+import { useLoginUserStore } from '@/stores/useLoginUserStore'
+import { downloadImage, formatSize } from '@/util'
+
+interface Props { id: string | number }
+const props = defineProps<Props>()
 const router = useRouter()
-
-const isAdmin = computed(() => {
-  return loginUserStore.loginUser.userRole === 'admin'
-})
-
-/*判断是否具有编辑权限（基于权限列表）*/
+const localeStore = useLocaleStore()
 const loginUserStore = useLoginUserStore()
-// 是否具有编辑权限
-const canEdit = computed(() => {
-  const loginUser = loginUserStore.loginUser;
-  // 未登录不可编辑
-  if (!loginUser.id) {
-    return false
-  }
-  // 优先使用权限列表（团队空间 / 私有空间）
-  const permissionList = picture.value.permissionList ?? []
-  if (permissionList.length > 0) {
-    return permissionList.includes('picture:edit')
-  }
-  // 公共图库：仅本人或管理员可编辑
-  const user = picture.value.user || {}
-  return loginUser.id === user.id || loginUser.userRole === 'admin'
-})
-
-/* 编辑  */
-const doEdit = () => {
-  router.push('/add_picture?id=' + picture.value.id)
-}
-// 删除
-const doDelete = async () => {
-  const id = picture.value.id
-  if (!id) {
-    return
-  }
-  const res = await deletePictureUsingPost({ id })
-  if (res.data.code === 0) {
-    message.success('删除成功')
-  } else {
-    message.error('删除失败')
-  }
-}
-
-
-// 使用 Vue 3 的 defineProps 函数声明组件接收的属性
-const props = defineProps<{
-  id: string | number  // 声明一个名为 id 的 prop，支持字符串或数字类型
-}>()
+const agentStore = useAgentStore()
 const picture = ref<API.PictureVO>({})
 const relatedRecommendations = ref<API.GraphPictureMatchVO[]>([])
 const similarPictures = ref<API.PictureMatchVO[]>([])
-const relatedLoading = ref(false)
-const similarLoading = ref(false)
-
-// 收藏功能
 const isFavorite = ref(false)
+const shareLink = ref('')
+const shareModalRef = ref<{ openModal: () => void }>()
+const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
+const canEdit = computed(() => {
+  if (!loginUserStore.loginUser.id) return false
+  const permissions = picture.value.permissionList ?? []
+  if (permissions.length) return permissions.includes('picture:edit')
+  return loginUserStore.loginUser.id === picture.value.user?.id || isAdmin.value
+})
+const statusText = computed(() => {
+  if (picture.value.isDraft === 1) return '草稿'
+  if (picture.value.reviewStatus === 0) return '待审核'
+  if (picture.value.reviewStatus === 1) return '已发布'
+  if (picture.value.reviewStatus === 2) return '已拒绝'
+  if (picture.value.reviewStatus === 3) return '退回修改'
+  return '素材记录'
+})
+const formatScale = (value?: number) => (value ? Number(value).toFixed(2) : '—')
 
-// 检查是否已收藏
-const checkFavorite = async () => {
-  if (!loginUserStore.loginUser.id) {
-    isFavorite.value = false
-    return
-  }
-  try {
-    const res = await checkFavoriteUsingGet(props.id)
-    if (res.data.code === 0) {
-      isFavorite.value = res.data.data || false
-    }
-  } catch (error) {
-    console.error('检查收藏状态失败', error)
+const fetchPictureDetail = async () => {
+  const res = await getPictureVoByIdUsingGet({ id: props.id as any })
+  if (res.data.code === 0 && res.data.data) {
+    picture.value = res.data.data
+    shareLink.value = window.location.protocol + '//' + window.location.host + '/picture/' + picture.value.id
+  } else {
+    message.error('素材不存在或没有查看权限')
+    router.replace('/')
   }
 }
 
-// 切换收藏状态
+const checkFavorite = async () => {
+  if (!loginUserStore.loginUser.id) return
+  const res = await checkFavoriteUsingGet(props.id)
+  if (res.data.code === 0) isFavorite.value = Boolean(res.data.data)
+}
+
 const toggleFavorite = async () => {
   if (!loginUserStore.loginUser.id) {
-    message.warning('请先登录')
+    message.info('登录后才能收藏素材')
+    await router.push({ path: '/user/login', query: { redirect: '/picture/' + props.id } })
     return
   }
-
-  const pictureId = props.id
-
-  try {
-    if (isFavorite.value) {
-      // 取消收藏
-      const res = await removeFavoriteUsingPost(pictureId)
-      if (res.data.code === 0) {
-        message.success('已取消收藏')
-        isFavorite.value = false
-      } else {
-        message.error(res.data.message || '取消收藏失败')
-      }
-    } else {
-      // 添加收藏
-      const res = await addFavoriteUsingPost(pictureId)
-      if (res.data.code === 0) {
-        message.success('收藏成功')
-        isFavorite.value = true
-      } else {
-        message.error(res.data.message || '收藏失败')
-      }
-    }
-  } catch (error) {
-    message.error('操作失败')
-  }
+  const res = isFavorite.value ? await removeFavoriteUsingPost(props.id) : await addFavoriteUsingPost(props.id)
+  if (res.data.code === 0) {
+    isFavorite.value = !isFavorite.value
+    message.success(isFavorite.value ? '已加入收藏' : '已取消收藏')
+  } else message.error(res.data.message)
 }
 
-// 获取图片详情
-const fetchPictureDetail = async () => {
-  try {
-    const res = await getPictureVoByIdUsingGet({
-      id: props.id as any,
-    })
-    if (res.data.code === 0 && res.data.data) {
-      picture.value = res.data.data
-      return true
-    } else {
-      message.error('获取图片详情失败，' + res.data.message)
-      router.replace('/')
-      return false
-    }
-  } catch (e: any) {
-    message.error('获取图片详情失败：' + e.message)
-    router.replace('/')
-    return false
-  }
-}
-
-const normalizeSimilarRecords = (payload: any): API.PictureMatchVO[] => {
+const normalizeSimilar = (payload: any): API.PictureMatchVO[] => {
   const container = payload?.data ?? payload
-  const records = Array.isArray(container)
-    ? container
-    : container?.records ?? container?.list ?? []
-  return (Array.isArray(records) ? records : []).map((item: any) => {
-    if (item?.picture) return item as API.PictureMatchVO
-    if (item?.id) return { ...item, picture: item } as API.PictureMatchVO
-    return item as API.PictureMatchVO
-  })
+  const records = Array.isArray(container) ? container : container?.records ?? []
+  return (Array.isArray(records) ? records : []).map((item: any) => item?.picture ? item : { ...item, picture: item })
 }
-
 const loadRecommendations = async () => {
-  const pictureId = picture.value.id
-  if (!pictureId) return
-  relatedLoading.value = true
+  if (!picture.value.id) return
   try {
-    const res = await getGraphRecommendationsUsingGet({ pictureId, limit: 6 })
-    if (res.data.code === 0 && res.data.data) {
-      relatedRecommendations.value = res.data.data.records ?? []
-    } else {
-      relatedRecommendations.value = []
-    }
-  } catch (error) {
-    console.warn('[PictureInformationView] 主题推荐加载失败', error)
-    relatedRecommendations.value = []
-  } finally {
-    relatedLoading.value = false
-  }
+    const res = await getGraphRecommendationsUsingGet({ pictureId: picture.value.id, limit: 4 })
+    relatedRecommendations.value = res.data.code === 0 ? res.data.data?.records ?? [] : []
+  } catch { relatedRecommendations.value = [] }
 }
-
 const loadSimilarPictures = async () => {
-  const pictureId = picture.value.id
-  if (!pictureId) return
-  similarLoading.value = true
+  if (!picture.value.id) return
   try {
-    const res = await searchSimilarByIdUsingPost({ pictureId, limit: 6 })
-    if (res.data.code === 0 && res.data.data !== undefined) {
-      similarPictures.value = normalizeSimilarRecords(res.data.data)
-    } else {
-      similarPictures.value = []
-    }
-  } catch (error) {
-    console.warn('[PictureInformationView] 相似图片加载失败', error)
-    similarPictures.value = []
-  } finally {
-    similarLoading.value = false
-  }
+    const res = await searchSimilarByIdUsingPost({ pictureId: picture.value.id, limit: 4 })
+    similarPictures.value = res.data.code === 0 ? normalizeSimilar(res.data.data) : []
+  } catch { similarPictures.value = [] }
 }
-
 const getRecommendationReason = (item: API.GraphPictureMatchVO) => {
   const tags = item.sharedTags ?? []
   const categories = item.sharedCategories ?? []
-  const parts: string[] = []
-  if (tags.length) parts.push(`共同标签：${tags.join('、')}`)
-  if (categories.length) parts.push(`共同分类：${categories.join('、')}`)
-  return item.reason || parts.join(' · ') || '主题相关'
+  return item.reason || [tags.length ? '共同标签：' + tags.join('、') : '', categories.length ? '共同分类：' + categories.join('、') : ''].filter(Boolean).join(' · ') || '主题相关'
 }
-
 const getMatchReason = (item: API.PictureMatchVO) => {
   const score = item.score ?? item.similarity
-  const scoreText =
-    score === undefined || score === null
-      ? ''
-      : `相似度 ${Math.round(Number(score) <= 1 ? Number(score) * 100 : Number(score))}%`
-  const reason = item.matchReason || item.reason || item.highlight
-  return [scoreText, reason].filter(Boolean).join(' · ') || '画面相似'
+  const scoreText = score === undefined || score === null ? '' : '相似度 ' + Math.round(Number(score) <= 1 ? Number(score) * 100 : Number(score)) + '%'
+  return [scoreText, item.matchReason || item.reason || item.matchReason].filter(Boolean).join(' · ') || '画面相似'
+}
+const doDownload = () => downloadImage(picture.value.url)
+const doShare = () => shareModalRef.value?.openModal()
+const doEdit = () => router.push({ path: '/add_picture', query: { id: picture.value.id, spaceId: picture.value.spaceId } })
+const doDelete = async () => {
+  if (!picture.value.id) return
+  const res = await deletePictureUsingPost({ id: picture.value.id })
+  if (res.data.code === 0) { message.success('素材已删除'); router.replace('/') }
+  else message.error(res.data.message)
+}
+const openRecommendation = (item: API.GraphPictureMatchVO) => { if (item.picture?.id) router.push('/picture/' + item.picture.id) }
+const openSimilarPicture = (item: API.PictureMatchVO) => { if (item.picture?.id) router.push('/picture/' + item.picture.id) }
+const goTagExplore = (tag: string) => router.push({ path: '/tag-explore', query: { tags: tag } })
+const openAgentForPicture = () => {
+  agentStore.open()
+  agentStore.send('分析当前图片的视觉特征，并推荐同主题或相似素材。')
 }
 
-const openRecommendation = (item: API.GraphPictureMatchVO) => {
-  const id = item.picture?.id
-  if (id) router.push(`/picture/${id}`)
-}
-
-const openSimilarPicture = (item: API.PictureMatchVO) => {
-  const id = item.picture?.id
-  if (id) router.push(`/picture/${id}`)
-}
-
-const goTagExplore = (tag: string) => {
-  router.push({ path: '/tag-explore', query: { tags: tag } })
-}
 onMounted(async () => {
-  const visible = await fetchPictureDetail()
-  if (visible) {
-    await Promise.all([checkFavorite(), loadRecommendations(), loadSimilarPictures()])
-  }
+  await fetchPictureDetail()
+  await Promise.allSettled([checkFavorite(), loadRecommendations(), loadSimilarPictures()])
 })
-
 </script>
 
 <style scoped>
-#PictureInformationView {
-}
- .preview-card {
-   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-   border-radius: 12px;
- }
-
-.image-wrapper {
-  padding: 8px;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.05);
-}
-
-.preview-image {
-  max-height: 70vh;
-  border-radius: 4px;
-  object-fit: contain;
-  transition: transform 0.2s;
-}
-
-.info-card {
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-}
-
-.info-card :deep(.ant-card-head-title) {
-  font-size: 18px;
-  font-weight: 500;
-  position: relative;
-  padding-left: 12px;
-}
-
-.info-card :deep(.ant-card-head-title)::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 16px;
-  background: #1890ff;
-  border-radius: 2px;
-}
-
-.descriptions :deep(.ant-descriptions-item-label) {
-  color: #666;
-  min-width: 60px;
-}
-
-.descriptions :deep(.ant-descriptions-item-content) {
-  color: #333;
-}
-
-#PictureInformationView .action-buttons {
-  margin-top: 24px;
-  gap: 16px !important;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(10px);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  display: flex;
-  padding: 10px 12px;
-  font-size: 12px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.action-btn {
-  width: auto;
-  min-width: 82px;
-  height: 42px;
-  padding: 0 16px;
-  border-radius: 12px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
-.action-btn:hover {
-  transform: translateY(-3px) scale(1.05);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-.action-btn:active {
-  transform: translateY(0) scale(0.95);
-}
-
-.favorite-btn {
-  color: #ff4d4f;
-  border-color: #d9d9d9;
-  background: #fff;
-}
-
-.favorite-btn:hover {
-  color: #ff4d4f;
-  border-color: #ff4d4f;
-  background: rgba(255, 77, 79, 0.06);
-}
-
-.favorite-btn.is-favorite {
-  color: #ff4d4f;
-  border-color: #ff4d4f;
-  background: rgba(255, 77, 79, 0.1);
-}
-
-.favorite-btn.is-favorite:hover {
-  color: #ff4d4f;
-  background: rgba(255, 77, 79, 0.16);
-}
-
-.favorite-btn :deep(.anticon) {
-  display: inline-flex;
-}
-
-.btn-icon {
-  font-size: 20px;
-  margin-right: 0;
-}
-
-a-tag {
-  margin: 4px;
-}
-
-
-.action-btn.ant-btn-danger {
-  background: rgba(255, 77, 79, 0.1);
-}
-
-.recommend-section {
-  margin-top: 28px;
-  padding: 24px;
-  border: 1px solid rgba(65, 99, 153, 0.08);
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 10px 28px rgba(53, 78, 118, 0.06);
-}
-
-.recommend-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 18px;
-}
-
-.recommend-heading h3 {
-  margin: 0;
-  color: #24334d;
-  font-size: 23px;
-}
-
-.recommend-heading p {
-  margin: 7px 0 0;
-  color: #8a96a9;
-  font-size: 12px;
-}
-
-.recommend-kicker {
-  display: block;
-  margin-bottom: 6px;
-  color: #3577e8;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.8px;
-}
-
-.recommend-rail {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.related-card {
-  overflow: hidden;
-  border-radius: 16px;
-  background: #fbfcff;
-}
-
-.related-card :deep(.ant-card-body) {
-  padding: 0;
-}
-
-.related-image {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  background: #eef2f7;
-}
-
-.related-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  min-height: 86px;
-  padding: 13px;
-}
-
-.related-copy strong {
-  overflow: hidden;
-  color: #26344c;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.related-copy span {
-  display: -webkit-box;
-  overflow: hidden;
-  color: #7a879b;
-  font-size: 12px;
-  line-height: 1.55;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.tag-link {
-  cursor: pointer;
-}
-
-@media (max-width: 1100px) {
-  .recommend-rail {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 640px) {
-  .recommend-section {
-    padding: 18px;
-  }
-
-  .recommend-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .recommend-rail {
-    grid-template-columns: 1fr;
-  }
-}
+.asset-page{padding-top:calc(var(--ty-header-height) + 22px);padding-bottom:var(--ty-section-y)}.asset-topbar{display:flex;justify-content:space-between;gap:20px;padding:14px 0;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.asset-topbar a:hover{color:var(--ty-ink)}.asset-stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,.62fr);gap:clamp(34px,5vw,82px);align-items:start}.asset-image-panel{min-width:0}.asset-image-frame{position:relative;display:grid;min-height:62vh;background:#e5e5e5;place-items:center}.asset-image-frame :deep(.ant-image){width:100%}.asset-image-frame :deep(.ant-image-img){display:block;width:100%;max-height:78vh;object-fit:contain;background:#e5e5e5}.image-index{position:absolute;right:16px;bottom:14px;color:rgba(17,17,15,.4);font-size:8px;letter-spacing:.12em}.asset-loading-block{display:grid;min-height:62vh;background:linear-gradient(120deg,#dedad2,#f7f7f7,#dedad2);place-items:center}.asset-loading-block span{color:var(--ty-muted);font-size:9px;letter-spacing:.16em}.asset-info{position:sticky;top:calc(var(--ty-header-height) + 24px);padding-top:8px}.asset-status-row{display:flex;align-items:center;justify-content:space-between;gap:16px}.asset-state{padding:4px 8px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line)}.asset-info h1{margin:22px 0 24px;font-size:clamp(34px,2.8vw,52px);font-weight:500;letter-spacing:-.055em;line-height:1.02}.author-row{display:flex;align-items:center;gap:11px}.author-row img{width:30px;height:30px;border-radius:50%;object-fit:cover;filter:grayscale(.25)}.author-row div{display:flex;flex-direction:column}.author-row strong{font-size:11px;font-weight:600}.author-row span{color:var(--ty-muted);font-size:9px}.asset-description{max-width:420px;margin:22px 0 0;color:var(--ty-muted);font-size:13px;line-height:1.9}.asset-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}.asset-actions button{display:inline-flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;font-size:10px;font-weight:700;border:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.asset-actions .primary-action{flex:1;min-width:150px;color:var(--ty-surface);border-color:var(--ty-ink);background:var(--ty-ink)}.asset-actions .secondary-action:hover{border-color:var(--ty-ink)}.asset-actions .secondary-action.active{background:rgba(17,17,15,.04)}.asset-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:30px;border-top:1px solid var(--ty-line);border-left:1px solid var(--ty-line)}.asset-meta-grid>div{display:flex;flex-direction:column;padding:12px;border-right:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line)}.asset-meta-grid span,.meta-label{color:var(--ty-muted);font-size:8px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.asset-meta-grid strong{margin-top:5px;font-size:11px;font-weight:500}.tag-block,.review-note{margin-top:24px}.tag-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tag-list button{padding:3px 8px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line);background:transparent;cursor:pointer}.tag-list button:hover{color:var(--ty-ink);border-color:var(--ty-line-strong)}.review-note p{margin:9px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.7}.asset-secondary-actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:30px;padding-top:18px;border-top:1px solid var(--ty-line)}.asset-secondary-actions button,.asset-secondary-actions a{padding:0 0 3px;color:var(--ty-muted);font-size:9px;font-weight:700;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.asset-secondary-actions button:hover,.asset-secondary-actions a:hover{color:var(--ty-ink)}.asset-secondary-actions .danger-text{color:var(--ty-danger);border-color:rgba(127,63,56,.35)}.asset-related{margin-top:96px;padding-top:28px;border-top:1px solid var(--ty-line-strong)}.related-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}.related-head h2{margin:12px 0 0;font-size:clamp(30px,4vw,52px);font-weight:500;letter-spacing:-.05em}.related-head button{padding:0 0 4px;color:var(--ty-muted);font-size:9px;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.related-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}.related-card{display:flex;min-width:0;flex-direction:column;text-align:left;border:0;background:transparent;cursor:pointer}.related-card img{width:100%;aspect-ratio:4/3;object-fit:cover;filter:grayscale(.16);transition:transform .6s ease,filter .4s ease}.related-card:hover img{transform:scale(1.015);filter:grayscale(0)}.related-card strong{overflow:hidden;margin-top:9px;font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.related-card span{overflow:hidden;margin-top:3px;color:var(--ty-muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}@media(max-width:1000px){.asset-stage{grid-template-columns:1fr}.asset-info{position:static}.related-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.asset-image-frame{min-height:44vh}.asset-info h1{font-size:42px}.related-grid{grid-template-columns:1fr}.asset-related{margin-top:64px}}
 </style>

@@ -1,39 +1,26 @@
-#  tuyun-think-tank-web
+# 图云智库前端
 
-This template should help get you started developing with Vue 3 in Vite.
+Vue 3 + TypeScript + Vite + Ant Design Vue。完整项目说明、环境和启动顺序见仓库根目录 `README.md`。
 
-## Recommended IDE Setup
+## 开发
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
-
-## Type Support for `.vue` Imports in TS
-
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vite.dev/config/).
-
-## Project Setup
-
-```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
+```powershell
+npm ci
 npm run dev
 ```
 
-### Type-Check, Compile and Minify for Production
+默认 `http://localhost:5173`；端口被占用时使用 `npx vite --host=127.0.0.1 --port=5174 --strictPort`。
 
-```sh
+## 构建
+
+```powershell
 npm run build
 ```
 
-### Lint with [ESLint](https://eslint.org/)
+## 设计基线
 
-```sh
-npm run lint
-```
+- 默认英文，导航提供 `EN / 中文` 即时切换并持久化语言选择。
+- 中性灰阶纸面、黑灰文字和低饱和状态色，不使用米黄、蓝紫或高饱和渐变。
+- 公共图库采用大字号编辑设计与真实影像拼贴。
+- 管理后台使用统一的控制台标题、筛选带、平直表格和黑白状态标签。
+- Agent 采用右侧策展工作台抽屉，工具调用以中文动作摘要呈现。

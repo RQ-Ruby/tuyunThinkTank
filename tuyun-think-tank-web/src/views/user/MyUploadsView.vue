@@ -1,192 +1,189 @@
 <template>
-  <div id="myUploadsPage">
-    <a-card title="我的上传" :bordered="false">
-      <PictureList
-        :dataList="dataList"
-        :loading="loading"
-        :showStatus="true"
-        :showReviewActions="true"
-        @viewReview="viewReview"
-        @editPicture="editPicture"
-      />
-      <a-pagination
-        v-if="total > 0"
-        style="text-align: right; margin-top: 20px"
-        v-model:current="searchParams.current"
-        v-model:pageSize="searchParams.pageSize"
-        :total="total"
-        @change="onPageChange"
-      />
-      <a-empty v-if="!loading && dataList.length === 0" description="暂无上传图片" />
-    </a-card>
+  <div class="uploads-page ty-page ty-container">
+    <AccountNav />
+    <TyPageHeader
+      kicker="My contribution"
+      title="上传与审批"
+      description="查看你上传的素材、审核状态和每一次提交版本。退回后可直接修改并重新提交。"
+      :aside="localeStore.ll('Total ', '当前共 ') + total + localeStore.ll(' assets', ' 件素材')"
+    >
+      <template #aside><router-link class="new-upload-link" to="/add_picture">{{ localeStore.ll('Upload asset', '上传新素材') }} <span>↗</span></router-link></template>
+    </TyPageHeader>
 
-    <a-modal v-model:open="reviewModalOpen" title="审批进度" :footer="null" width="880">
-      <a-spin :spinning="reviewLoading">
-        <ReviewWorkflowTimeline :workflow="reviewWorkflow" :loading="reviewLoading" compact />
-        <a-button
-          v-if="reviewWorkflow?.syncStatus === 'FAILED'"
-          style="margin: 12px 0 18px"
-          :loading="syncingWorkflow"
-          @click="syncWorkflow"
-        >
-          重新同步流程
-        </a-button>
-        <a-divider orientation="left">提交版本</a-divider>
-        <a-empty v-if="!reviewLoading && reviewHistory.length === 0" description="暂无提交记录" />
-        <a-table
-          v-else
-          :columns="reviewColumns"
-          :data-source="reviewHistory"
-          :pagination="false"
-          row-key="id"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'version'">第 {{ record.version }} 次提交</template>
-            <template v-else-if="column.key === 'status'">
-              {{ PICTURE_SUBMISSION_STATUS_MAP[record.status ?? -1] ?? '未知' }}
-            </template>
-            <template v-else-if="column.key === 'reviewInfo'">
-              <div>{{ record.reviewerName || '-' }}</div>
-              <small>{{ record.reviewMessage || '-' }}</small>
-            </template>
-            <template v-else-if="column.key === 'riskInfo'">
-              {{ PICTURE_RISK_LEVEL_MAP[record.riskLevel ?? 'UNKNOWN'] }}
-              · {{ PICTURE_DETECTION_STATUS_MAP[record.detectionStatus ?? 0] }}
-            </template>
-          </template>
-        </a-table>
-      </a-spin>
-    </a-modal>
+    <TyMetricGrid class="upload-metrics" :items="metrics" />
+
+    <div class="upload-toolbar">
+      <div class="status-filters">
+        <button v-for="filter in filters" :key="filter.value" :class="{ active: activeFilter === filter.value }" @click="changeFilter(filter.value)">
+          {{ localeStore.entity(filter.label) }}<span v-if="filter.count !== undefined">{{ filter.count }}</span>
+        </button>
+      </div>
+      <div class="toolbar-meta"><span>{{ loading ? 'LOADING' : 'UPDATED NOW' }}</span><span>{{ localeStore.ll('Page', '第') }} {{ searchParams.current }}</span></div>
+    </div>
+
+    <PictureList
+      :data-list="dataList"
+      :loading="loading"
+      :show-status="true"
+      :show-review-actions="true"
+      @view-review="viewReview"
+      @edit-picture="editPicture"
+    />
+
+    <div v-if="total > pageSize" class="upload-pagination"><a-pagination :current="searchParams.current" :page-size="searchParams.pageSize" :total="total" :show-size-changer="false" @change="onPageChange" /></div>
+
+    <a-drawer v-model:open="reviewDrawerOpen" :title="localeStore.ll('Review progress', '审批进度')" :width="drawerWidth" :body-style="{ padding: 0 }" class="workflow-user-drawer">
+      <div class="workflow-drawer">
+        <div class="workflow-drawer-head">
+          <div><span class="ty-kicker">Review journey</span><h2>{{ selectedPictureName }}</h2></div>
+          <button @click="reviewDrawerOpen = false">{{ localeStore.ll('Close', '关闭') }} ×</button>
+        </div>
+        <a-spin :spinning="reviewLoading">
+          <ReviewWorkflowTimeline :workflow="reviewWorkflow" :loading="reviewLoading" />
+          <button v-if="reviewWorkflow?.syncStatus === 'FAILED'" class="sync-workflow" :disabled="syncingWorkflow" @click="syncWorkflow">{{ syncingWorkflow ? localeStore.ll('Syncing…', '同步中…') : localeStore.ll('Resync workflow', '重新同步流程') }}</button>
+          <div class="version-section">
+            <div class="version-head"><span class="ty-kicker">Submission versions</span><span>{{ reviewHistory.length }} VERSIONS</span></div>
+            <div v-for="item in reviewHistory" :key="item.id" class="version-row">
+              <span>V{{ item.version }}</span>
+              <div><strong>{{ localeStore.entity(PICTURE_SUBMISSION_STATUS_MAP[item.status ?? -1]) || localeStore.ll('Unknown status', '未知状态') }}</strong><small>{{ item.reviewMessage || localeStore.ll('No review note', '暂无审核意见') }}</small></div>
+              <small>{{ item.submittedAt ? dayjs(item.submittedAt).format('MM-DD HH:mm') : '—' }}</small>
+            </div>
+          </div>
+        </a-spin>
+        <div v-if="reviewWorkflow?.status === 'WAITING_RESUBMIT'" class="resubmit-strip">
+          <span>当前版本已被退回，请根据意见修改后重新提交。</span>
+          <button @click="editSelectedPicture">修改并重提 ↗</button>
+        </div>
+      </div>
+    </a-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-  listMyPictureVoByPageUsingPost,
-  listPictureSubmissionsUsingGet,
-} from '@/api/pictureController'
-import {
-  getPictureReviewWorkflowUsingGet,
-  syncPictureReviewWorkflowUsingPost,
-} from '@/api/reviewWorkflowController'
-import ReviewWorkflowTimeline from '@/components/review/ReviewWorkflowTimeline.vue'
 import { message } from 'ant-design-vue'
+import dayjs from 'dayjs'
+import AccountNav from '@/components/layout/AccountNav.vue'
+import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
+import TyMetricGrid from '@/components/common/TyMetricGrid.vue'
 import PictureList from '@/components/PictureList.vue'
+import ReviewWorkflowTimeline from '@/components/review/ReviewWorkflowTimeline.vue'
+import { listMyPictureVoByPageUsingPost, listPictureSubmissionsUsingGet } from '@/api/pictureController'
+import { getPictureReviewWorkflowUsingGet, syncPictureReviewWorkflowUsingPost } from '@/api/reviewWorkflowController'
+import { PICTURE_SUBMISSION_STATUS_MAP } from '@/constants/picyure'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
-import {
-  PICTURE_DETECTION_STATUS_MAP,
-  PICTURE_RISK_LEVEL_MAP,
-  PICTURE_SUBMISSION_STATUS_MAP,
-} from '@/constants/picyure'
 
-const loginUserStore = useLoginUserStore()
+type FilterValue = 'all' | 'draft' | 'reviewing' | 'returned' | 'rejected' | 'published'
 const router = useRouter()
+const loginUserStore = useLoginUserStore()
+const localeStore = useLocaleStore()
 const dataList = ref<API.PictureVO[]>([])
 const total = ref(0)
 const loading = ref(true)
-const reviewModalOpen = ref(false)
+const activeFilter = ref<FilterValue>('all')
+const counts = reactive<Record<FilterValue, number>>({ all: 0, draft: 0, reviewing: 0, returned: 0, rejected: 0, published: 0 })
+const reviewDrawerOpen = ref(false)
 const reviewLoading = ref(false)
 const reviewHistory = ref<API.PictureSubmissionVO[]>([])
 const reviewWorkflow = ref<API.PictureReviewWorkflowVO>()
 const selectedPictureId = ref<string | number>()
+const selectedPictureName = ref('')
 const syncingWorkflow = ref(false)
+const searchParams = reactive<API.PictureQueryRequest>({ current: 1, pageSize: 9, sortField: 'createTime', sortOrder: 'descend' })
+const pageSize = 9
+const drawerWidth = computed(() => (window.innerWidth < 720 ? '100%' : '820px'))
+const filters = computed(() => [
+  { label: '全部', value: 'all' as const, count: counts.all },
+  { label: '草稿', value: 'draft' as const, count: counts.draft },
+  { label: '审核中', value: 'reviewing' as const, count: counts.reviewing },
+  { label: '需修改', value: 'returned' as const, count: counts.returned },
+  { label: '已拒绝', value: 'rejected' as const, count: counts.rejected },
+  { label: '已发布', value: 'published' as const, count: counts.published },
+])
+const metrics = computed(() => [
+  { label: '总素材', value: counts.all, note: '个人全部上传' },
+  { label: '审核中', value: counts.reviewing, note: '等待人工复核' },
+  { label: '需处理', value: counts.returned, note: '退回或拒绝' },
+  { label: '已发布', value: counts.published, note: '进入公共图库' },
+])
 
-const reviewColumns = [
-  { title: '提交版本', key: 'version', width: 100 },
-  { title: '状态', key: 'status', width: 110 },
-  { title: '审核意见', key: 'reviewInfo', width: 280 },
-  { title: 'AI 检测', key: 'riskInfo', width: 150 },
-]
-
-const searchParams = reactive<API.PictureQueryRequest>({
-  current: 1,
-  pageSize: 12,
-  sortField: 'createTime',
-  sortOrder: 'descend',
-})
-
-const onPageChange = (page: number, pageSize: number) => {
-  searchParams.current = page
-  searchParams.pageSize = pageSize
-  fetchData()
+const applyFilter = (params: API.PictureQueryRequest) => {
+  if (activeFilter.value === 'draft') { params.isDraft = 1; params.reviewStatus = undefined }
+  else if (activeFilter.value === 'reviewing') { params.isDraft = 0; params.reviewStatus = 0 }
+  else if (activeFilter.value === 'returned') { params.isDraft = 0; params.reviewStatus = 3 }
+  else if (activeFilter.value === 'rejected') { params.isDraft = 0; params.reviewStatus = 2 }
+  else if (activeFilter.value === 'published') { params.isDraft = 0; params.reviewStatus = 1 }
+  else { params.isDraft = undefined; params.reviewStatus = undefined }
 }
 
 const fetchData = async () => {
-  if (!loginUserStore.loginUser.id) {
-    message.warning('请先登录')
-    loading.value = false
-    return
-  }
-
+  if (!loginUserStore.loginUser.id) return
   loading.value = true
-  const res = await listMyPictureVoByPageUsingPost(searchParams)
-  if (res.data.data) {
-    dataList.value = res.data.data.records ?? []
-    total.value = Number(res.data.data.total ?? 0)
-  } else {
-    message.error('获取数据失败，' + res.data.message)
-  }
-  loading.value = false
+  try {
+    const params: API.PictureQueryRequest = { ...searchParams }
+    applyFilter(params)
+    const res = await listMyPictureVoByPageUsingPost(params)
+    if (res.data.code === 0 && res.data.data) {
+      dataList.value = res.data.data.records ?? []
+      total.value = Number(res.data.data.total ?? 0)
+    }
+  } finally { loading.value = false }
 }
 
+const loadCounts = async () => {
+  const configs: Array<[FilterValue, API.PictureQueryRequest]> = [
+    ['all', {}],
+    ['draft', { isDraft: 1 }],
+    ['reviewing', { isDraft: 0, reviewStatus: 0 }],
+    ['returned', { isDraft: 0, reviewStatus: 3 }],
+    ['rejected', { isDraft: 0, reviewStatus: 2 }],
+    ['published', { isDraft: 0, reviewStatus: 1 }],
+  ]
+  const results = await Promise.allSettled(configs.map(([key, params]) => listMyPictureVoByPageUsingPost({ ...params, current: 1, pageSize: 1 })))
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled' && result.value.data.code === 0) counts[configs[index][0]] = Number(result.value.data.data?.total ?? 0)
+  })
+}
+
+const changeFilter = (value: FilterValue) => { activeFilter.value = value; searchParams.current = 1; fetchData() }
+const onPageChange = (page: number) => { searchParams.current = page; fetchData() }
+const editPicture = (picture: API.PictureVO) => router.push({ path: '/add_picture', query: { id: picture.id, spaceId: picture.spaceId } })
+
 const viewReview = async (picture: API.PictureVO) => {
-  reviewModalOpen.value = true
+  selectedPictureId.value = picture.id
+  selectedPictureName.value = picture.name || '未命名素材'
+  reviewDrawerOpen.value = true
   reviewLoading.value = true
   reviewHistory.value = []
   reviewWorkflow.value = undefined
-  selectedPictureId.value = picture.id
   try {
     const [historyRes, workflowRes] = await Promise.all([
       listPictureSubmissionsUsingGet({ pictureId: picture.id as string }),
       getPictureReviewWorkflowUsingGet({ pictureId: picture.id as string }),
     ])
-    if (historyRes.data.code === 0) {
-      reviewHistory.value = historyRes.data.data ?? []
-    } else {
-      message.error('获取审核意见失败：' + historyRes.data.message)
-    }
-    if (workflowRes.data.code === 0) {
-      reviewWorkflow.value = workflowRes.data.data
-    }
-  } catch {
-    message.error('获取审批进度失败')
-  } finally {
-    reviewLoading.value = false
-  }
+    if (historyRes.data.code === 0) reviewHistory.value = historyRes.data.data ?? []
+    if (workflowRes.data.code === 0) reviewWorkflow.value = workflowRes.data.data
+  } finally { reviewLoading.value = false }
 }
-
 const syncWorkflow = async () => {
   if (!selectedPictureId.value) return
   syncingWorkflow.value = true
   try {
     const res = await syncPictureReviewWorkflowUsingPost({ pictureId: selectedPictureId.value })
-    if (res.data.code === 0) {
-      reviewWorkflow.value = res.data.data
-      message.success('审批流程已同步')
-    } else {
-      message.error('同步失败：' + res.data.message)
-    }
-  } catch {
-    message.error('同步失败，请确认本地 Docker Flowable 已启动')
-  } finally {
-    syncingWorkflow.value = false
-  }
+    if (res.data.code === 0) { reviewWorkflow.value = res.data.data; message.success('审批流程已同步') }
+    else message.error(res.data.message)
+  } catch { message.error('暂时无法同步审批流程') }
+  finally { syncingWorkflow.value = false }
 }
+const editSelectedPicture = () => { if (selectedPictureId.value) router.push({ path: '/add_picture', query: { id: selectedPictureId.value } }) }
 
-const editPicture = (picture: API.PictureVO) => {
-  router.push(`/add_picture?id=${picture.id}`)
-}
-
-onMounted(() => {
-  fetchData()
+onMounted(async () => {
+  await Promise.allSettled([fetchData(), loadCounts()])
 })
 </script>
 
 <style scoped>
-#myUploadsPage {
-  padding: 24px;
-}
+.upload-metrics{margin-top:38px}.new-upload-link{display:inline-flex;gap:8px;padding-bottom:5px;color:var(--ty-ink);font-size:11px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.upload-toolbar{display:flex;justify-content:space-between;gap:30px;margin-top:46px;padding-bottom:16px;border-bottom:1px solid var(--ty-line-strong)}.status-filters{display:flex;flex-wrap:wrap;gap:22px}.status-filters button{padding:0 0 5px;color:var(--ty-muted);font-size:10px;font-weight:600;border:0;border-bottom:1px solid transparent;background:transparent;cursor:pointer}.status-filters button.active{color:var(--ty-ink);border-color:var(--ty-ink)}.status-filters span{margin-left:4px;color:var(--ty-muted-light);font-size:8px}.toolbar-meta{display:flex;gap:18px;color:var(--ty-muted);font-size:8px;letter-spacing:.1em}.uploads-page :deep(.gallery-grid){margin-top:28px}.upload-pagination{display:flex;justify-content:flex-end;margin-top:38px}.workflow-drawer{padding:28px 32px 40px}.workflow-drawer-head{display:flex;justify-content:space-between;gap:20px;padding-bottom:24px;border-bottom:1px solid var(--ty-line-strong)}.workflow-drawer-head h2{margin:12px 0 0;font-size:32px;font-weight:500;letter-spacing:-.05em}.workflow-drawer-head button{padding:0;color:var(--ty-muted);font-size:10px;border:0;background:transparent;cursor:pointer}.sync-workflow{margin-top:10px;padding:0 0 5px;color:var(--ty-danger);font-size:10px;font-weight:700;border:0;border-bottom:1px solid rgba(127,63,56,.35);background:transparent;cursor:pointer}.version-section{margin-top:26px;padding-top:20px;border-top:1px solid var(--ty-line)}.version-head{display:flex;justify-content:space-between;gap:20px;color:var(--ty-muted);font-size:9px}.version-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:start;padding:15px 0;border-bottom:1px solid var(--ty-line)}.version-row>span,.version-row>small{color:var(--ty-muted);font-family:var(--ty-font-serif);font-size:9px}.version-row div{display:flex;flex-direction:column}.version-row strong{font-size:11px;font-weight:600}.version-row small{margin-top:3px;color:var(--ty-muted);font-size:9px}.resubmit-strip{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:24px;padding:14px 0;border-top:1px solid var(--ty-line-strong);border-bottom:1px solid var(--ty-line)}.resubmit-strip span{color:var(--ty-muted);font-size:10px}.resubmit-strip button{padding:0 0 4px;color:var(--ty-ink);font-size:10px;font-weight:700;border:0;border-bottom:1px solid var(--ty-ink);background:transparent;cursor:pointer}@media(max-width:700px){.upload-toolbar{align-items:flex-start;flex-direction:column}.toolbar-meta{display:none}.workflow-drawer{padding:22px 18px}.resubmit-strip{align-items:flex-start;flex-direction:column}.version-row{grid-template-columns:34px minmax(0,1fr)}.version-row>small:last-child{display:none}}
 </style>

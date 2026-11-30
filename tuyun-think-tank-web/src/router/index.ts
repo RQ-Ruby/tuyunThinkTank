@@ -17,6 +17,8 @@ import TagExploreView from '@/views/TagExploreView.vue'
 import VectorManageView from '@/views/admin/VectorManageView.vue'
 import GraphManageView from '@/views/admin/GraphManageView.vue'
 import AgentManageView from '@/views/admin/AgentManageView.vue'
+import AdminHomeView from '@/views/admin/AdminHomeView.vue'
+import AboutView from '@/views/AboutView.vue'
 /**
  * 路由配置
  */
@@ -76,6 +78,12 @@ const router = createRouter({
     path: '/tag-explore',
     name: '标签探索',
     component: TagExploreView,
+  },
+  {
+    path: '/admin',
+    name: '管理概览',
+    component: AdminHomeView,
+    meta: { requiresAuth: true, requiresAdmin: true },
   },
   {
     path: '/admin/vectorManage',
@@ -154,7 +162,7 @@ const router = createRouter({
     {
       path: '/about',
       name: '关于',
-      component: HomeView,
+      component: AboutView,
     },
   ],
 })

@@ -1,296 +1,143 @@
 <template>
-  <div id="userProfileView">
-  <a-row justify="center">
-    <a-col :span="20" :md="16" :lg="12">
-      <a-card :bordered="false" class="profile-card">
-          <template #title>
-            <div class="card-title">
-              <span>个人中心</span>
-              <a-space>
-                <a-button type="primary" @click="openEdit" v-if="isLoggedIn">编辑资料</a-button>
-                <a-button v-else type="primary" href="/user/login">去登录</a-button>
-              </a-space>
-            </div>
-          </template>
+  <div class="profile-page ty-page ty-container">
+    <AccountNav />
+    <TyPageHeader
+      kicker="Account overview"
+      title="账户概览"
+      description="管理公开资料，查看最近上传、收藏与所属空间。所有个人工作内容都从同一个账户入口进入。"
+      :aside="localeStore.ll('Member since ', '成员自 ') + joinedAt"
+    />
 
-          <div v-if="isLoggedIn">
-            <a-row :gutter="24" align="middle">
-              <a-col :span="6">
-                <div class="avatar-wrapper">
-                  <a-avatar :src="profile.userAvatar" :size="96" />
-                </div>
-              </a-col>
-              <a-col :span="18">
-                <a-descriptions :column="1" size="middle">
-                  <a-descriptions-item label="用户名">{{ profile.userName }}</a-descriptions-item>
-                  <a-descriptions-item label="账号">
-                    <a-space>
-                      <span>{{ profile.userAccount }}</span>
-                      <a-tooltip title="复制后可发送给团队管理员，邀请你加入团队空间">
-                        <a-button size="small" @click="copyUserAccount">复制账号</a-button>
-                      </a-tooltip>
-                    </a-space>
-                  </a-descriptions-item>
-                  <a-descriptions-item label="身份">{{ roleLabel }}</a-descriptions-item>
-                  <a-descriptions-item label="简介">{{ profile.userProfile || '（空）' }}</a-descriptions-item>
-                  <a-descriptions-item label="创建时间">{{ formattedCreateTime }}</a-descriptions-item>
-                </a-descriptions>
-              </a-col>
-            </a-row>
+    <section class="profile-hero">
+      <div class="profile-avatar">
+        <img v-if="loginUser.userAvatar" :src="loginUser.userAvatar" alt="" />
+        <span v-else>{{ initial }}</span>
+      </div>
+      <div class="profile-copy">
+        <span class="ty-kicker">{{ loginUser.userRole === 'admin' ? 'Administrator' : 'Creator' }}</span>
+        <h2>{{ loginUser.userName || '未命名成员' }}</h2>
+        <p>{{ loginUser.userProfile || '还没有填写个人简介。' }}</p>
+      </div>
+      <div class="profile-account"><span>ACCOUNT</span><strong>{{ loginUser.userAccount }}</strong><small>{{ loginUser.userRole === 'admin' ? '可访问管理控制台' : '个人与团队协作权限' }}</small></div>
+    </section>
+
+    <TyMetricGrid class="profile-metrics" :items="metrics" />
+
+    <div class="profile-layout">
+      <section class="recent-panel">
+        <div class="section-title"><div><span class="ty-kicker">Recent uploads</span><h2>{{ localeStore.ll('Recent Uploads', '最近上传') }}</h2></div><router-link to="/my_uploads">{{ localeStore.ll('All uploads', '全部上传') }} ↗</router-link></div>
+        <div v-if="recentPictures.length" class="recent-list">
+          <router-link v-for="picture in recentPictures" :key="picture.id" :to="{ path: '/picture/' + picture.id }" class="recent-item">
+            <img :src="picture.thumbnailUrl || picture.url" alt="" />
+            <div><strong>{{ picture.name }}</strong><span>{{ picture.category || '未分类' }} · {{ pictureStatus(picture) }}</span></div>
+            <span>↗</span>
+          </router-link>
+        </div>
+        <TyEmptyState v-else title="还没有上传素材" description="从上传一张图片开始建立个人视觉档案。" />
+        <div class="space-preview">
+          <div class="section-title"><div><span class="ty-kicker">My spaces</span><h2>{{ localeStore.ll('Personal Spaces', '个人空间') }}</h2></div><router-link to="/my_space">{{ localeStore.ll('Workspace index', '空间索引') }} ↗</router-link></div>
+          <div class="space-links">
+            <router-link v-for="space in personalSpaces" :key="space.id" :to="{ path: '/space/' + space.id }"><span>{{ space.spaceName }}</span><small>{{ space.totalCount || 0 }} ASSETS</small></router-link>
+            <router-link v-if="!personalSpaces.length" to="/add_space"><span>创建个人空间</span><small>NEW ↗</small></router-link>
           </div>
+        </div>
+      </section>
 
-          <div v-else class="empty-info">
-            <a-empty description="请先登录后查看个人资料" />
-          </div>
-        </a-card>
-
-        <!-- 我的空间列表 -->
-        <div style="height: 16px" />
-        <a-card :bordered="false" class="profile-card">
-          <template #title>
-            <div class="card-title">
-              <span>我的空间</span>
-            </div>
-          </template>
-
-          <div v-if="isLoggedIn">
-            <a-list :data-source="mySpaces" :loading="spacesLoading" item-layout="horizontal">
-              <template #renderItem="{ item }">
-                <a-list-item>
-                  <a-list-item-meta
-                    :title="spaceTitle(item)"
-                    :description="`共 ${item.totalCount || 0} 张照片`"
-                  />
-                  <template #actions>
-                    <a-button type="link" :href="`/space/${item.id}`">进入空间</a-button>
-                  </template>
-                </a-list-item>
-              </template>
-            </a-list>
-            <div v-if="!spacesLoading && mySpaces.length === 0" class="empty-info">
-              <a-empty description="暂无空间">
-                <a-button type="primary" href="/add_space">去创建空间</a-button>
-              </a-empty>
-            </div>
-          </div>
-
-          <div v-else class="empty-info">
-            <a-empty description="请先登录后查看我的空间" />
-          </div>
-        </a-card>
-      </a-col>
-    </a-row>
-
-    <!-- 编辑资料弹窗 -->
-    <a-modal v-model:open="open" title="编辑个人资料" @ok="handleSave" @cancel="handleCancel">
-      <a-form :model="editForm" layout="vertical">
-        <a-form-item label="用户名">
-          <a-input v-model:value="editForm.userName" placeholder="请输入用户名" />
-        </a-form-item>
-        <a-form-item label="头像地址">
-          <a-input v-model:value="editForm.userAvatar" placeholder="请输入头像 URL" />
-        </a-form-item>
-        <a-form-item label="个人简介">
-          <a-textarea v-model:value="editForm.userProfile" rows="4" placeholder="请输入简介" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+      <section class="settings-panel">
+        <div class="section-title"><div><span class="ty-kicker">Public profile</span><h2>{{ localeStore.ll('Public Profile', '资料设置') }}</h2></div></div>
+        <a-form layout="vertical" :model="formState" @finish="saveProfile">
+          <a-form-item label="显示名称"><a-input v-model:value="formState.userName" placeholder="显示名称" /></a-form-item>
+          <a-form-item label="个人简介"><a-textarea v-model:value="formState.userProfile" :rows="4" placeholder="你关注什么类型的视觉内容？" /></a-form-item>
+          <a-form-item label="头像地址"><a-input v-model:value="formState.userAvatar" placeholder="https://..." /></a-form-item>
+          <button class="save-button" type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存资料' }} <span>→</span></button>
+        </a-form>
+        <div class="account-safety"><span>ACCOUNT SAFETY</span><p>账号、密码与角色不由资料页修改，避免普通用户通过资料接口改变权限。</p></div>
+      </section>
+    </div>
   </div>
-  
 </template>
 
-<script lang="ts" setup>
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
-import { useLoginUserStore } from '@/stores/useLoginUserStore'
-import { getLoginUserUsingGet, updateUserUsingPost } from '@/api/userController'
-import { listSpaceVoByPageUsingPost } from '@/api/spaceController'
 import dayjs from 'dayjs'
+import AccountNav from '@/components/layout/AccountNav.vue'
+import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import { useLocaleStore } from '@/stores/useLocaleStore'
+import TyMetricGrid from '@/components/common/TyMetricGrid.vue'
+import TyEmptyState from '@/components/common/TyEmptyState.vue'
+import { updateMyProfileUsingPost } from '@/api/userController'
+import { listMyPictureVoByPageUsingPost } from '@/api/pictureController'
+import { listMyFavoritePictureByPageUsingPost } from '@/api/pictureFavoriteController'
+import { listSpaceVoByPageUsingPost } from '@/api/spaceController'
+import { useLoginUserStore } from '@/stores/useLoginUserStore'
 
 const loginUserStore = useLoginUserStore()
+const localeStore = useLocaleStore()
+const loginUser = computed(() => loginUserStore.loginUser)
+const recentPictures = ref<API.PictureVO[]>([])
+const personalSpaces = ref<API.SpaceVO[]>([])
+const uploadCount = ref(0)
+const favoriteCount = ref(0)
+const saving = ref(false)
+const formState = reactive<API.UserProfileUpdateRequest>({ userName: '', userAvatar: '', userProfile: '' })
+const initial = computed(() => (loginUser.value.userName || loginUser.value.userAccount || 'U').slice(0, 1))
+const joinedAt = computed(() => (loginUser.value.createTime ? dayjs(loginUser.value.createTime).format('YYYY.MM') : '2026'))
+const metrics = computed(() => [
+  { label: '上传素材', value: uploadCount.value, note: '个人全部上传' },
+  { label: '收藏素材', value: favoriteCount.value, note: '已保存参考' },
+  { label: '个人空间', value: personalSpaces.value.length, note: '私有资产容器' },
+  { label: '账户角色', value: loginUser.value.userRole === 'admin' ? 'ADMIN' : 'USER', note: '访问范围' },
+])
 
-// 展示的资料
-const profile = reactive<API.LoginUserVO>({})
+const pictureStatus = (picture: API.PictureVO) => {
+  if (picture.isDraft === 1) return '草稿'
+  if (picture.reviewStatus === 1) return '已发布'
+  if (picture.reviewStatus === 0) return '审核中'
+  if (picture.reviewStatus === 2) return '已拒绝'
+  if (picture.reviewStatus === 3) return '需修改'
+  return '已记录'
+}
 
-// 是否已登录
-const isLoggedIn = computed(() => !!loginUserStore.loginUser?.id)
+const loadDashboard = async () => {
+  const userId = loginUser.value.id
+  if (!userId) return
+  const [uploadsRes, favoritesRes, spacesRes] = await Promise.allSettled([
+    listMyPictureVoByPageUsingPost({ current: 1, pageSize: 4, sortField: 'createTime', sortOrder: 'descend' }),
+    listMyFavoritePictureByPageUsingPost({ current: 1, pageSize: 1 }),
+    listSpaceVoByPageUsingPost({ userId, spaceType: 0, current: 1, pageSize: 20 }),
+  ])
+  if (uploadsRes.status === 'fulfilled' && uploadsRes.value.data.code === 0) {
+    recentPictures.value = uploadsRes.value.data.data?.records ?? []
+    uploadCount.value = Number(uploadsRes.value.data.data?.total ?? 0)
+  }
+  if (favoritesRes.status === 'fulfilled' && favoritesRes.value.data.code === 0) favoriteCount.value = Number(favoritesRes.value.data.data?.total ?? 0)
+  if (spacesRes.status === 'fulfilled' && spacesRes.value.data.code === 0) personalSpaces.value = spacesRes.value.data.data?.records ?? []
+}
 
-// 角色文案
-const roleLabel = computed(() => {
-  const role = profile.userRole
-  if (role === 'admin') return '管理员'
-  if (role === 'user') return '普通用户'
-  return '未设置'
-})
-
-// 创建时间格式化（YYYY年MM月DD日）
-const formattedCreateTime = computed(() => {
-  const t = profile.createTime
-  if (!t) return '—'
-  const d = dayjs(t)
-  return d.isValid() ? d.format('YYYY年MM月DD日') : '—'
-})
-
-// 我的空间列表
-const mySpaces = ref<API.SpaceVO[]>([])
-const spacesLoading = ref(false)
-const spaceTitle = (item: API.SpaceVO) => item.spaceName || `空间 #${item.id}`
-
-// 获取我的空间
-const fetchMySpaces = async () => {
-  if (!loginUserStore.loginUser?.id) return
-  spacesLoading.value = true
+const saveProfile = async () => {
+  saving.value = true
   try {
-    const res = await listSpaceVoByPageUsingPost({
-      userId: loginUserStore.loginUser.id,
-      current: 1,
-      pageSize: 10,
-      sortField: 'createTime',
-      sortOrder: 'descend',
-    })
-    if (res.data.code === 0 && res.data.data) {
-      mySpaces.value = res.data.data.records ?? []
-    } else {
-      message.error('获取空间失败：' + res.data.message)
-    }
-  } catch (e: any) {
-    message.error('获取空间失败：' + e.message)
-  } finally {
-    spacesLoading.value = false
-  }
+    const res = await updateMyProfileUsingPost(formState)
+    if (res.data.code === 0) {
+      await loginUserStore.fetchLoginUser()
+      message.success('个人资料已更新')
+    } else message.error(res.data.message)
+  } catch (error: any) {
+    message.error('保存失败：' + (error?.message || '请稍后重试'))
+  } finally { saving.value = false }
 }
 
-// 编辑弹窗
-const open = ref(false)
-const editForm = reactive<API.UserUpdateRequest>({
-  id: undefined,
-  userName: '',
-  userAvatar: '',
-  userProfile: '',
-})
-
-// 打开编辑弹窗
-const openEdit = () => {
-  if (!isLoggedIn.value) {
-    message.warning('请先登录')
-    return
-  }
-  editForm.id = loginUserStore.loginUser.id
-  editForm.userName = profile.userName || ''
-  editForm.userAvatar = profile.userAvatar || ''
-  editForm.userProfile = profile.userProfile || ''
-  open.value = true
-}
-
-// 保存资料
-const handleSave = async () => {
-  if (!editForm.id) {
-    message.error('用户信息缺失，无法保存')
-    return
-  }
-  const res = await updateUserUsingPost(editForm)
-  if (res.data.code === 0) {
-    message.success('资料更新成功')
-    open.value = false
-    // 更新本地展示与 store
-    profile.userName = editForm.userName
-    profile.userAvatar = editForm.userAvatar
-    profile.userProfile = editForm.userProfile
-    loginUserStore.setLoginUser({
-      ...loginUserStore.loginUser,
-      userName: editForm.userName,
-      userAvatar: editForm.userAvatar,
-      userProfile: editForm.userProfile,
-    })
-    // 重新拉取后端登录用户，确保最新
-    try {
-      const latest = await getLoginUserUsingGet()
-      if (latest.data.code === 0 && latest.data.data) {
-        Object.assign(profile, latest.data.data)
-        loginUserStore.setLoginUser(latest.data.data)
-      }
-    } catch {}
-  } else {
-    message.error('更新失败：' + res.data.message)
-  }
-}
-
-const handleCancel = () => {
-  open.value = false
-}
-
-// 复制我的账号
-const copyUserAccount = async () => {
-  const account = profile.userAccount
-  if (!account) {
-    message.warning('账号暂未加载')
-    return
-  }
-  const text = String(account)
-  try {
-    if (navigator?.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text)
-    } else {
-      // 兼容老浏览器 / 非 https
-      const input = document.createElement('textarea')
-      input.value = text
-      document.body.appendChild(input)
-      input.select()
-      document.execCommand('copy')
-      document.body.removeChild(input)
-    }
-    message.success('已复制账号')
-  } catch (e: any) {
-    message.error('复制失败：' + e.message)
-  }
-}
-
-// 初始化数据
 onMounted(async () => {
-  try {
-    await loginUserStore.fetchLoginUser()
-    Object.assign(profile, loginUserStore.loginUser)
-    // 获取我的空间列表
-    fetchMySpaces()
-  } catch (e) {
-    // 兜底再尝试拉取一次
-    const res = await getLoginUserUsingGet()
-    if (res.data.code === 0 && res.data.data) {
-      Object.assign(profile, res.data.data)
-      loginUserStore.setLoginUser(res.data.data)
-      // 获取我的空间列表
-      fetchMySpaces()
-    }
-  }
+  Object.assign(formState, {
+    userName: loginUser.value.userName,
+    userAvatar: loginUser.value.userAvatar,
+    userProfile: loginUser.value.userProfile,
+  })
+  await loadDashboard()
 })
 </script>
 
 <style scoped>
-#userProfileView {
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  min-height: calc(100vh - 64px);
-  padding: 24px;
-}
-
-.profile-card {
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
-}
-
-.card-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
-.avatar-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-:deep(.ant-descriptions-item-label) {
-  font-weight: 500;
-}
+.profile-hero{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(200px,280px);align-items:center;gap:28px;margin-top:42px;padding:32px 0;border-bottom:1px solid var(--ty-line-strong)}.profile-avatar{display:grid;width:84px;height:84px;overflow:hidden;color:var(--ty-surface);font-size:30px;border-radius:50%;background:var(--ty-ink);place-items:center}.profile-avatar img{width:100%;height:100%;object-fit:cover}.profile-copy h2{margin:12px 0 6px;font-size:36px;font-weight:500;letter-spacing:-.05em}.profile-copy p{max-width:620px;margin:0;color:var(--ty-muted);font-size:12px;line-height:1.8}.profile-account{display:flex;flex-direction:column;align-items:flex-end}.profile-account span,.account-safety span{color:var(--ty-muted-light);font-size:8px;font-weight:700;letter-spacing:.14em}.profile-account strong{margin-top:7px;font-size:15px;font-weight:500}.profile-account small{margin-top:4px;color:var(--ty-muted);font-size:9px}.profile-metrics{margin-top:42px}.profile-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,.85fr);gap:74px;margin-top:80px}.section-title{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding-bottom:18px;border-bottom:1px solid var(--ty-line-strong)}.section-title h2{margin:11px 0 0;font-size:30px;font-weight:500;letter-spacing:-.04em}.section-title a{color:var(--ty-muted);font-size:9px;font-weight:700}.recent-list{margin-top:18px}.recent-item{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--ty-line)}.recent-item img{width:72px;height:52px;object-fit:cover;filter:grayscale(.15)}.recent-item div{display:flex;min-width:0;flex-direction:column}.recent-item strong{overflow:hidden;font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.recent-item span{color:var(--ty-muted);font-size:9px}.space-preview{margin-top:54px}.space-links{display:flex;flex-direction:column;margin-top:10px}.space-links a{display:flex;justify-content:space-between;gap:15px;padding:13px 0;border-bottom:1px solid var(--ty-line);font-size:11px}.space-links small{color:var(--ty-muted);font-size:8px;letter-spacing:.1em}.settings-panel :deep(.ant-form){margin-top:26px}.settings-panel :deep(.ant-form-item){margin-bottom:22px}.settings-panel :deep(.ant-input),.settings-panel :deep(.ant-input-affix-wrapper),.settings-panel :deep(.ant-input-textarea textarea){border:0!important;border-bottom:1px solid var(--ty-line-strong)!important;border-radius:0!important;background:transparent!important}.save-button{display:flex;align-items:center;justify-content:space-between;width:100%;height:48px;padding:0 16px;color:var(--ty-surface);font-size:11px;font-weight:700;border:1px solid var(--ty-ink);background:var(--ty-ink);cursor:pointer}.save-button:disabled{opacity:.6}.account-safety{margin-top:26px;padding-top:18px;border-top:1px solid var(--ty-line)}.account-safety p{margin:8px 0 0;color:var(--ty-muted);font-size:9px;line-height:1.7}@media(max-width:1000px){.profile-hero{grid-template-columns:72px 1fr}.profile-account{grid-column:2;align-items:flex-start}.profile-layout{grid-template-columns:1fr;gap:54px}}@media(max-width:600px){.profile-hero{grid-template-columns:1fr}.profile-avatar{width:68px;height:68px}.profile-account{grid-column:auto}.profile-copy h2{font-size:30px}}
 </style>

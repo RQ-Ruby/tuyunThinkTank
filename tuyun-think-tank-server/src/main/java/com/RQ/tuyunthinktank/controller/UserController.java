@@ -157,6 +157,30 @@ public class UserController {
     }
 
     /**
+     * 当前登录用户更新自己的公开资料。
+     */
+    @PostMapping("/update/my")
+    public BaseResponse<Boolean> updateMyProfile(@RequestBody UserProfileUpdateRequest request,
+                                                 HttpServletRequest httpRequest) {
+        ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR, "请求参数不能为空");
+        User loginUser = userService.getLoginUser(httpRequest);
+        String userName = request.getUserName() == null ? null : request.getUserName().trim();
+        String userAvatar = request.getUserAvatar() == null ? null : request.getUserAvatar().trim();
+        String userProfile = request.getUserProfile() == null ? null : request.getUserProfile().trim();
+        ThrowUtils.throwIf(userName != null && userName.length() > 30, ErrorCode.PARAMS_ERROR, "昵称不能超过 30 个字符");
+        ThrowUtils.throwIf(userAvatar != null && userAvatar.length() > 1024, ErrorCode.PARAMS_ERROR, "头像地址过长");
+        ThrowUtils.throwIf(userProfile != null && userProfile.length() > 512, ErrorCode.PARAMS_ERROR, "简介不能超过 512 个字符");
+        User update = new User();
+        update.setId(loginUser.getId());
+        update.setUserName(userName);
+        update.setUserAvatar(userAvatar);
+        update.setUserProfile(userProfile);
+        boolean updated = userService.updateById(update);
+        ThrowUtils.throwIf(!updated, ErrorCode.OPERATION_ERROR, "资料更新失败");
+        return ResultUtils.success(true);
+    }
+
+    /**
      * 更新用户
      */
     @PostMapping("/update")

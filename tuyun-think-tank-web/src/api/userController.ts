@@ -120,6 +120,19 @@ export async function userRegisterUsingPost(
   })
 }
 
+/** updateMyProfile POST /api/user/update/my */
+export async function updateMyProfileUsingPost(
+  body: API.UserProfileUpdateRequest,
+  options?: { [key: string]: any }
+) {
+  return request<API.BaseResponseBoolean_>('/api/user/update/my', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    data: body,
+    ...(options || {}),
+  })
+}
+
 /** updateUser POST /api/user/update */
 export async function updateUserUsingPost(
   body: API.UserUpdateRequest,

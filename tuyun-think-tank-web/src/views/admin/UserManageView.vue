@@ -1,344 +1,198 @@
-<!--用户管理页面-->
 <template>
-  <div id="userManagePage">
-    <!--搜索框-->
-    <a-form layout="inline" :model="searchParams" @finish="doSearch">
-      <a-form-item label="账号">
-        <a-input v-model:value="searchParams.userAccount" placeholder="请输入账号" allow-clear />
-      </a-form-item>
-      <a-form-item label="用户名">
-        <a-input v-model:value="searchParams.userName" placeholder="请输入用户名" allow-clear />
-      </a-form-item>
-      <a-form-item label="用户角色">
-        <a-select
-          v-model:value="searchParams.userRole"
-          placeholder="请选择用户身份"
-          allow-clear
-          style="width: 200px"
-        >
-          <a-select-option value="">全部身份</a-select-option>
-          <a-select-option value="user">普通用户</a-select-option>
-          <a-select-option value="admin">管理员</a-select-option>
-        </a-select>
-      </a-form-item>
-      <a-form-item>
-        <a-button type="primary" html-type="submit">搜索</a-button>
-      </a-form-item>
-    </a-form>
-<div style="margin-bottom: 16px"></div>
-    <!--表格-->
-    <!--      columns：配置表头及列行为（如排序、筛选）
-      data-source：提供表格展示的数据
-      paging：管理分页逻辑
-      @change：响应表格交互事件-->
-    <a-table :columns="columns" :data-source="dataList" :pagination="paging" @change="doTableChange">
-      <!-- 通过解构获取当前列(column)和当前行数据(record) -->
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.dataIndex === 'userAvatar'">
-          <a-image :src="record.userAvatar" :width="80" />
-        </template>
-        <template v-if="column.dataIndex === 'userRole'">
-          <div v-if="record.userRole === 'user'">
-            <a-tag color="blue">普通用户</a-tag>
-          </div>
-          <div v-else-if="record.userRole === 'admin'">
-            <a-tag color="red">管理员</a-tag>
-          </div>
-        </template>
-        <template v-if="column.dataIndex === 'createTime'">
-          <!--格式化时间-->
-          {{ dayjs(record.createTime).format('YYYY-MM-DD HH:mm:ss') }}
-        </template>
-        <template v-if="column.dataIndex === 'updateTime'">
-          <!--格式化时间-->
-          {{ dayjs(record.updateTime).format('YYYY-MM-DD HH:mm:ss') }}
-        </template>
-        <!-- 操作  -->
-        <template v-else-if="column.key === 'action'">
-          <a-space wrap>
-          <a-button type="primary" @click="doEdit(record.id)">编辑</a-button>
-          <a-button danger @click="doDelete(record.id)">删除</a-button>
-          </a-space>
-        </template>
-
+  <div class="admin-page">
+    <TyPageHeader
+      kicker="Control room / Identity"
+      title="用户与权限"
+      description="维护账号身份、公开资料与管理员权限。角色变更会影响后台治理和空间协作范围。"
+      :aside="`${total} 个账号`"
+    >
+      <template #aside>
+        <div class="header-actions"><span>最近同步 {{ lastUpdated }}</span><a-button @click="fetchData">刷新名单</a-button></div>
       </template>
-    </a-table>
+    </TyPageHeader>
+
+    <section class="admin-filter-panel">
+      <a-form layout="vertical" :model="searchParams" class="admin-filter-grid" @finish="doSearch">
+        <a-form-item label="账号">
+          <a-input v-model:value="searchParams.userAccount" placeholder="按登录账号搜索" allow-clear />
+        </a-form-item>
+        <a-form-item label="用户名">
+          <a-input v-model:value="searchParams.userName" placeholder="按显示名称搜索" allow-clear />
+        </a-form-item>
+        <a-form-item label="用户角色">
+          <a-select v-model:value="searchParams.userRole" placeholder="全部身份" allow-clear>
+            <a-select-option value="">全部身份</a-select-option>
+            <a-select-option value="user">普通用户</a-select-option>
+            <a-select-option value="admin">管理员</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item class="filter-action"><a-button type="primary" html-type="submit">搜索用户</a-button></a-form-item>
+      </a-form>
+    </section>
+
+    <section class="admin-table-panel">
+      <div class="table-head"><span>ACCOUNT INDEX</span><small>当前页 {{ dataList.length }} 条 · 共 {{ total }} 条</small></div>
+      <a-table
+        :columns="columns"
+        :data-source="dataList"
+        :pagination="paging"
+        :scroll="{ x: 920 }"
+        row-key="id"
+        @change="doTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'user'">
+            <div class="user-cell">
+              <span class="user-avatar">{{ initialOf(record) }}</span>
+              <div><strong>{{ record.userName || '未命名用户' }}</strong><span>@{{ record.userAccount }}</span><small>ID {{ record.id }}</small></div>
+            </div>
+          </template>
+          <template v-else-if="column.key === 'profile'">
+            <p class="profile-copy">{{ record.userProfile || '尚未补充公开简介' }}</p>
+          </template>
+          <template v-else-if="column.key === 'role'">
+            <span class="role-text" :class="{ admin: record.userRole === 'admin' }">{{ record.userRole === 'admin' ? '管理员' : '普通用户' }}</span>
+          </template>
+          <template v-else-if="column.key === 'createTime'">
+            <span class="time-text">{{ formatTime(record.createTime) }}</span>
+          </template>
+          <template v-else-if="column.key === 'updateTime'">
+            <span class="time-text">{{ formatTime(record.updateTime) }}</span>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <div class="row-actions">
+              <a-button type="link" @click="doEdit(record.id)">编辑</a-button>
+              <a-popconfirm title="确定删除该用户？" description="账号删除后无法继续登录，请先确认没有未完成的空间协作。" @confirm="doDelete(record.id)">
+                <a-button type="link" danger>删除</a-button>
+              </a-popconfirm>
+            </div>
+          </template>
+        </template>
+      </a-table>
+    </section>
+
+    <a-modal v-model:open="open" title="编辑用户" ok-text="保存修改" cancel-text="取消" @ok="handleUpdate">
+      <a-form :model="updateForm" layout="vertical">
+        <a-form-item label="用户名"><a-input v-model:value="updateForm.userName" placeholder="请输入用户名" /></a-form-item>
+        <a-form-item label="头像地址"><a-input v-model:value="updateForm.userAvatar" placeholder="https://..." /></a-form-item>
+        <a-form-item label="公开简介"><a-textarea v-model:value="updateForm.userProfile" :rows="3" placeholder="描述用户在图库中的职责" /></a-form-item>
+        <a-form-item label="用户角色">
+          <a-select v-model:value="updateForm.userRole">
+            <a-select-option value="user">普通用户</a-select-option>
+            <a-select-option value="admin">管理员</a-select-option>
+          </a-select>
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
-
-  <!-- 编辑用户弹窗 -->
-  <!-- 在表格下方添加编辑模态框 -->
-  <a-modal
-    v-model:open="open"
-    title="编辑用户"
-    @ok="handleUpdate"
->
-
-    <a-form :model="updateForm" layout="vertical">
-      <a-form-item label="用户名">
-        <a-input v-model:value="updateForm.userName" placeholder="请输入用户名" />
-      </a-form-item>
-      <a-form-item label="头像">
-        <a-input v-model:value="updateForm.userAvatar" placeholder="请输入头像地址" />
-      </a-form-item>
-      <a-form-item label="简介">
-        <a-input v-model:value="updateForm.userProfile" placeholder="请输入简介" />
-      </a-form-item>
-      <a-form-item label="用户角色">
-        <a-select v-model:value="updateForm.userRole" placeholder="请选择用户身份">
-          <a-select-option value="user">普通用户</a-select-option>
-          <a-select-option value="admin">管理员</a-select-option>
-        </a-select>
-      </a-form-item>
-      <!-- 表单字段保持与 updateForm 的绑定 -->
-    </a-form>
-    <template #footer>
-      <a-button @click="handleCancel">取消</a-button>
-      <a-button type="primary" @click="handleUpdate">确定</a-button>
-    </template>
-  </a-modal>
 </template>
-<script lang="ts" setup>
+
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { deleteUserUsingPost, listUserVoByPageUsingPost } from '@/api/userController'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import { getUserVoByIdUsingGet, updateUserUsingPost } from '@/api/userController' // 新增导入
+import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import { deleteUserUsingPost, getUserVoByIdUsingGet, listUserVoByPageUsingPost, updateUserUsingPost } from '@/api/userController'
 
-// 表格列定义
 const columns = [
-  {
-    title: 'id',
-    //dataIndex 是数据中的字段名，用于从数据中获取对应的值
-    // 这个字段名是后端返回的数据中的字段名，用于从数据中获取对应的值
-    dataIndex: 'id',
-  },
-  {
-    title: '账号',
-    dataIndex: 'userAccount',
-  },
-  {
-    title: '用户名',
-    dataIndex: 'userName',
-  },
-  {
-    title: '头像',
-    dataIndex: 'userAvatar',
-  },
-  {
-    title: '简介',
-    dataIndex: 'userProfile',
-  },
-  {
-    title: '用户角色',
-    dataIndex: 'userRole',
-  },
-  {
-    title: '创建时间',
-    dataIndex: 'createTime',
-  },
-  {
-    title: '更新时间',
-    dataIndex: 'updateTime',
-  },
-  {
-    title: '操作',
-    key: 'action',
-  },
+  { title: '用户', key: 'user', width: 280 },
+  { title: '公开简介', key: 'profile', width: 300 },
+  { title: '角色', key: 'role', width: 100 },
+  { title: '创建时间', key: 'createTime', width: 160 },
+  { title: '更新时间', key: 'updateTime', width: 160 },
+  { title: '操作', key: 'action', width: 120, fixed: 'right' as const },
 ]
 
-
-// 数据
 const dataList = ref<API.UserVO[]>([])
 const total = ref(0)
+const lastUpdated = ref('—')
+const open = ref(false)
+const searchParams = reactive<API.UserQueryRequest>({ current: 1, pageSize: 20, userName: '', userAccount: '', userRole: '' })
+const updateForm = reactive<API.UserUpdateRequest>({ id: undefined, userName: '', userRole: 'user', userProfile: '', userAvatar: '' })
 
-// 搜索条件
-const searchParams = reactive<API.UserQueryRequest>({
-  current: 1,
-  pageSize: 10,
-  userName: '',
-  userAccount: '',
-  userRole: '',
-})
+const initialOf = (record: API.UserVO) => (record.userName || record.userAccount || 'U').slice(0, 1).toUpperCase()
+const formatTime = (value?: string) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—')
 
-// 获取数据
 const fetchData = async () => {
-  // 调用接口获取数据
-  // 这里使用了展开运算符...，将响应式对象searchParams展开为普通对象
-  const res = await listUserVoByPageUsingPost({
-    //使用展开运算符...传递响应式对象（自动解构当前值）
-    // 这样，当响应式对象发生变化时，会自动更新到函数的参数中
-    ...searchParams,
-  })
-  if (res.data.data) {
-    // ?? 空值合并运算符提供默认值，增强健壮性
-    dataList.value = res.data.data.records ?? []
-    total.value = Number(res.data.data.total ?? 0)
-    console.log(res.data.data.records)
-  } else {
-    message.error('获取数据失败，' + res.data.message)
+  try {
+    const res = await listUserVoByPageUsingPost({ ...searchParams })
+    if (res.data.code === 0 && res.data.data) {
+      dataList.value = res.data.data.records ?? []
+      total.value = Number(res.data.data.total ?? 0)
+      lastUpdated.value = dayjs().format('MM-DD HH:mm')
+    } else {
+      message.error('用户名单加载失败：' + res.data.message)
+    }
+  } catch {
+    message.error('用户名单接口暂不可用')
   }
 }
 
-// 页面加载时请求一次
-onMounted(() => {
-  fetchData()
-})
+const paging = computed(() => ({
+  current: searchParams.current ?? 1,
+  pageSize: searchParams.pageSize ?? 20,
+  total: total.value,
+  showSizeChanger: true,
+  showTotal: (value: number) => `共 ${value} 条`,
+}))
 
-// 分页参数
-const paging = computed(() => {
-  return {
-    current: searchParams.current ?? 1,
-    pageSize: searchParams.pageSize ?? 10,
-    total: total.value,
-    // 是否显示快速跳转
-    showSizeChanger: true,
-    showTotal: (total: number) => `共 ${total} 条`,
-  }
-})
-// 表格变化处理
 const doTableChange = (page: any) => {
   searchParams.current = page.current
   searchParams.pageSize = page.pageSize
-  // 调用数据获取函数，使用更新后的参数重新加载数据
-  fetchData()
-}
-// 获取数据
-const doSearch = () => {
-  // 重置页码, 每次搜索都从第一页开始(不然会保留上一次的页码，导致查不出数据)
-  searchParams.current = 1
-  // 调用数据获取函数，使用更新后的参数重新加载数据
-  fetchData()
+  void fetchData()
 }
 
-//1.编辑弹窗开关
-const open = ref(false)
-//2.编辑用户 - 完善后的逻辑
+const doSearch = () => {
+  searchParams.current = 1
+  void fetchData()
+}
+
 const doEdit = async (id: string) => {
   try {
     const res = await getUserVoByIdUsingGet({ id })
     if (res.data.code === 0 && res.data.data) {
-      // 使用 Object.assign 保持响应性
       Object.assign(updateForm, res.data.data)
       open.value = true
     }
-  } catch (e) {
-    message.error('获取用户信息失败')
+  } catch {
+    message.error('读取用户资料失败')
   }
 }
-//3.初始化更新表单
-const updateForm = reactive<API.UserUpdateRequest>({
-  id: undefined,
-  userName: '',
-  userRole: 'user',
-  userProfile: '',
-  userAvatar: ''
-})
-//4.提交更新
+
 const handleUpdate = async () => {
-  const updateRes = await updateUserUsingPost(updateForm)
-  if (updateRes.data.code === 0) {
-    message.success('更新成功')
-    open.value = false
-    fetchData() // 刷新表格
-  } else {
-    message.error('更新失败: ' + updateRes.data.message)
+  if (!updateForm.id) return
+  try {
+    const res = await updateUserUsingPost(updateForm)
+    if (res.data.code === 0) {
+      message.success('用户资料已更新')
+      open.value = false
+      await fetchData()
+    } else {
+      message.error(res.data.message || '更新失败')
+    }
+  } catch {
+    message.error('更新用户资料失败')
   }
 }
 
-//5.取消编辑
-const handleCancel = () => {
-  open.value = false
-}
-
-//删除用户
 const doDelete = async (id: string) => {
- if(id==null){
-   return
- }
- //因为是body传参，所以要传一个对象
- const res = await deleteUserUsingPost({id})
- if(res.data.data){
-   message.success('删除成功')
-   fetchData()
- }
- else{
-   message.error('删除失败')
- }
-
+  if (!id) return
+  try {
+    const res = await deleteUserUsingPost({ id })
+    if (res.data.code === 0 && res.data.data) {
+      message.success('用户已删除')
+      await fetchData()
+    } else {
+      message.error(res.data.message || '删除失败')
+    }
+  } catch {
+    message.error('删除用户失败')
+  }
 }
 
-
-
+onMounted(fetchData)
 </script>
 
 <style scoped>
-#userManagePage {
-  padding: 24px;
-}
-
-/* 搜索表单优化 */
-.ant-form-inline {
-  gap: 16px !important;
-  margin-bottom: 24px;
-}
-
-.ant-form-item {
-  margin-bottom: 0;
-}
-
-/* 表格优化 */
-.ant-table {
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-}
-
-.ant-table-tbody > tr:nth-child(even) {
-  background: #f8fbff;
-}
-
-.ant-table-cell {
-  padding: 12px 16px !important;
-}
-
-/* 角色标签 */
-.ant-tag {
-  border: none !important;
-  font-weight: 500;
-}
-
-.ant-tag[color='blue'] {
-  background: linear-gradient(145deg, #4096ff, #1677ff);
-  color: white;
-}
-
-.ant-tag[color='red'] {
-  background: linear-gradient(145deg, #ff4d4f, #cf1322);
-  color: white;
-}
-
-/* 修复transition属性缺少时间参数的问题 */
-.ant-btn {
-  transition: all 0.2s ease-in-out;
-}
-
-.ant-btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.4);
-}
-
-.ant-btn-danger:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(255, 77, 79, 0.4);
-}
-
-/* 编辑弹窗优化 */
-:deep(.ant-modal-body) {
-  padding: 24px !important;
-}
-
-.ant-form-item-label > label {
-  font-weight: 500;
-  color: rgba(0, 0, 0, 0.85);
-}
+.admin-page{min-height:0}.header-actions{display:flex;align-items:center;gap:14px;color:var(--ty-muted);font-size:10px}.admin-filter-panel{margin-top:34px;padding:22px 0;border-top:1px solid var(--ty-line-strong);border-bottom:1px solid var(--ty-line)}.admin-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(130px,.55fr);align-items:end;gap:18px}.admin-filter-grid :deep(.ant-form-item){margin-bottom:0}.filter-action{display:flex;align-items:end}.filter-action :deep(.ant-btn){width:100%}.admin-table-panel{margin-top:24px}.table-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 2px 14px;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.12em}.table-head small{font-size:10px;font-weight:400;letter-spacing:0}.user-cell{display:flex;min-width:230px;align-items:center;gap:12px}.user-avatar{display:grid;width:38px;height:38px;flex:none;color:var(--ty-surface);font-size:12px;font-weight:700;border-radius:50%;background:var(--ty-ink);place-items:center}.user-cell div{display:flex;min-width:0;flex-direction:column}.user-cell strong{font-size:12px;font-weight:600}.user-cell span{color:var(--ty-muted);font-size:10px}.user-cell small{margin-top:2px;color:var(--ty-muted-light);font-size:8px;letter-spacing:.06em}.profile-copy{max-width:300px;margin:0;color:var(--ty-muted);font-size:11px;line-height:1.6}.role-text{padding:3px 8px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line);border-radius:999px;white-space:nowrap}.role-text.admin{color:var(--ty-ink);border-color:var(--ty-line-strong);background:rgba(17,17,15,.04)}.time-text{color:var(--ty-muted);font-size:10px;white-space:nowrap}.row-actions{display:flex;align-items:center;gap:12px}.row-actions :deep(.ant-btn){font-size:10px}@media(max-width:1000px){.admin-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.header-actions{align-items:flex-start;flex-direction:column;gap:10px}.admin-filter-grid{grid-template-columns:1fr}.table-head{align-items:flex-start;flex-direction:column;gap:4px}.admin-filter-panel{margin-top:24px}}
 </style>

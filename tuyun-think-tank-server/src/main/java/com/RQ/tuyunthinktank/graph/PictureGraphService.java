@@ -437,7 +437,11 @@ public class PictureGraphService {
         List<GraphSyncStatusVO> filtered = new ArrayList<>();
         for (GraphSyncRecord record : records) {
             Picture picture = pictureMap.get(record.getPictureId());
-            if (spaceId != null && (picture == null || !Objects.equals(spaceId, picture.getSpaceId()))) {
+            if (picture == null) {
+                // 已删除素材的图谱清理记录保留在任务表用于审计，不进入当前资产同步视图。
+                continue;
+            }
+            if (spaceId != null && !Objects.equals(spaceId, picture.getSpaceId())) {
                 continue;
             }
             if (!matchesSearchText(picture, record.getPictureId(), searchText)) {

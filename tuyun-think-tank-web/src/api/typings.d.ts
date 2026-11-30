@@ -621,6 +621,12 @@ declare namespace API {
     vipNumber?: number
   }
 
+  type UserProfileUpdateRequest = {
+    userName?: string
+    userAvatar?: string
+    userProfile?: string
+  }
+
   type UserAddRequest = {
     userAccount?: string
     userAvatar?: string

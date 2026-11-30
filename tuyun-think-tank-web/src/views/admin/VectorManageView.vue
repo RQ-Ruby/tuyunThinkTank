@@ -1,13 +1,13 @@
 <template>
-  <div id="vectorManageView">
-    <div class="page-header">
-      <div>
-        <span class="page-kicker">向量索引运维</span>
-        <h2>向量索引管理</h2>
-        <p>查看图片向量状态，按单张、勾选或失败范围触发补算与重算。</p>
-      </div>
-      <a-button type="primary" @click="refresh">刷新状态</a-button>
-    </div>
+  <div id="vectorManageView" class="admin-page">
+    <TyPageHeader
+      kicker="Control room / Vectors"
+      title="向量索引"
+      description="检查图片的像素多模态向量状态，按单张、勾选或失败范围触发补算与重算。"
+      :aside="`${total} 条索引记录`"
+    >
+      <template #aside><a-button @click="refresh">刷新状态</a-button></template>
+    </TyPageHeader>
 
     <a-card :bordered="false" class="filter-card">
       <a-form layout="inline" :model="searchParams" class="filter-form" @finish="doSearch">
@@ -98,6 +98,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
+import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import dayjs from 'dayjs'
 import {
   listVectorIndexUsingPost,
@@ -269,125 +270,5 @@ onMounted(fetchData)
 </script>
 
 <style scoped>
-#vectorManageView {
-  min-height: calc(100vh - 64px);
-  padding: 28px;
-  background: #f6f8fc;
-}
-
-.page-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 22px;
-  max-width: 1420px;
-  margin: 0 auto 20px;
-}
-
-.page-kicker {
-  display: block;
-  margin-bottom: 7px;
-  color: #3577e8;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 2px;
-}
-
-.page-header h2 {
-  margin: 0;
-  color: #23324a;
-  font-size: 30px;
-}
-
-.page-header p {
-  margin: 7px 0 0;
-  color: #8491a5;
-  font-size: 13px;
-}
-
-.filter-card,
-.table-card {
-  max-width: 1420px;
-  margin: 0 auto 16px;
-  border: 1px solid rgba(65, 99, 153, 0.08);
-  border-radius: 18px;
-  box-shadow: 0 10px 28px rgba(53, 78, 118, 0.06);
-}
-
-.filter-form :deep(.ant-form-item) {
-  margin-bottom: 10px;
-}
-
-.filter-form :deep(.ant-input),
-.filter-form :deep(.ant-select-selector) {
-  border-radius: 9px !important;
-}
-
-.filter-select {
-  min-width: 150px;
-}
-
-.table-card :deep(.ant-card-body) {
-  padding: 0;
-}
-
-.table-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  color: #8793a5;
-  font-size: 12px;
-  border-bottom: 1px solid #eef1f6;
-}
-
-.table-toolbar strong {
-  color: #24334d;
-}
-
-.picture-cell {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.picture-copy {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 5px;
-}
-
-.picture-copy strong {
-  overflow: hidden;
-  color: #2b3c56;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picture-copy span {
-  color: #95a0b1;
-  font-size: 11px;
-}
-
-.error-text {
-  display: block;
-  overflow: hidden;
-  color: #cf4a4a;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-@media (max-width: 768px) {
-  #vectorManageView {
-    padding: 18px;
-  }
-
-  .page-header,
-  .table-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
+.admin-page{min-height:0}.filter-card,.table-card{margin:24px 0 0;border:1px solid var(--ty-line);border-radius:var(--ty-radius-xs);background:var(--ty-surface);box-shadow:none}.filter-form{display:grid;grid-template-columns:minmax(240px,1.35fr) minmax(150px,.7fr) minmax(160px,.75fr) auto;align-items:end;gap:18px}.filter-form :deep(.ant-form-item){margin-bottom:0}.filter-select{min-width:150px}.table-card :deep(.ant-card-body){padding:0}.table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;color:var(--ty-muted);font-size:10px;border-bottom:1px solid var(--ty-line)}.table-toolbar strong{color:var(--ty-ink);font-size:16px;font-weight:500}.picture-cell{display:flex;min-width:240px;align-items:center;gap:12px}.picture-cell :deep(.ant-image){flex:none;overflow:hidden;background:var(--ty-paper-deep)}.picture-copy{display:flex;min-width:0;flex-direction:column;gap:4px}.picture-copy strong{overflow:hidden;color:var(--ty-ink-soft);font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.picture-copy span{color:var(--ty-muted);font-size:9px}.error-text{display:block;overflow:hidden;color:var(--ty-danger);font-size:10px;text-overflow:ellipsis;white-space:nowrap}@media(max-width:1000px){.filter-form{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.filter-form{grid-template-columns:1fr}.table-toolbar{align-items:flex-start;flex-direction:column}}
 </style>

@@ -1,223 +1,263 @@
 <template>
-  <div id="homePage">
-    <section class="hero-panel">
-      <div class="hero-glow hero-glow-left"></div>
-      <div class="hero-glow hero-glow-right"></div>
-
-      <div class="hero-copy">
-        <a-tag class="eyebrow-tag" color="blue">TUYUN VISUAL LIBRARY</a-tag>
-        <h1>让好图片，<br /><span>成为好内容。</span></h1>
-        <p class="hero-description">
-          一个面向创作者与团队的高质量视觉图库。浏览精选灵感，收藏心仪作品，
-          协作管理空间，并用 AI 扩图打开更多可能。
-        </p>
-
-        <div class="hero-actions">
-          <a-button type="primary" size="large" class="primary-action" @click="scrollToGallery">
-            浏览精选
-            <ArrowRightOutlined />
-          </a-button>
-          <a-button size="large" class="secondary-action" @click="goUpload">
-            <UploadOutlined />
-            上传作品
-          </a-button>
+  <div class="home-page" :class="{ 'intro-ready': introReady }">
+    <section class="hero">
+      <div class="hero-grid">
+        <div class="hero-copy">
+          <div class="hero-meta">
+            <span class="ty-kicker">TUYUN / Visual Asset Studio</span>
+            <span class="hero-code">TY / 001</span>
+          </div>
+          <h1>
+            <span>{{ localeStore.ll('A quieter way', '让视觉资产管理') }}</span>
+            <span>{{ localeStore.ll('to manage', '回到清晰') }}</span>
+            <span class="hero-last-line">{{ localeStore.ll('visual assets', '与秩序') }}<span class="hero-dot">.</span></span>
+          </h1>
+          <p class="hero-description">
+            {{ localeStore.ll('TUYUN brings image discovery, team workspaces, pixel search, knowledge graphs and review workflows into one considered system.', '图云把图片发现、团队空间、像素检索、知识图谱与审核流程组织成一套清晰的工作系统。') }}
+            {{ localeStore.ll('Every asset keeps its source, its context and its path to use.', '每一份素材都保留来源、上下文与使用路径。') }}
+          </p>
+          <div class="hero-actions">
+            <button class="text-action primary-text-action" @click="scrollToGallery">
+              {{ localeStore.ll('Browse the archive', '浏览视觉资产') }} <span>↘</span>
+            </button>
+            <button class="text-action" @click="goUpload">{{ localeStore.ll('Upload an asset', '上传素材') }} <span>↗</span></button>
+          </div>
+          <div class="hero-foot">
+            <span>Scroll to discover</span>
+            <span class="hero-scroll-line"></span>
+          </div>
         </div>
 
-        <div class="hero-stats">
-          <div class="hero-stat">
-            <strong>{{ totalDisplay }}</strong>
-            <span>精选图片</span>
+        <div class="hero-stage" aria-hidden="true">
+          <div class="hero-stage-word">TUYUN</div>
+          <div class="stage-frame frame-a"></div>
+          <div class="stage-frame frame-b"></div>
+          <div class="stage-cross cross-a"></div>
+          <div class="stage-cross cross-b"></div>
+          <div
+            v-for="(picture, index) in heroPictures"
+            :key="picture.id"
+            class="hero-image"
+            :class="'hero-image-' + (index + 1)"
+            :style="{ backgroundImage: picture.url ? 'url(' + (picture.thumbnailUrl || picture.url) + ')' : undefined }"
+          >
+            <span>{{ String(index + 1).padStart(2, '0') }}</span>
           </div>
-          <div class="hero-stat">
-            <strong>{{ categoryCountDisplay }}</strong>
-            <span>视觉主题</span>
-          </div>
-          <div class="hero-stat">
-            <strong>{{ tagCountDisplay }}</strong>
-            <span>灵感标签</span>
-          </div>
-          <div class="hero-stat hero-stat-last">
-            <strong>AI</strong>
-            <span>智能扩图</span>
-          </div>
+          <div class="stage-label label-a">PIXEL / SEMANTIC / GRAPH</div>
+          <div class="stage-label label-b">CURATED IN CHINA · 2026</div>
+          <svg class="stage-illustration" viewBox="0 0 420 320" fill="none">
+            <path d="M40 244C78 137 146 68 254 38C298 25 342 21 382 25" stroke="currentColor" stroke-width="1" />
+            <path d="M56 280C98 184 163 116 262 86C311 71 354 66 397 69" stroke="currentColor" stroke-width="1" stroke-dasharray="4 7" />
+            <rect x="53" y="58" width="90" height="64" stroke="currentColor" stroke-width="1" />
+            <circle cx="98" cy="90" r="22" stroke="currentColor" stroke-width="1" />
+            <path d="M308 198L350 156L392 198L350 240L308 198Z" stroke="currentColor" stroke-width="1" />
+            <path d="M350 156V240M308 198H392" stroke="currentColor" stroke-width="1" />
+            <path d="M152 272H235M193.5 230.5V313.5" stroke="currentColor" stroke-width="1" />
+          </svg>
+          <div class="stage-index">01 / ARCHIVE OF EXPRESSION</div>
         </div>
       </div>
 
-      <div class="hero-visual" :class="{ 'is-loading': loading }">
-        <div
-          v-for="(picture, index) in heroPictures"
-          :key="picture.id"
-          class="hero-card"
-          :class="`hero-card-${index + 1}`"
-          @click="openPicture(picture)"
-        >
-          <img
-            :src="picture.thumbnailUrl ?? picture.url"
-            :alt="picture.name"
-            loading="eager"
-          />
-          <div class="hero-card-caption">
-            <span>{{ picture.category ?? '精选' }}</span>
-            <strong>{{ picture.name }}</strong>
-          </div>
-        </div>
-        <div v-if="loading && heroPictures.length === 0" class="hero-skeleton">
-          <div class="skeleton-block"></div>
-          <div class="skeleton-block"></div>
-          <div class="skeleton-block"></div>
+      <div class="hero-marquee">
+        <div>
+          <span>Visual archive</span><i></i>
+          <span>Pixel search</span><i></i>
+          <span>Image similarity</span><i></i>
+          <span>Team workspaces</span><i></i>
+          <span>Knowledge graph</span><i></i>
+          <span>Visual archive</span><i></i>
+          <span>Pixel search</span><i></i>
+          <span>Image similarity</span><i></i>
         </div>
       </div>
     </section>
 
-    <section id="gallerySection" class="gallery-section">
-      <div class="section-heading">
-        <div>
-          <span class="section-kicker">EXPLORE COLLECTION</span>
-          <h2>从一张图片开始，发现更多灵感</h2>
-          <p>按关键词、分类与标签组合检索，快速找到适合当前项目的视觉素材。</p>
-        </div>
-        <a-button v-if="hasActiveFilter" type="link" class="reset-button" @click="resetFilters">
-          清空筛选
-        </a-button>
+    <section class="intro-section ty-container">
+      <div class="intro-number">01</div>
+      <div class="intro-copy ty-reveal">
+        <span class="ty-kicker">{{ localeStore.ll('A working archive', '长期使用的视觉档案') }}</span>
+        <h2>{{ localeStore.ll('A working archive', '长期使用的视觉档案') }}<br />{{ localeStore.ll('for every image.', '让每一份素材被继续使用。') }}</h2>
       </div>
-
-      <div class="search-mode-row">
-        <a-radio-group v-model:value="searchMode" button-style="solid" @change="onModeChange">
-          <a-radio-button value="keyword">关键词</a-radio-button>
-          <a-radio-button value="semantic">画面描述</a-radio-button>
-          <a-radio-button value="similar">以图搜图</a-radio-button>
-        </a-radio-group>
-        <a-button type="link" class="agent-search-entry" @click="openAgentWorkspace">
-          <ThunderboltOutlined /> AI 找图
-        </a-button>
-        <span class="mode-note">{{ modeHint }}</span>
+      <div class="intro-side ty-reveal">
+        <p>
+          {{ localeStore.ll('Built for brand, editorial, marketing and review teams who need a shared, traceable record of every image.', '面向品牌、编辑、市场与审核团队，共享一套可追踪的素材记录。') }}
+          {{ localeStore.ll('Search goes beyond file names. Collaboration goes beyond a shared folder.', '搜索不止于文件名，协作也不止于共享文件夹。') }}
+        </p>
+        <router-link to="/about">{{ localeStore.ll('How TUYUN works', '了解图云的工作方式') }} <span>↗</span></router-link>
       </div>
+    </section>
 
-      <div class="search-row">
-        <a-input-search
-          v-if="searchMode === 'keyword'"
-          v-model:value="searchParams.searchText"
-          size="large"
-          enter-button="搜索"
-          placeholder="搜索图片名称、标签或简介，例如：城市、海岸、建筑、咖啡..."
-          @search="doSearch"
-        />
-        <a-input-search
-          v-else-if="searchMode === 'semantic'"
-          v-model:value="semanticQuery"
-          size="large"
-          enter-button="搜索"
-          placeholder="描述你想要的画面，例如：黄昏下的校园长廊、安静的海边"
-          @search="doSearch"
-        />
-        <div v-else class="similar-upload-row">
-          <input
-            ref="referenceFileInput"
-            type="file"
-            accept="image/*"
-            class="hidden-file-input"
-            @change="onReferenceFileChange"
-          />
-          <a-button type="primary" size="large" @click="chooseReferenceFile">
-            <PictureOutlined />
-            选择参考图
-          </a-button>
-          <span v-if="referenceFile" class="selected-file">{{ referenceFile.name }}</span>
-          <span v-else class="search-hint">选择一张本地图片，系统会返回画面相似的作品</span>
-        </div>
-        <div v-if="searchMode !== 'similar'" class="search-hint">
-          <SearchOutlined />
-          {{ searchHint }}
-        </div>
-      </div>
-
-      <a-tabs
-        v-if="searchMode === 'keyword'"
-        v-model:activeKey="selectedCategory"
-        class="category-tabs"
-        @change="doSearch"
+    <section class="selected-section ty-container">
+      <TySectionHeader
+        kicker="Selected works"
+        :title="localeStore.ll('Selected Works', '精选作品')"
+        :description="localeStore.ll('A considered selection for brand, editorial and campaign teams.', '以策展视角选择适合品牌、编辑与传播团队的视觉素材。')"
       >
-        <a-tab-pane key="all" tab="全部" />
-        <a-tab-pane v-for="category in categoryList" :key="category" :tab="category" force-render />
-      </a-tabs>
-
-      <div v-if="searchMode === 'keyword' && tagList.length" class="tag-filter">
-        <span class="tag-filter-label">灵感标签</span>
-        <a-space wrap :size="[8, 8]">
-          <a-checkable-tag
-            v-for="tag in tagList"
-            :key="tag"
-            :checked="selectedTags.includes(tag)"
-            class="filter-tag"
-            @change="(checked: boolean) => toggleTag(tag, checked)"
-          >
-            {{ tag }}
-          </a-checkable-tag>
-        </a-space>
+        <button class="section-link" @click="scrollToGallery">{{ localeStore.ll('View all', '查看全部') }} <span>↗</span></button>
+      </TySectionHeader>
+      <div v-if="featuredPictures.length" class="selected-grid">
+        <GalleryCard
+          v-for="(picture, index) in featuredPictures"
+          :key="picture.id"
+          :picture="picture"
+          :index="index + 3"
+          :variant="index === 0 ? 'editorial' : 'grid'"
+          class="selected-card"
+          :class="'selected-card-' + (index + 1)"
+        />
       </div>
-
-      <div class="result-meta">
-        <div>
-          <strong>{{ total }}</strong>
-          <span> 张图片</span>
-          <span v-if="selectedCategory !== 'all'" class="result-filter">· {{ selectedCategory }}</span>
-          <span v-if="selectedTags.length" class="result-filter">· {{ selectedTags.join(' / ') }}</span>
-        </div>
-        <span class="result-note">{{ resultNote }}</span>
-      </div>
-
-      <PictureList :dataList="dataList" :loading="loading" :matchMap="matchMap" />
-
-      <a-empty
-        v-if="!loading && dataList.length === 0"
-        class="gallery-empty"
-        description="没有找到匹配的图片，试试更换关键词或清空筛选"
-      >
-        <a-button type="primary" @click="resetFilters">查看全部图片</a-button>
-      </a-empty>
-
-      <a-pagination
-        v-if="total > 0"
-        v-model:current="searchParams.current"
-        v-model:pageSize="searchParams.pageSize"
-        :total="total"
-        :show-size-changer="true"
-        :show-total="(count: number) => `共 ${count} 张`"
-        class="gallery-pagination"
-        @change="onPageChange"
-      />
+      <div v-else class="selected-placeholder"></div>
     </section>
 
     <section class="capability-section">
-      <div class="capability-heading">
-        <span class="section-kicker">MORE THAN A GALLERY</span>
-        <h2>从灵感到交付，一套完整的视觉工作流</h2>
+      <div class="ty-container">
+        <TySectionHeader
+          kicker="Capabilities"
+          :title="localeStore.ll('Capabilities', '核心能力')"
+          :description="localeStore.ll('Discovery, collaboration and delivery in one visual system.', '把发现、协作与交付放进同一套视觉系统。')"
+        />
+        <div class="capability-list">
+          <article v-for="(item, index) in capabilities" :key="item.title" class="capability-item ty-reveal" @click="item.action">
+            <span class="capability-index">{{ String(index + 1).padStart(2, '0') }}</span>
+            <div class="capability-icon"><component :is="item.icon" /></div>
+            <div class="capability-copy">
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.description }}</p>
+            </div>
+            <span class="capability-arrow">↗</span>
+          </article>
+        </div>
       </div>
-      <div class="capability-grid">
-        <article v-for="feature in features" :key="feature.title" class="capability-card">
-          <div class="capability-icon">
-            <component :is="feature.icon" />
+    </section>
+
+    <section id="gallery-search" class="discover-section ty-container">
+      <div id="discover" class="discover-anchor"></div>
+      <TySectionHeader
+        kicker="Explore the archive"
+        :title="localeStore.ll('Archive', '资产库')"
+        :description="localeStore.ll('Keyword, visual prompt and reference-image search share the same permission-aware scope.', '关键词、画面描述与参考图检索共用同一个权限范围。')"
+      >
+        <span class="result-count">{{ total }} <small>ASSETS</small></span>
+      </TySectionHeader>
+
+      <div class="search-panel">
+        <div class="search-modes">
+          <button :class="{ active: searchMode === 'keyword' }" @click="switchMode('keyword')">{{ localeStore.ll('Keyword', '关键词') }}</button>
+          <button :class="{ active: searchMode === 'semantic' }" @click="switchMode('semantic')">{{ localeStore.ll('Visual Prompt', '画面描述') }}</button>
+          <button :class="{ active: searchMode === 'similar' }" @click="switchMode('similar')">{{ localeStore.ll('Image Match', '以图搜图') }}</button>
+        </div>
+        <div class="search-main">
+          <template v-if="searchMode === 'keyword'">
+            <input v-model="searchParams.searchText" type="search" :placeholder="localeStore.ll('Search title, tag, category or description', '搜索名称、标签、分类或简介')" @keyup.enter="doSearch" />
+            <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
+          </template>
+          <template v-else-if="searchMode === 'semantic'">
+            <input v-model="semanticQuery" type="search" :placeholder="localeStore.ll('Describe the image in your mind', '描述你脑海中的画面')" @keyup.enter="doSearch" />
+            <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
+          </template>
+          <template v-else>
+            <button class="similar-picker" @click="chooseReferenceFile">
+              {{ referenceFile?.name || localeStore.ll('Choose a reference image', '选择一张参考图') }}
+            </button>
+            <button @click="doSearch">{{ localeStore.ll('Compare', '开始比对') }}</button>
+            <input ref="referenceFileInput" class="hidden-file" type="file" accept="image/*" @change="onReferenceFileChange" />
+          </template>
+        </div>
+        <div class="search-note">
+          <span>{{ modeHint }}</span>
+          <button v-if="hasActiveFilter" @click="resetFilters">{{ localeStore.ll('Clear filters', '清除筛选') }}</button>
+        </div>
+      </div>
+
+      <div class="filter-strip">
+        <div class="category-filter">
+          <button :class="{ active: selectedCategory === 'all' }" @click="selectCategory('all')">{{ localeStore.ll('All', '全部') }}</button>
+          <button v-for="category in categoryList" :key="category" :class="{ active: selectedCategory === category }" @click="selectCategory(category)">
+            {{ localeStore.entity(category) }}
+          </button>
+        </div>
+        <button class="agent-entry" @click="openAgent">
+          <ThunderboltOutlined /> {{ localeStore.ll('Ask the curator', '把需求交给 AI 策展') }}
+        </button>
+      </div>
+
+      <div class="tag-filter">
+        <span>INDEX</span>
+        <button v-for="tag in tagList" :key="tag" :class="{ active: selectedTags.includes(tag) }" @click="toggleTag(tag)">
+          {{ localeStore.entity(tag) }}
+        </button>
+      </div>
+
+      <div class="result-bar">
+        <span>{{ resultNote }}</span>
+        <span>{{ total }} results / page {{ searchParams.current }}</span>
+      </div>
+
+      <PictureList
+        :data-list="dataList"
+        :loading="loading"
+        :match-map="matchMap"
+      />
+
+      <div v-if="total > (searchParams.pageSize ?? 12)" class="pagination-row">
+        <a-pagination
+          :current="searchParams.current"
+          :page-size="searchParams.pageSize"
+          :total="total"
+          :show-size-changer="false"
+          @change="onPageChange"
+        />
+      </div>
+    </section>
+
+    <section class="workflow-section">
+      <div class="ty-container workflow-inner">
+        <div class="workflow-copy ty-reveal">
+          <span class="ty-kicker">Workflow, visible</span>
+          <h2>{{ localeStore.ll('Every image has', '每张图片') }}<br />{{ localeStore.ll('a traceable path.', '都有完整的来路。') }}</h2>
+          <p>
+            {{ localeStore.ll('Draft, automated check, human review, resubmission and publication stay connected to the same record.', '从草稿、机器初审、人工复核、作者补交到最终发布，审批节点与版本记录都可追溯。') }}
+            {{ localeStore.ll('A status label becomes a documented working process.', '让状态标签成为一段可查的工作过程。') }}
+          </p>
+          <router-link to="/my_uploads">{{ localeStore.ll('View review history', '查看我的审批记录') }} <span>↗</span></router-link>
+        </div>
+        <div class="workflow-steps">
+          <div v-for="(step, index) in workflowSteps" :key="step.title" class="workflow-step ty-reveal">
+            <span>{{ String(index + 1).padStart(2, '0') }}</span>
+            <strong>{{ step.title }}</strong>
+            <small>{{ step.note }}</small>
           </div>
-          <h3>{{ feature.title }}</h3>
-          <p>{{ feature.description }}</p>
-        </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing-section ty-container">
+      <div class="closing-line"></div>
+      <div class="closing-copy ty-reveal">
+        <span class="ty-kicker">Visual memory</span>
+        <h2>{{ localeStore.ll('Build a visual memory', '建立团队的视觉记忆') }}<br />{{ localeStore.ll('your team can trust.', '让每一次使用都有依据。') }}</h2>
+      </div>
+      <div class="closing-actions ty-reveal">
+        <button class="text-action primary-text-action" @click="goUpload">{{ localeStore.ll('Start with an asset', '开始上传素材') }} <span>↗</span></button>
+        <button class="text-action" @click="openAgent">{{ localeStore.ll('Talk to the curator', '和 AI 策展聊聊') }} <span>↘</span></button>
       </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
-  ArrowRightOutlined,
+  AppstoreOutlined,
   PictureOutlined,
   RobotOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
   TeamOutlined,
   ThunderboltOutlined,
+  UploadOutlined,
 } from '@ant-design/icons-vue'
 import {
   listPictureTagCategoryUsingGet,
@@ -225,16 +265,21 @@ import {
   searchSemanticUsingPost,
   searchSimilarUsingPost,
 } from '@/api/pictureController'
+import GalleryCard from '@/components/gallery/GalleryCard.vue'
 import PictureList from '@/components/PictureList.vue'
-import { useLoginUserStore } from '@/stores/useLoginUserStore'
+import TySectionHeader from '@/components/common/TySectionHeader.vue'
 import { useAgentStore } from '@/stores/useAgentStore'
+import { useLocaleStore } from '@/stores/useLocaleStore'
+import { useLoginUserStore } from '@/stores/useLoginUserStore'
 
 type SearchMode = 'keyword' | 'semantic' | 'similar'
 
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
+const localeStore = useLocaleStore()
 const agentStore = useAgentStore()
 
+const introReady = ref(false)
 const categoryList = ref<string[]>([])
 const tagList = ref<string[]>([])
 const selectedCategory = ref('all')
@@ -247,6 +292,7 @@ const searchMode = ref<SearchMode>('keyword')
 const semanticQuery = ref('')
 const referenceFile = ref<File>()
 const referenceFileInput = ref<HTMLInputElement>()
+let revealObserver: IntersectionObserver | undefined
 
 const searchParams = reactive<API.PictureQueryRequest>({
   current: 1,
@@ -255,53 +301,68 @@ const searchParams = reactive<API.PictureQueryRequest>({
   sortOrder: 'descend',
 })
 
+const heroPictures = computed(() => dataList.value.slice(0, 5))
+const featuredPictures = computed(() => dataList.value.slice(5, 8))
 const hasActiveFilter = computed(() => {
   if (searchMode.value === 'keyword') {
-    return (
-      selectedCategory.value !== 'all' ||
-      selectedTags.value.length > 0 ||
-      !!searchParams.searchText?.trim()
-    )
+    return selectedCategory.value !== 'all' || selectedTags.value.length > 0 || Boolean(searchParams.searchText?.trim())
   }
-  if (searchMode.value === 'semantic') {
-    return !!semanticQuery.value.trim()
-  }
-  return !!referenceFile.value
+  if (searchMode.value === 'semantic') return Boolean(semanticQuery.value.trim())
+  return Boolean(referenceFile.value)
 })
-
-const heroPictures = computed(() => dataList.value.slice(0, 4))
-const totalDisplay = computed(() =>
-  total.value > 0 || hasActiveFilter.value ? `${total.value}` : '100+',
-)
-const categoryCountDisplay = computed(() => `${categoryList.value.length || 5}`)
-const tagCountDisplay = computed(() => `${tagList.value.length || 9}`)
 const modeHint = computed(() => {
-  if (searchMode.value === 'keyword') return '按标题、标签、分类与简介综合匹配'
-  if (searchMode.value === 'semantic') return '用自然语言描述画面，查找语义相近的作品'
-  return '选择参考图，按画面特征查找相似作品'
+  if (searchMode.value === 'keyword') return localeStore.ll('Search by title, tag, category or description', '按标题、标签、分类与简介联合检索')
+  if (searchMode.value === 'semantic') return localeStore.ll('Describe the image you need', '用自然语言描述画面，匹配视觉语义')
+  return localeStore.ll('The reference image is used for this search only', '参考图不会发布到图库，仅用于本次画面相似度检索')
 })
-const searchHint = computed(() =>
-  searchMode.value === 'keyword'
-    ? '支持名称、标签、分类和简介联合排序'
-    : '画面描述会转换为向量，不需要完全复述图片文字',
-)
 const resultNote = computed(() => {
-  if (searchMode.value === 'keyword') return '实时更新 · 审核通过的公开精选'
-  if (searchMode.value === 'semantic') return '语义匹配 · 仅返回当前可见作品'
-  return '画面相似 · 参考图不会发布到图库'
+  if (searchMode.value === 'keyword') return localeStore.ll('CURATED ASSETS', '策展资产')
+  if (searchMode.value === 'semantic') return localeStore.ll('VISUAL MATCH / PERMISSION FILTERED', '视觉匹配 / 权限过滤')
+  return localeStore.ll('IMAGE SIMILARITY / ONE-TIME REFERENCE', '画面相似 / 一次性参考')
 })
 
+const capabilities = computed(() => [
+  {
+    title: localeStore.ll('Image Search', '像素级检索'),
+    description: localeStore.ll('Find visually related assets through one multimodal image and text space.', '图片和文字进入同一个多模态空间，找出画面真正相近的素材。'),
+    icon: SearchOutlined,
+    action: () => scrollToGallery(),
+  },
+  {
+    title: localeStore.ll('Workspaces', '团队空间'),
+    description: localeStore.ll('Separate personal files, team projects and review work with clear roles.', '把个人资产、团队协作与审核项目分开管理，并按角色控制查看和编辑。'),
+    icon: TeamOutlined,
+    action: () => requireLoginAndGo('/my_space'),
+  },
+  {
+    title: localeStore.ll('Curator Assistant', 'AI 策展助手'),
+    description: localeStore.ll('Describe a use case, attach a reference or select assets for comparison.', '描述用途、上传参考图或直接选中素材，让助手完成查找、比较与导入。'),
+    icon: RobotOutlined,
+    action: () => openAgent(),
+  },
+  {
+    title: localeStore.ll('Review Workflow', '可追溯审核'),
+    description: localeStore.ll('Automated checks, human review and resubmission stay in one traceable Flowable process.', '机器初审、人工复核与退回重提都保留在可追溯的 Flowable 流程中。'),
+    icon: SafetyCertificateOutlined,
+    action: () => requireLoginAndGo('/my_uploads'),
+  },
+])
+
+const workflowSteps = computed(() => [
+  { title: localeStore.ll('Submit', '提交'), note: localeStore.ll('Version archived', '版本与修订号归档') },
+  { title: localeStore.ll('Auto Check', '机器初审'), note: localeStore.ll('Risk decides the route', '检测结果决定路径') },
+  { title: localeStore.ll('Human Review', '人工复核'), note: localeStore.ll('Reviewer handles the task', '审核员处理待办') },
+  { title: localeStore.ll('Resubmit', '补交与重提'), note: localeStore.ll('Each round is retained', '循环保留每轮意见') },
+  { title: localeStore.ll('Publish', '发布'), note: localeStore.ll('Search and graph sync', '同步检索与图谱') },
+  { title: localeStore.ll('Review', '复盘'), note: localeStore.ll('Full history available', '完整流程可追溯') },
+])
 const normalizeMatchRecords = (payload: any) => {
   const container = payload?.data ?? payload
-  const records = Array.isArray(container)
-    ? container
-    : container?.records ?? container?.list ?? []
+  const records = Array.isArray(container) ? container : container?.records ?? container?.list ?? []
   return {
     records: (Array.isArray(records) ? records : []).map((item: any) => {
       if (item?.picture) return item as API.PictureMatchVO
-      if (item?.id) {
-        return { ...item, picture: item } as API.PictureMatchVO
-      }
+      if (item?.id) return { ...item, picture: item } as API.PictureMatchVO
       return item as API.PictureMatchVO
     }),
     total: Number(container?.total ?? (Array.isArray(records) ? records.length : 0)),
@@ -309,136 +370,115 @@ const normalizeMatchRecords = (payload: any) => {
 }
 
 const applySearchResult = (payload: any) => {
-  const { records, total: resultTotal } = normalizeMatchRecords(payload)
-  const nextMap: Record<string, API.PictureMatchVO> = {}
+  const normalized = normalizeMatchRecords(payload)
   const nextData: API.PictureVO[] = []
-  records.forEach((item) => {
-    const picture = item.picture
-    if (!picture?.id) return
-    nextData.push(picture)
-    nextMap[String(picture.id)] = item
+  const nextMap: Record<string, API.PictureMatchVO> = {}
+  normalized.records.forEach((item) => {
+    if (!item.picture?.id) return
+    nextData.push(item.picture)
+    nextMap[String(item.picture.id)] = item
   })
   dataList.value = nextData
   matchMap.value = nextMap
-  total.value = resultTotal
+  total.value = normalized.total
+}
+
+const getTagCategoryOptions = async () => {
+  try {
+    const res = await listPictureTagCategoryUsingGet()
+    if (res.data.code === 0 && res.data.data) {
+      tagList.value = res.data.data.tagList ?? []
+      categoryList.value = res.data.data.categoryList ?? []
+    }
+  } catch (error) {
+    tagList.value = ['自然', '建筑', '海岸', '极简', '森林', '人文', '城市', '山谷', '桥梁', '河流']
+    categoryList.value = ['自然', '建筑', '人文', '城市', '极简', '静物']
+  }
 }
 
 const fetchData = async () => {
-  if (searchMode.value === 'semantic' && !semanticQuery.value.trim()) {
-    dataList.value = []
-    matchMap.value = {}
-    total.value = 0
-    loading.value = false
-    return
-  }
-  if (searchMode.value === 'similar' && !referenceFile.value) {
-    dataList.value = []
-    matchMap.value = {}
-    total.value = 0
-    loading.value = false
-    return
-  }
-
   loading.value = true
   try {
     const current = searchParams.current ?? 1
     const pageSize = searchParams.pageSize ?? 12
-    let res
-
-    if (searchMode.value === 'keyword') {
-      const params: API.KeywordSearchRequest = {
+    let res: any
+    if (searchMode.value === 'semantic') {
+      if (!semanticQuery.value.trim()) {
+        dataList.value = []
+        matchMap.value = {}
+        total.value = 0
+        loading.value = false
+        return
+      }
+      res = await searchSemanticUsingPost({ query: semanticQuery.value.trim(), current, pageSize })
+    } else if (searchMode.value === 'similar') {
+      if (!referenceFile.value) {
+        dataList.value = []
+        matchMap.value = {}
+        total.value = 0
+        loading.value = false
+        return
+      }
+      res = await searchSimilarUsingPost(referenceFile.value, { current, pageSize, limit: pageSize })
+    } else {
+      res = await searchKeywordUsingPost({
         searchText: searchParams.searchText?.trim() || undefined,
         category: selectedCategory.value === 'all' ? undefined : selectedCategory.value,
-        tags: selectedTags.value.length ? [...selectedTags.value] : [],
-        current,
-        pageSize,
-      }
-      res = await searchKeywordUsingPost(params)
-    } else if (searchMode.value === 'semantic') {
-      res = await searchSemanticUsingPost({
-        query: semanticQuery.value.trim(),
+        tags: selectedTags.value.length ? [...selectedTags.value] : undefined,
         current,
         pageSize,
       })
-    } else {
-      const file = referenceFile.value
-      if (!file) return
-      res = await searchSimilarUsingPost(file, {
-        current,
-        pageSize,
-        limit: pageSize,
-      })
     }
-
-    if (res.data.code === 0 && res.data.data !== undefined) {
-      applySearchResult(res.data.data)
-    } else {
-      dataList.value = []
-      matchMap.value = {}
-      total.value = 0
-      message.error(res.data.message || '搜索失败')
-    }
+    if (res.data.code === 0) applySearchResult(res.data.data)
+    else throw new Error(res.data.message || '搜索失败')
   } catch (error) {
-    const err = error as any
-    console.error('[HomeView] fetchData failed', error)
     dataList.value = []
     matchMap.value = {}
     total.value = 0
-    message.error('网络异常，搜索失败')
+    console.error('首页图库加载失败', error)
+    message.error(localeStore.ll('Unable to load the archive: ', '图库加载失败：') + ((error as any)?.response?.data?.message || (error as any)?.message || localeStore.ll('Please try again later', '请稍后重试')))
   } finally {
     loading.value = false
   }
 }
 
-const openAgentWorkspace = () => {
-  agentStore.open()
-  if (searchMode.value === 'semantic' && semanticQuery.value.trim()) {
-    void agentStore.send(semanticQuery.value.trim())
-  }
-}
-
 const doSearch = () => {
   if (searchMode.value === 'semantic' && !semanticQuery.value.trim()) {
-    message.warning('请先描述想找的画面')
+    message.warning(localeStore.ll('Describe the image you need', '请先描述想找的画面'))
     return
   }
   if (searchMode.value === 'similar' && !referenceFile.value) {
-    message.warning('请先选择一张参考图')
+    message.warning(localeStore.ll('Choose a reference image first', '请先选择一张参考图'))
     return
   }
   searchParams.current = 1
-  fetchData()
+  void fetchData()
 }
 
-const onModeChange = () => {
+const switchMode = (mode: SearchMode) => {
+  searchMode.value = mode
   searchParams.current = 1
-  dataList.value = []
-  matchMap.value = {}
-  total.value = 0
-  if (searchMode.value === 'keyword' || (searchMode.value === 'semantic' && semanticQuery.value.trim())) {
-    fetchData()
-  }
+  if (mode === 'keyword') void fetchData()
+  if (mode === 'semantic' && semanticQuery.value.trim()) void fetchData()
 }
 
-const chooseReferenceFile = () => {
-  referenceFileInput.value?.click()
+const selectCategory = (category: string) => {
+  selectedCategory.value = category
+  doSearch()
 }
 
+const toggleTag = (tag: string) => {
+  selectedTags.value = selectedTags.value.includes(tag)
+    ? selectedTags.value.filter((item) => item !== tag)
+    : [...selectedTags.value, tag]
+  doSearch()
+}
+
+const chooseReferenceFile = () => referenceFileInput.value?.click()
 const onReferenceFileChange = (event: Event) => {
   const input = event.target as HTMLInputElement
   referenceFile.value = input.files?.[0]
-  if (referenceFile.value) {
-    doSearch()
-  }
-}
-
-const toggleTag = (tag: string, checked: boolean) => {
-  if (checked && !selectedTags.value.includes(tag)) {
-    selectedTags.value = [...selectedTags.value, tag]
-  } else if (!checked) {
-    selectedTags.value = selectedTags.value.filter((item) => item !== tag)
-  }
-  doSearch()
+  if (referenceFile.value) doSearch()
 }
 
 const resetFilters = () => {
@@ -448,734 +488,65 @@ const resetFilters = () => {
   searchParams.searchText = ''
   semanticQuery.value = ''
   referenceFile.value = undefined
-  if (referenceFileInput.value) {
-    referenceFileInput.value.value = ''
-  }
+  if (referenceFileInput.value) referenceFileInput.value.value = ''
   doSearch()
 }
 
-const onPageChange = (page: number, pageSize: number) => {
+const onPageChange = (page: number) => {
   searchParams.current = page
-  searchParams.pageSize = pageSize
-  fetchData()
+  void fetchData()
 }
 
 const scrollToGallery = () => {
-  document.getElementById('gallerySection')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  document.getElementById('discover')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const requireLoginAndGo = (path: string) => {
+  if (loginUserStore.loginUser.id) {
+    router.push(path)
+    return
+  }
+  message.info(localeStore.ll('Sign in to continue', '登录后即可继续'))
+  router.push({ path: '/user/login', query: { redirect: path } })
 }
 
 const goUpload = () => {
-  if (loginUserStore.loginUser.id) {
-    router.push('/add_picture')
-    return
-  }
-  message.info('登录后即可上传作品')
-  router.push({ path: '/user/login', query: { redirect: '/add_picture' } })
+  requireLoginAndGo('/add_picture')
 }
 
-const openPicture = (picture: API.PictureVO) => {
-  router.push(`/picture/${picture.id}`)
+const openAgent = () => {
+  if (!loginUserStore.loginUser.id) {
+    requireLoginAndGo('/')
+    return
+  }
+  agentStore.open()
+}
+
+const setupReveal = () => {
+  revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible')
+          revealObserver?.unobserve(entry.target)
+        }
+      })
+    },
+    { threshold: 0.12 },
+  )
+  document.querySelectorAll('.ty-reveal').forEach((element) => revealObserver?.observe(element))
 }
 
 onMounted(async () => {
+  await nextTick()
+  window.setTimeout(() => { introReady.value = true }, 80)
+  setupReveal()
   await Promise.all([getTagCategoryOptions(), fetchData()])
 })
-const features = [
-  {
-    title: '高质量精选图库',
-    description: '覆盖模板、电商、海报、素材与表情包，支持关键词、分类和标签多级筛选。',
-    icon: PictureOutlined,
-  },
-  {
-    title: '个人与团队空间',
-    description: '私有空间独立管理，团队空间支持成员角色、上传、编辑与实时协作。',
-    icon: TeamOutlined,
-  },
-  {
-    title: 'AI 智能扩图',
-    description: '基于现有图片发起扩图任务，快速生成更适合横幅、海报与社交媒体的构图。',
-    icon: RobotOutlined,
-  },
-  {
-    title: '内容审核机制',
-    description: '从草稿、待审核到通过或拒绝，完整保留审核状态与后台管理链路。',
-    icon: SafetyCertificateOutlined,
-  },
-]
 
-const getTagCategoryOptions = async () => {
-  try {
-    const res = await listPictureTagCategoryUsingGet()
-    if (res.data.code === 0 && res.data.data) {
-      tagList.value = res.data.data.tagList ?? []
-      categoryList.value = res.data.data.categoryList ?? []
-    }
-  } catch {
-    message.warning('分类与标签加载失败，已展示默认内容')
-  }
-}
-
+onBeforeUnmount(() => revealObserver?.disconnect())
 </script>
 
 <style scoped>
-#homePage {
-  max-width: 1440px;
-  margin: 0 auto;
-  color: #172033;
-}
-
-.hero-panel {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(440px, 0.98fr);
-  gap: 38px;
-  min-height: 510px;
-  padding: 56px 56px 42px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 32px;
-  background:
-    radial-gradient(circle at 18% 16%, rgba(84, 150, 255, 0.22), transparent 34%),
-    radial-gradient(circle at 82% 75%, rgba(76, 210, 190, 0.2), transparent 34%),
-    linear-gradient(135deg, #f4f8ff 0%, #ffffff 48%, #eefaf7 100%);
-  box-shadow: 0 24px 70px rgba(61, 89, 141, 0.13);
-}
-
-.hero-panel::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  content: '';
-  background-image: linear-gradient(rgba(80, 118, 175, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(80, 118, 175, 0.045) 1px, transparent 1px);
-  background-size: 34px 34px;
-  mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.38), transparent 76%);
-}
-
-.hero-glow {
-  position: absolute;
-  border-radius: 999px;
-  filter: blur(10px);
-  pointer-events: none;
-}
-
-.hero-glow-left {
-  top: -130px;
-  left: -100px;
-  width: 320px;
-  height: 320px;
-  background: rgba(100, 166, 255, 0.13);
-}
-
-.hero-glow-right {
-  right: -120px;
-  bottom: -150px;
-  width: 360px;
-  height: 360px;
-  background: rgba(55, 211, 184, 0.12);
-}
-
-.hero-copy {
-  position: relative;
-  z-index: 2;
-  align-self: center;
-}
-
-.eyebrow-tag {
-  margin-bottom: 18px;
-  padding: 5px 12px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.8px;
-  border: 0;
-  border-radius: 999px;
-}
-
-.hero-copy h1 {
-  max-width: 680px;
-  margin: 0;
-  color: #15213a;
-  font-family: 'Alibaba PuHuiTi', 'Microsoft YaHei', sans-serif;
-  font-size: clamp(42px, 4.5vw, 70px);
-  font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -2.5px;
-}
-
-.hero-copy h1 span {
-  color: transparent;
-  background: linear-gradient(96deg, #2f6fed 2%, #16a58d 96%);
-  background-clip: text;
-  -webkit-background-clip: text;
-}
-
-.hero-description {
-  max-width: 600px;
-  margin: 24px 0 0;
-  color: #60708c;
-  font-size: 16px;
-  line-height: 1.9;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 30px;
-}
-
-.primary-action,
-.secondary-action {
-  height: 48px;
-  padding: 0 24px;
-  font-weight: 700;
-  border-radius: 14px;
-}
-
-.primary-action {
-  border: 0;
-  background: linear-gradient(96deg, #3069e8, #16a58d);
-  box-shadow: 0 12px 25px rgba(47, 111, 237, 0.25);
-}
-
-.secondary-action {
-  color: #2b3b55;
-  border-color: rgba(51, 88, 151, 0.18);
-  background: rgba(255, 255, 255, 0.76);
-  backdrop-filter: blur(8px);
-}
-
-.hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0;
-  margin-top: 40px;
-}
-
-.hero-stat {
-  display: flex;
-  flex-direction: column;
-  min-width: 105px;
-  padding: 0 22px;
-  border-right: 1px solid rgba(70, 105, 161, 0.14);
-}
-
-.hero-stat:first-child {
-  padding-left: 0;
-}
-
-.hero-stat-last {
-  border-right: 0;
-}
-
-.hero-stat strong {
-  color: #1d2d4b;
-  font-size: 26px;
-  line-height: 1.1;
-}
-
-.hero-stat span {
-  margin-top: 6px;
-  color: #7d8aa1;
-  font-size: 12px;
-}
-
-.hero-visual {
-  position: relative;
-  z-index: 2;
-  min-height: 410px;
-}
-
-.hero-card {
-  position: absolute;
-  overflow: hidden;
-  cursor: pointer;
-  border: 5px solid rgba(255, 255, 255, 0.9);
-  border-radius: 22px;
-  background: #dfe9f8;
-  box-shadow: 0 22px 48px rgba(38, 65, 111, 0.2);
-  transition: transform 0.35s ease, box-shadow 0.35s ease;
-}
-
-.hero-card:hover {
-  z-index: 10;
-  transform: translateY(-7px) rotate(0deg) scale(1.025);
-  box-shadow: 0 30px 60px rgba(38, 65, 111, 0.28);
-}
-
-.hero-card img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.hero-card-caption {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 36px 15px 14px;
-  color: white;
-  background: linear-gradient(transparent, rgba(8, 17, 33, 0.82));
-}
-
-.hero-card-caption span {
-  font-size: 10px;
-  letter-spacing: 1.3px;
-  opacity: 0.78;
-}
-
-.hero-card-caption strong {
-  overflow: hidden;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hero-card-1 {
-  top: 12px;
-  right: 8px;
-  width: 58%;
-  height: 58%;
-  transform: rotate(3deg);
-}
-
-.hero-card-2 {
-  bottom: 0;
-  left: 0;
-  width: 54%;
-  height: 52%;
-  transform: rotate(-4deg);
-}
-
-.hero-card-3 {
-  right: 0;
-  bottom: 8px;
-  width: 39%;
-  height: 36%;
-  transform: rotate(4deg);
-}
-
-.hero-card-4 {
-  top: 0;
-  left: 4%;
-  width: 32%;
-  height: 29%;
-  transform: rotate(-3deg);
-}
-
-.hero-skeleton {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
-  height: 100%;
-}
-
-.skeleton-block {
-  border-radius: 22px;
-  background: linear-gradient(100deg, #e5edf8 20%, #f5f9ff 42%, #e5edf8 60%);
-  background-size: 220% 100%;
-  animation: skeletonShine 1.5s infinite linear;
-}
-
-@keyframes skeletonShine {
-  to {
-    background-position: -220% 0;
-  }
-}
-
-.gallery-section {
-  padding: 76px 16px 24px;
-}
-
-.section-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-  max-width: 1120px;
-  margin: 0 auto 28px;
-}
-
-.section-kicker {
-  display: block;
-  margin-bottom: 10px;
-  color: #3577e8;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 2.4px;
-}
-
-.section-heading h2,
-.capability-heading h2 {
-  margin: 0;
-  color: #18243c;
-  font-size: clamp(26px, 3vw, 38px);
-  line-height: 1.3;
-}
-
-.section-heading p {
-  max-width: 760px;
-  margin: 12px 0 0;
-  color: #7a879b;
-  line-height: 1.8;
-}
-
-.reset-button {
-  flex: none;
-  padding: 0;
-  font-weight: 600;
-}
-
-.search-mode-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  max-width: 1120px;
-  margin: 0 auto 16px;
-}
-
-.search-mode-row :deep(.ant-radio-group) {
-  padding: 4px;
-  border: 1px solid rgba(65, 100, 158, 0.1);
-  border-radius: 14px;
-  background: #f7f9fd;
-}
-
-.search-mode-row :deep(.ant-radio-button-wrapper) {
-  border: 0 !important;
-  border-radius: 10px !important;
-  color: #60708c;
-  font-weight: 600;
-  box-shadow: none !important;
-}
-
-.search-mode-row :deep(.ant-radio-button-wrapper-checked) {
-  color: #fff;
-  background: linear-gradient(96deg, #3069e8, #16a58d);
-}
-
-.mode-note {
-  color: #8a96a9;
-  font-size: 12px;
-}
-
-.search-row {
-  max-width: 1120px;
-  margin: 0 auto 20px;
-}
-
-.similar-upload-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  align-items: center;
-  min-height: 52px;
-  padding: 10px 14px;
-  border: 1px dashed rgba(62, 100, 162, 0.28);
-  border-radius: 15px;
-  background: rgba(248, 250, 255, 0.86);
-}
-
-.similar-upload-row .search-hint {
-  margin-top: 0;
-}
-
-.hidden-file-input {
-  display: none;
-}
-
-.selected-file {
-  overflow: hidden;
-  max-width: min(560px, 70vw);
-  color: #3f5475;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.search-row {
-  max-width: 1120px;
-  margin: 0 auto 20px;
-}
-
-.search-row :deep(.ant-input-affix-wrapper) {
-  height: 52px;
-  padding-inline: 18px;
-  border-color: rgba(62, 100, 162, 0.16);
-  border-radius: 15px 0 0 15px;
-}
-
-.search-row :deep(.ant-input-search-button) {
-  height: 52px;
-  padding-inline: 28px;
-  font-weight: 700;
-  border-radius: 0 15px 15px 0;
-}
-
-.search-hint {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 9px;
-  color: #98a2b3;
-  font-size: 12px;
-}
-
-.category-tabs {
-  max-width: 1120px;
-  margin: 0 auto;
-}
-
-.category-tabs :deep(.ant-tabs-nav) {
-  margin-bottom: 14px;
-}
-
-.category-tabs :deep(.ant-tabs-tab) {
-  padding: 10px 2px;
-  font-weight: 600;
-}
-
-.tag-filter {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  max-width: 1120px;
-  margin: 8px auto 26px;
-  padding: 16px 18px;
-  border: 1px solid rgba(70, 106, 166, 0.1);
-  border-radius: 16px;
-  background: rgba(248, 250, 255, 0.86);
-}
-
-.tag-filter-label {
-  flex: none;
-  padding-top: 5px;
-  color: #596980;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.filter-tag {
-  margin-inline-end: 0;
-  padding: 5px 12px;
-  color: #5d6b82;
-  border-radius: 999px;
-  background: #eef3fa;
-  transition: all 0.2s ease;
-}
-
-.filter-tag:hover {
-  color: #2f6fed;
-  background: #e4edff;
-}
-
-.filter-tag.ant-tag-checkable-checked {
-  color: #fff;
-  background: linear-gradient(96deg, #3069e8, #16a58d);
-}
-
-.result-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 1120px;
-  margin: 0 auto 18px;
-  color: #7d8aa1;
-  font-size: 13px;
-}
-
-.result-meta strong {
-  color: #24334d;
-  font-size: 20px;
-}
-
-.result-filter {
-  margin-left: 8px;
-  color: #3577e8;
-}
-
-.result-note {
-  font-size: 12px;
-}
-
-.gallery-pagination {
-  margin-top: 30px;
-  text-align: right;
-}
-
-.gallery-empty {
-  padding: 70px 0;
-}
-
-.capability-section {
-  max-width: 1152px;
-  margin: 72px auto 24px;
-  padding: 0 16px;
-}
-
-.capability-heading {
-  margin-bottom: 26px;
-}
-
-.capability-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.capability-card {
-  min-height: 210px;
-  padding: 24px;
-  border: 1px solid rgba(65, 100, 158, 0.1);
-  border-radius: 20px;
-  background: linear-gradient(145deg, #ffffff, #f8fbff);
-  box-shadow: 0 10px 30px rgba(64, 95, 144, 0.07);
-}
-
-.capability-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 18px;
-  color: #2f6fed;
-  font-size: 20px;
-  border-radius: 12px;
-  background: #eaf1ff;
-  place-items: center;
-}
-
-.capability-card h3 {
-  margin: 0 0 10px;
-  color: #26344c;
-  font-size: 17px;
-}
-
-.capability-card p {
-  margin: 0;
-  color: #7a879b;
-  font-size: 13px;
-  line-height: 1.8;
-}
-
-@media (max-width: 1100px) {
-  .hero-panel {
-    grid-template-columns: 1fr;
-    padding: 46px 38px 38px;
-  }
-
-  .hero-visual {
-    min-height: 420px;
-  }
-
-  .capability-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 768px) {
-  .hero-panel {
-    min-height: auto;
-    padding: 34px 22px 28px;
-    border-radius: 24px;
-  }
-
-  .hero-copy h1 {
-    font-size: 43px;
-    letter-spacing: -1.8px;
-  }
-
-  .hero-description {
-    font-size: 14px;
-  }
-
-  .hero-stats {
-    margin-top: 28px;
-  }
-
-  .hero-stat {
-    min-width: 50%;
-    margin-bottom: 18px;
-    padding: 0 12px;
-  }
-
-  .hero-stat:nth-child(2) {
-    border-right: 0;
-  }
-
-  .hero-visual {
-    min-height: 330px;
-  }
-
-  .hero-card-caption {
-    display: none;
-  }
-
-  .gallery-section {
-    padding-top: 54px;
-  }
-
-  .section-heading,
-  .result-meta {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .section-heading {
-    padding: 0 4px;
-  }
-
-  .tag-filter {
-    flex-direction: column;
-  }
-
-  .result-note {
-    display: none;
-  }
-
-  .capability-section {
-    margin-top: 54px;
-  }
-
-  .capability-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .capability-card {
-    min-height: auto;
-  }
-}
-
-@media (max-width: 480px) {
-  .hero-actions {
-    flex-direction: column;
-  }
-
-  .primary-action,
-  .secondary-action {
-    width: 100%;
-  }
-
-  .hero-visual {
-    min-height: 280px;
-  }
-
-  .hero-card {
-    border-width: 3px;
-    border-radius: 16px;
-  }
-}
-.agent-search-entry {
-  color: #315a8b;
-  font-size: 12px;
-  font-weight: 600;
-  border: 1px solid #d8e4f2;
-  border-radius: 999px;
-  background: #f7fbff;
-}
+.home-page{overflow:hidden}.hero{position:relative;min-height:100vh;padding:calc(var(--ty-header-height) + 30px) 0 0;background:var(--ty-paper)}.hero-grid{display:grid;grid-template-columns:minmax(360px,.82fr) minmax(520px,1.18fr);gap:40px;width:min(100% - var(--ty-page-x) * 2,1500px);min-height:calc(100vh - var(--ty-header-height) - 60px);margin-inline:auto}.hero-copy{display:flex;flex-direction:column;justify-content:center;padding:54px 0 34px}.hero-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:clamp(40px,7vh,88px)}.hero-code{color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:11px;font-style:italic}.hero-copy h1{margin:0;font-size:clamp(48px,6vw,96px);font-weight:500;letter-spacing:-.065em;line-height:.95}.hero-copy h1 span{display:block;opacity:0;transform:translateY(45px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}.hero-copy h1 span:nth-child(1){transition-delay:.12s}.hero-copy h1 span:nth-child(2){transition-delay:.22s}.hero-copy h1 span:nth-child(3){transition-delay:.32s}.intro-ready .hero-copy h1 span{opacity:1;transform:translateY(0)}.hero-last-line{white-space:nowrap}.hero-dot{display:inline-block!important;color:var(--ty-muted)}.hero-description{max-width:600px;margin:34px 0 0;color:var(--ty-muted);font-size:14px;line-height:1.95}.hero-actions{display:flex;gap:34px;align-items:center;margin-top:38px}.text-action{display:inline-flex;align-items:center;gap:14px;padding:0 0 7px;color:var(--ty-muted);font-size:12px;font-weight:700;letter-spacing:.05em;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer;transition:color .25s ease,border-color .25s ease}.text-action span{font-size:16px;font-weight:400}.text-action:hover{color:var(--ty-ink);border-color:var(--ty-ink)}.primary-text-action{color:var(--ty-ink)}.hero-foot{display:flex;align-items:center;gap:16px;margin-top:auto;padding-top:50px;color:var(--ty-muted-light);font-size:9px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}.hero-scroll-line{width:82px;height:1px;background:var(--ty-line-strong)}.hero-stage{position:relative;min-height:650px;margin:28px 0 34px;overflow:hidden;background:linear-gradient(150deg,#e8e8e8 0%,#f4f4f4 54%,#e1e1e1 100%)}.hero-stage::after{position:absolute;inset:0;background:none;content:'';opacity:0}.hero-stage-word{position:absolute;z-index:1;top:46%;left:50%;color:rgba(17,17,15,.09);font-size:clamp(90px,12vw,178px);font-weight:800;letter-spacing:-.09em;line-height:.8;transform:translate(-50%,-50%);white-space:nowrap}.hero-image{position:absolute;z-index:3;overflow:hidden;background-color:#d1d1d1;background-position:center;background-size:cover;box-shadow:0 12px 28px rgba(17,17,15,.10);opacity:0;transform:translateY(44px) scale(.94);filter:grayscale(1) contrast(.95);transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,.7,.2,1),filter .5s ease}.hero-image::after{position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,17,15,.08),transparent 45%,rgba(17,17,15,.2));content:''}.hero-image span{position:absolute;z-index:1;right:9px;bottom:8px;color:rgba(255,255,255,.8);font-size:8px;letter-spacing:.12em}.hero-image-1{top:11%;left:7%;width:34%;height:38%;transition-delay:.2s}.hero-image-2{top:8%;right:8%;width:28%;height:26%;transition-delay:.34s}.hero-image-3{right:6%;bottom:13%;width:39%;height:34%;transition-delay:.46s}.hero-image-4{left:9%;bottom:9%;width:25%;height:27%;transition-delay:.58s}.hero-image-5{top:39%;left:31%;width:25%;height:22%;transition-delay:.7s}.intro-ready .hero-image{opacity:1;transform:translateY(0) scale(1)}.stage-frame{display:none}.frame-a{top:20%;left:20%;width:48%;height:38%}.frame-b{right:16%;bottom:18%;width:42%;height:32%;border-style:dashed}.stage-cross{display:none}.stage-cross::before,.stage-cross::after{position:absolute;background:rgba(17,17,15,.42);content:''}.stage-cross::before{top:21px;left:0;width:44px;height:1px}.stage-cross::after{top:0;left:21px;width:1px;height:44px}.cross-a{top:10%;right:24%}.cross-b{bottom:9%;left:18%}.stage-label{position:absolute;z-index:4;color:var(--ty-muted);font-size:8px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;opacity:0;transition:opacity .8s ease 1.1s}.intro-ready .stage-label{opacity:1}.label-a{top:20px;left:22px}.label-b{right:22px;bottom:20px}.stage-index{position:absolute;z-index:4;bottom:24px;left:24px;color:var(--ty-muted);font-family:var(--ty-font-serif);font-size:10px;font-style:italic;letter-spacing:.08em}.stage-illustration{position:absolute;z-index:2;right:-20px;bottom:-14px;width:56%;color:rgba(17,17,15,.42);opacity:0;transform:translateY(18px);transition:opacity 1s ease 1s,transform 1s ease 1s}.intro-ready .stage-illustration{opacity:1;transform:translateY(0)}.hero-marquee{overflow:hidden;margin-top:8px;border-top:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line)}.hero-marquee>div{display:flex;align-items:center;gap:34px;width:max-content;padding:15px 0;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;animation:marquee 28s linear infinite}.hero-marquee i{width:4px;height:4px;border-radius:50%;background:var(--ty-muted-light)}@keyframes marquee{to{transform:translateX(-50%)}}.intro-section{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:clamp(54px,9vw,150px);padding-top:var(--ty-section-y);padding-bottom:var(--ty-section-y)}.intro-number{display:none}.intro-copy h2{max-width:900px;margin:22px 0 0;font-size:clamp(32px,4.3vw,66px);font-weight:400;letter-spacing:-.055em;line-height:1.05}.intro-side{align-self:end;padding-bottom:8px}.intro-side p{margin:0;color:var(--ty-muted);font-size:13px;line-height:1.9}.intro-side a{display:inline-block;margin-top:20px;padding-bottom:5px;color:var(--ty-ink);font-size:11px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.selected-section{padding-bottom:var(--ty-section-y)}.section-link{display:inline-flex;gap:8px;align-items:center;padding:0 0 5px;color:var(--ty-ink);font-size:11px;font-weight:700;border:0;border-bottom:1px solid var(--ty-ink);background:transparent;cursor:pointer}.selected-grid{display:grid;grid-template-columns:1.35fr .8fr .8fr;gap:28px;padding-top:38px}.selected-card-1{margin-top:58px}.selected-card-2{margin-top:120px}.selected-card-3{margin-top:18px}.selected-placeholder{height:440px;margin-top:38px;background:linear-gradient(110deg,var(--ty-paper-deep),var(--ty-surface),var(--ty-paper-deep))}.capability-section{padding:var(--ty-section-y) 0;color:var(--ty-surface);background:var(--ty-ink)}.capability-section :deep(.ty-kicker),.capability-section :deep(.ty-section-header p){color:rgba(242,240,235,.5)}.capability-section :deep(.ty-section-header h2){color:var(--ty-surface)}.capability-section :deep(.ty-section-header){border-bottom-color:rgba(242,240,235,.2)}.capability-list{margin-top:46px}.capability-item{display:grid;grid-template-columns:56px 46px minmax(0,1fr) 28px;align-items:center;gap:22px;padding:28px 0;border-bottom:1px solid rgba(242,240,235,.16);cursor:pointer;transition:padding .3s ease,background .3s ease}.capability-item:hover{padding-right:18px;padding-left:18px;background:rgba(242,240,235,.045)}.capability-index{color:rgba(242,240,235,.32);font-family:var(--ty-font-serif);font-size:12px;font-style:italic}.capability-icon{display:grid;width:42px;height:42px;color:rgba(242,240,235,.72);font-size:18px;border:1px solid rgba(242,240,235,.25);place-items:center}.capability-copy h3{margin:0;color:var(--ty-surface);font-size:19px;font-weight:500}.capability-copy p{max-width:720px;margin:7px 0 0;color:rgba(242,240,235,.52);font-size:12px;line-height:1.8}.capability-arrow{color:rgba(242,240,235,.48);font-size:20px}.discover-section{padding-top:var(--ty-section-y);padding-bottom:var(--ty-section-y)}.discover-anchor{position:relative;top:-140px}.result-count{align-self:end;color:var(--ty-ink);font-size:36px;font-weight:400;letter-spacing:-.05em;line-height:1}.result-count small{display:block;margin-top:5px;color:var(--ty-muted);font-size:8px;font-weight:700;letter-spacing:.15em;text-align:right}.search-panel{padding:34px 0 16px}.search-modes{display:flex;gap:28px;padding-bottom:16px}.search-modes button{padding:0 0 6px;color:var(--ty-muted);font-size:11px;font-weight:700;letter-spacing:.08em;border:0;border-bottom:1px solid transparent;background:transparent;cursor:pointer}.search-modes button.active{color:var(--ty-ink);border-color:var(--ty-ink)}.search-main{display:grid;grid-template-columns:minmax(0,1fr) auto;border-bottom:1px solid var(--ty-ink)}.search-main input{width:100%;height:64px;padding:0;color:var(--ty-ink);font-size:20px;border:0;background:transparent;outline:0}.search-main input::placeholder{color:var(--ty-muted-light)}.search-main>button{min-width:110px;color:var(--ty-ink);font-size:12px;font-weight:700;border:0;background:transparent;cursor:pointer}.search-main .similar-picker{text-align:left;border-right:1px solid var(--ty-line)}.hidden-file{display:none}.search-note{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:12px;color:var(--ty-muted);font-size:10px}.search-note button{padding:0;color:var(--ty-ink);font-size:10px;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.filter-strip{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:24px;padding:17px 0;border-top:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line)}.category-filter{display:flex;flex-wrap:wrap;gap:20px}.category-filter button{padding:0;color:var(--ty-muted);font-size:11px;border:0;background:transparent;cursor:pointer}.category-filter button.active{color:var(--ty-ink);font-weight:700}.agent-entry{display:inline-flex;align-items:center;gap:8px;padding:0;color:var(--ty-ink);font-size:11px;font-weight:700;border:0;background:transparent;cursor:pointer}.tag-filter{display:flex;flex-wrap:wrap;gap:8px;padding:18px 0}.tag-filter>span{width:50px;padding-top:4px;color:var(--ty-muted-light);font-size:8px;font-weight:700;letter-spacing:.12em}.tag-filter button{padding:4px 10px;color:var(--ty-muted);font-size:10px;border:1px solid var(--ty-line);background:transparent;cursor:pointer}.tag-filter button.active{color:var(--ty-surface);border-color:var(--ty-ink);background:var(--ty-ink)}.result-bar{display:flex;justify-content:space-between;gap:20px;padding:18px 0 26px;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.pagination-row{display:flex;justify-content:flex-end;margin-top:42px}.workflow-section{padding:var(--ty-section-y) 0;background:var(--ty-paper-deep)}.workflow-inner{display:grid;grid-template-columns:minmax(320px,.8fr) minmax(520px,1.2fr);gap:80px}.workflow-copy h2{margin:22px 0 20px;font-size:clamp(38px,5vw,72px);font-weight:500;letter-spacing:-.055em;line-height:1}.workflow-copy p{max-width:470px;margin:0;color:var(--ty-muted);font-size:13px;line-height:1.9}.workflow-copy a{display:inline-block;margin-top:30px;padding-bottom:5px;color:var(--ty-ink);font-size:11px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.workflow-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--ty-line-strong);border-left:1px solid var(--ty-line)}.workflow-step{min-height:170px;padding:24px;border-right:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line)}.workflow-step span{display:block;color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:11px;font-style:italic}.workflow-step strong{display:block;margin-top:36px;color:var(--ty-ink);font-size:16px;font-weight:500}.workflow-step small{display:block;margin-top:5px;color:var(--ty-muted);font-size:10px}.closing-section{position:relative;padding-top:var(--ty-section-y);padding-bottom:var(--ty-section-y)}.closing-line{position:absolute;top:0;left:50%;width:1px;height:64px;background:var(--ty-line-strong)}.closing-copy{text-align:center}.closing-copy h2{margin:22px auto 0;font-size:clamp(40px,5vw,76px);font-weight:500;letter-spacing:-.055em;line-height:1.05}.closing-actions{display:flex;justify-content:center;gap:34px;margin-top:36px}.ty-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}.ty-reveal.is-visible{opacity:1;transform:translateY(0)}@media(max-width:1150px){.hero-grid{grid-template-columns:minmax(320px,.9fr) minmax(420px,1.1fr)}.hero-copy h1{font-size:clamp(46px,6vw,76px)}.selected-grid{grid-template-columns:1fr 1fr}.selected-card-1{grid-column:1/-1;margin-top:0;max-width:70%}.selected-card-2,.selected-card-3{margin-top:0}.intro-section{grid-template-columns:70px minmax(0,1fr)}.intro-side{grid-column:2;max-width:480px}.workflow-inner{gap:40px}}@media(max-width:900px){.hero-grid{grid-template-columns:1fr;min-height:auto}.hero-copy{padding-top:64px}.hero-stage{min-height:520px;margin-top:10px}.intro-section{grid-template-columns:1fr;gap:24px}.intro-side{grid-column:auto}.selected-card-1{max-width:100%}.workflow-inner{grid-template-columns:1fr}}@media(max-width:700px){.hero{padding-top:var(--ty-header-height)}.hero-grid{width:min(100% - 32px,1500px)}.hero-copy{padding:42px 0 20px}.hero-meta{margin-bottom:56px}.hero-copy h1{font-size:clamp(44px,13vw,68px)}.hero-description{margin-top:26px;font-size:13px}.hero-actions{gap:24px}.hero-foot{padding-top:38px}.hero-stage{min-height:400px}.hero-stage-word{font-size:100px}.hero-image-1{width:42%;height:34%}.hero-image-2{width:35%;height:23%}.hero-image-3{width:44%;height:31%}.hero-image-4{width:31%;height:23%}.hero-image-5{width:31%;height:20%}.selected-grid{grid-template-columns:1fr}.selected-card-1{max-width:100%}.capability-item{grid-template-columns:34px 38px minmax(0,1fr);gap:14px}.capability-arrow{display:none}.search-main input{font-size:16px}.filter-strip{align-items:flex-start;flex-direction:column}.tag-filter>span{width:100%}.workflow-steps{grid-template-columns:1fr}.closing-actions{align-items:center;flex-direction:column}.result-bar{flex-direction:column;gap:4px}.intro-section,.selected-section,.discover-section,.workflow-section,.closing-section{padding-top:86px;padding-bottom:86px}}
 </style>

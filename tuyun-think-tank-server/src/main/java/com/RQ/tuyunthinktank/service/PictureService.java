@@ -4,6 +4,7 @@ import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskResponse;
 import com.RQ.tuyunthinktank.model.dto.picture.*;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
+import com.RQ.tuyunthinktank.model.vo.PictureTagCategory;
 import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -66,6 +67,8 @@ public interface PictureService extends IService<Picture> {
      * @author RQ
      * @date 2025/6/13 下午3:31
      */
+    PictureTagCategory getPictureTagCategory();
+
     PictureVO getPictureVO(Picture picture, HttpServletRequest request);
 
     /**

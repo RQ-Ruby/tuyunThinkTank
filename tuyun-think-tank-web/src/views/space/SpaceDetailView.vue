@@ -1,200 +1,127 @@
 <template>
-  <div id="spaceDetailPage">
-    <!-- 空间信息 -->
-    <a-flex justify="space-between">
-      <h2>{{ space.spaceName }}（{{ spaceTypeText }}）</h2>
-      <a-space size="middle">
-        <a-button
-          v-if="canUpload"
-          type="primary"
-          :href="`/add_picture?spaceId=${id}`"
-          target="_blank"
-        >
-          + 创建图片
-        </a-button>
-        <a-button
-          v-if="canManageUser"
-          :href="`/spaceUserManage/${id}`"
-          target="_blank"
-        >
-          成员管理
-        </a-button>
-        <a-button v-if="canEditSpace" :href="`/space/edit/${id}`" target="_blank">
-          编辑空间
-        </a-button>
-        <a-tooltip
-          :title="`占用空间 ${formatSize(space.totalSize ?? 0)} / ${formatSize(space.maxSize ?? 0)}`"
-        >
-          <a-progress
-            type="circle"
-            :size="42"
-            :percent="spaceUsagePercent"
-          />
-        </a-tooltip>
-      </a-space>
-    </a-flex>
-    <div style="margin-bottom: 16px" />
-    <!-- 搜索表单 -->
-    <PictureSearchForm :onSearch="onSearch" />
-    <div style="margin-bottom: 16px" />
-    <!-- 图片列表 -->
-    <PictureList :dataList="dataList" :loading="loading" />
-    <!-- 分页 -->
-    <a-pagination
-      style="text-align: right"
-      v-model:current="searchParams.current"
-      v-model:pageSize="searchParams.pageSize"
-      :total="total"
-      @change="onPageChange"
-    />
+  <div class="space-page">
+    <section class="space-hero" :style="{ backgroundImage: coverUrl ? 'url(' + coverUrl + ')' : undefined }">
+      <div class="space-hero-wash"></div>
+      <div class="space-hero-inner ty-container">
+        <div class="space-hero-top">
+          <router-link to="/my_space">← 空间索引</router-link>
+          <span>{{ spaceTypeText }} / {{ String(id).slice(-6) }}</span>
+        </div>
+        <div class="space-title-block">
+          <span class="space-label">WORKSPACE</span>
+          <h1>{{ space.spaceName || '空间' }}</h1>
+          <p>{{ space.user?.userName || '图云空间' }} · {{ space.totalCount ?? 0 }} 张素材 · {{ formatBytes(space.totalSize) }}</p>
+        </div>
+        <div class="space-hero-actions">
+          <router-link v-if="canUpload" :to="{ path: '/add_picture', query: { spaceId: id } }" class="hero-action primary">上传素材 ↗</router-link>
+          <router-link v-if="canManageUser" :to="{ path: '/spaceUserManage/' + id }" class="hero-action">成员管理</router-link>
+          <router-link v-if="canEditSpace" :to="{ path: '/space/edit/' + id }" class="hero-action">空间设置</router-link>
+        </div>
+      </div>
+      <div class="space-capacity"><i :style="{ width: spaceUsagePercent + '%' }"></i></div>
+    </section>
+
+    <section class="space-content ty-container">
+      <div class="space-toolbar">
+        <div class="asset-count"><strong>{{ total }}</strong><span>件可见资产</span></div>
+        <div class="space-search">
+          <input v-model="keyword" placeholder="在当前空间搜索名称、标签或简介" @keyup.enter="doSearch" />
+          <button @click="doSearch">搜索</button>
+          <button v-if="keyword" class="clear-search" @click="clearSearch">×</button>
+        </div>
+        <div class="capacity-copy"><span>{{ formatBytes(space.totalSize) }} / {{ formatBytes(space.maxSize) }}</span><small>{{ spaceUsagePercent }}% USED</small></div>
+      </div>
+
+      <PictureList :data-list="dataList" :loading="loading" compact />
+
+      <div v-if="total > pageSize" class="space-pagination">
+        <a-pagination :current="current" :page-size="pageSize" :total="total" :show-size-changer="false" @change="onPageChange" />
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getSpaceVoByIdUsingGet } from '@/api/spaceController'
 import { message } from 'ant-design-vue'
-import {
-  listPictureVoByPageUsingPost,
-} from '@/api/pictureController'
-import { formatSize } from '@/util'
-import { SPACE_TYPE_MAP, SPACE_PERMISSION_ENUM } from '@/constants/space'
 import PictureList from '@/components/PictureList.vue'
-import PictureSearchForm from '@/components/PictureSearchForm.vue'
+import { getSpaceVoByIdUsingGet } from '@/api/spaceController'
+import { useLocaleStore } from '@/stores/useLocaleStore'
+import { listPictureVoByPageUsingPost } from '@/api/pictureController'
+import { SPACE_PERMISSION_ENUM, SPACE_TYPE_MAP } from '@/constants/space'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
+import { formatSize } from '@/util'
 
-interface Props {
-  id: string | number
-}
-
-const props = defineProps<Props>()
+const props = defineProps<{ id: string | number }>()
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
 const space = ref<API.SpaceVO>({})
-const spaceId = computed(() => {
-  const id = String(props.id)
-  return /^\d+$/.test(id) ? id : undefined
-})
-const spaceTypeText = computed(() => {
-  const spaceType = space.value.spaceType
-  return spaceType == null ? '-' : (SPACE_TYPE_MAP[spaceType] ?? '未知空间')
-})
+const dataList = ref<API.PictureVO[]>([])
+const loading = ref(true)
+const total = ref(0)
+const current = ref(1)
+const pageSize = ref(12)
+const keyword = ref('')
+const coverUrl = ref('')
+
+const spaceTypeText = computed(() => (space.value.spaceType == null ? '空间' : SPACE_TYPE_MAP[space.value.spaceType] || '空间'))
 const spaceUsagePercent = computed(() => {
-  const totalSize = space.value.totalSize ?? 0
-  const maxSize = space.value.maxSize ?? 0
+  const totalSize = Number(space.value.totalSize ?? 0)
+  const maxSize = Number(space.value.maxSize ?? 0)
   return maxSize > 0 ? Number(((totalSize * 100) / maxSize).toFixed(1)) : 0
 })
+const canUpload = computed(() => (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.PICTURE_UPLOAD))
+const canManageUser = computed(() => (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.SPACE_USER_MANAGE))
+const canEditSpace = computed(() => Boolean(loginUserStore.loginUser.id && space.value.user?.id === loginUserStore.loginUser.id))
 
-// 权限判断
-const canUpload = computed(() => {
-  return (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.PICTURE_UPLOAD)
-})
-const canManageUser = computed(() => {
-  return (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.SPACE_USER_MANAGE)
-})
-const canEditSpace = computed(() => {
-  return Boolean(loginUserStore.loginUser.id && space.value.user?.id === loginUserStore.loginUser.id)
-})
+const formatBytes = (size?: number) => (size ? formatSize(size) : '0 B')
 
-// -------- 获取空间详情 --------
-const fetchSpaceDetail = async () => {
+const loadSpace = async () => {
+  const res = await getSpaceVoByIdUsingGet({ id: String(props.id) })
+  if (res.data.code === 0 && res.data.data) {
+    space.value = res.data.data
+  } else {
+    message.error('空间不存在或不可访问')
+    await router.replace('/my_space')
+  }
+}
+
+const loadPictures = async () => {
+  loading.value = true
   try {
-    if (!spaceId.value) {
-      message.error('空间 ID 无效')
-      router.replace('/')
-      return
-    }
-    const res = await getSpaceVoByIdUsingGet({
-      id: spaceId.value,
+    const res = await listPictureVoByPageUsingPost({
+      spaceId: String(props.id),
+      searchText: keyword.value.trim() || undefined,
+      current: current.value,
+      pageSize: pageSize.value,
+      sortField: 'createTime',
+      sortOrder: 'descend',
     })
     if (res.data.code === 0 && res.data.data) {
-      space.value = res.data.data
-    } else {
-      // 空间不存在（可能是已删除残留链接）—— 提示并跳走，避免卡死
-      message.error('获取空间详情失败，' + (res.data.message ?? '空间不存在'))
-      router.replace('/')
+      dataList.value = res.data.data.records ?? []
+      total.value = Number(res.data.data.total ?? 0)
+      if (!coverUrl.value && dataList.value[0]) {
+        coverUrl.value = dataList.value[0].thumbnailUrl || dataList.value[0].url || ''
+      }
     }
-  } catch (e: any) {
-    message.error('获取空间详情失败：' + e.message)
-    router.replace('/')
-  }
-}
-
-// --------- 获取图片列表 --------
-
-// 定义数据
-const dataList = ref<API.PictureVO[]>([])
-const total = ref(0)
-const loading = ref(true)
-
-// 搜索条件
-const searchParams = ref<API.PictureQueryRequest>({
-  current: 1,
-  pageSize: 12,
-  sortField: 'createTime',
-  sortOrder: 'descend',
-})
-
-// 获取数据
-const fetchData = async () => {
-  loading.value = true
-  if (!spaceId.value) {
+  } finally {
     loading.value = false
-    return
   }
-  // 转换搜索参数
-  const params = {
-    spaceId: spaceId.value,
-    ...searchParams.value,
-  }
-  const res = await listPictureVoByPageUsingPost(params)
-  if (res.data.code === 0 && res.data.data) {
-    dataList.value = res.data.data.records ?? []
-    total.value = Number(res.data.data.total ?? 0)
-  } else {
-    message.error('获取数据失败，' + res.data.message)
-  }
-  loading.value = false
 }
 
-// 页面加载时获取数据
-onMounted(() => {
-  fetchSpaceDetail()
-  fetchData()
-})
-
-// 监听路由参数变化，切换空间时重新加载
-watch(
-  () => props.id,
-  () => {
-    searchParams.value.current = 1
-    fetchSpaceDetail()
-    fetchData()
-  },
-)
-
-// 分页参数
-const onPageChange = (page: number, pageSize: number) => {
-  searchParams.value.current = page
-  searchParams.value.pageSize = pageSize
-  fetchData()
+const loadAll = async () => {
+  await Promise.allSettled([loadSpace(), loadPictures()])
 }
 
-// 搜索
-const onSearch = (newSearchParams: API.PictureQueryRequest) => {
-  searchParams.value = {
-    ...searchParams.value,
-    ...newSearchParams,
-    current: 1,
-  }
-  fetchData()
-}
+const doSearch = () => { current.value = 1; void loadPictures() }
+const clearSearch = () => { keyword.value = ''; doSearch() }
+const onPageChange = (page: number) => { current.value = page; void loadPictures() }
 
+onMounted(loadAll)
+watch(() => props.id, () => { current.value = 1; coverUrl.value = ''; void loadAll() })
 </script>
 
 <style scoped>
-#spaceDetailPage {
-  margin-bottom: 16px;
-}
+.space-hero{position:relative;min-height:560px;padding-top:calc(var(--ty-header-height) + 20px);color:#fff;background:linear-gradient(135deg,#2c2b28,#77736b);background-position:center;background-size:cover}.space-hero-wash{position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,17,15,.18),rgba(17,17,15,.22) 45%,rgba(17,17,15,.78))}.space-hero-inner{position:relative;z-index:2;display:flex;min-height:500px;flex-direction:column;padding-top:26px;padding-bottom:34px}.space-hero-top{display:flex;justify-content:space-between;gap:20px;color:rgba(255,255,255,.65);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.space-title-block{margin-top:auto}.space-label{color:rgba(255,255,255,.5);font-size:9px;font-weight:700;letter-spacing:.18em}.space-title-block h1{margin:14px 0 8px;font-size:clamp(52px,8vw,126px);font-weight:400;letter-spacing:-.07em;line-height:.9}.space-title-block p{margin:0;color:rgba(255,255,255,.65);font-size:12px}.space-hero-actions{display:flex;gap:12px;margin-top:30px}.hero-action{display:inline-flex;align-items:center;padding:10px 14px;color:#fff;font-size:10px;font-weight:700;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(8px)}.hero-action.primary{color:var(--ty-ink);background:var(--ty-surface);border-color:var(--ty-surface)}.space-capacity{position:relative;z-index:3;width:100%;height:2px;background:rgba(255,255,255,.18)}.space-capacity i{display:block;height:2px;background:#fff}.space-content{padding-top:42px;padding-bottom:var(--ty-section-y)}.space-toolbar{display:grid;grid-template-columns:auto minmax(280px,1fr) auto;align-items:center;gap:36px;padding-bottom:28px;border-bottom:1px solid var(--ty-line-strong)}.asset-count{display:flex;align-items:baseline;gap:8px}.asset-count strong{font-size:34px;font-weight:400;letter-spacing:-.05em}.asset-count span{color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.1em}.space-search{position:relative;display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--ty-line-strong)}.space-search input{height:42px;padding:0;font-size:13px;border:0;background:transparent;outline:0}.space-search button{padding:0 10px;color:var(--ty-ink);font-size:10px;font-weight:700;border:0;background:transparent;cursor:pointer}.space-search .clear-search{position:absolute;right:44px;top:7px;color:var(--ty-muted);font-size:17px}.capacity-copy{text-align:right}.capacity-copy span,.capacity-copy small{display:block}.capacity-copy span{color:var(--ty-muted);font-size:10px}.capacity-copy small{margin-top:3px;color:var(--ty-muted-light);font-size:8px;letter-spacing:.12em}.space-content :deep(.gallery-grid){margin-top:32px}.space-pagination{display:flex;justify-content:flex-end;margin-top:42px}@media(max-width:900px){.space-hero{min-height:460px}.space-hero-inner{min-height:400px}.space-toolbar{grid-template-columns:1fr;gap:18px}.capacity-copy{text-align:left}}@media(max-width:560px){.space-title-block h1{font-size:52px}.space-hero-actions{flex-wrap:wrap}.space-content{padding-top:30px}}
 </style>
