@@ -16,9 +16,6 @@ declare module 'vue-cropper' {
 
 interface ImportMetaEnv {
   readonly VITE_API_ORIGIN?: string
-  readonly VITE_DEMO_ADMIN_PASSWORD?: string
-  readonly VITE_DEMO_CREATOR_PASSWORD?: string
-  readonly VITE_DEMO_PHOTOGRAPHER_PASSWORD?: string
 }
 
 interface ImportMeta {
