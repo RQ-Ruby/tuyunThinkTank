@@ -248,10 +248,10 @@ const doLogout = async () => {
 }
 .agent-header-btn {
   margin-left: 16px;
-  color: #315a8b;
+  color: #222222;
   font-size: 12px;
-  border: 1px solid #d8e4f2;
+  border: 1px solid #dedede;
   border-radius: 999px;
-  background: #f7fbff;
+  background: #f7f7f7;
 }
 </style>

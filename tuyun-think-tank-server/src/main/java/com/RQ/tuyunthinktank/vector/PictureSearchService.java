@@ -54,6 +54,9 @@ public class PictureSearchService {
     @Resource
     private PictureEmbeddingClient pictureEmbeddingClient;
 
+
+    @Resource
+    private PictureQueryUnderstandingService pictureQueryUnderstandingService;
     @Resource
     private PictureVectorProperties vectorProperties;
 
@@ -141,7 +144,7 @@ public class PictureSearchService {
     }
 
     /**
-     * 画面描述语义搜索。
+     * 画面描述语义搜索：先用普通语言模型整理视觉结构，再做多模态像素向量检索。
      *
      * @param request   请求
      * @param loginUser 当前用户，允许为空
@@ -160,7 +163,7 @@ public class PictureSearchService {
         if (spaceId != null) {
             picturePermissionService.assertCanViewSpace(spaceId, loginUser);
         }
-        final String finalQuery = query;
+        final String finalQuery = pictureQueryUnderstandingService.understand(query);
         return searchWithPermission(new CandidateProvider() {
             @Override
             public List<PictureVectorCandidate> search(int limit) {

@@ -459,7 +459,7 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
 .asset-loading-block {
   display: grid;
   min-height: 62vh;
-  background: linear-gradient(120deg, #dedad2, #f7f7f7, #dedad2);
+  background: linear-gradient(120deg, #e9e9e9, #f7f7f7, #e9e9e9);
   place-items: center;
 }
 
@@ -472,7 +472,11 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
 .asset-info {
   position: sticky;
   top: calc(var(--ty-header-height) + 24px);
-  padding-top: 8px;
+  max-height: calc(100dvh - var(--ty-header-height) - 48px);
+  overflow-y: auto;
+  padding: 8px 8px 20px 0;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 .asset-status-row {
@@ -565,7 +569,7 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
   font-weight: 700;
   border: 0;
   border-radius: 10px;
-  background: #f2f2f0;
+  background: #f2f2f2;
   cursor: pointer;
 }
 
@@ -577,7 +581,7 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
 }
 
 .asset-actions .secondary-action:hover {
-  background: #eaeae7;
+  background: #ededed;
 }
 
 .asset-actions .secondary-action.active {
@@ -598,7 +602,7 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
   padding: 12px;
   border: 0;
   border-radius: 10px;
-  background: #f5f5f3;
+  background: #f4f4f4;
 }
 
 .asset-meta-grid span,
@@ -623,9 +627,13 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
 
 .tag-list {
   display: flex;
+  max-height: 156px;
   flex-wrap: wrap;
   gap: 6px;
+  overflow-y: auto;
   margin-top: 10px;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
 }
 
 .tag-list button {
@@ -634,7 +642,7 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
   font-size: 9px;
   border: 0;
   border-radius: 999px;
-  background: #f2f2f0;
+  background: #f2f2f2;
   cursor: pointer;
   transition: color .2s ease, background .2s ease;
 }
@@ -818,7 +826,7 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
   display: block;
   overflow: hidden;
   aspect-ratio: 4 / 3;
-  background: #e6e6e3;
+  background: #e8e8e8;
 }
 
 .related-media::after {
@@ -931,7 +939,7 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
 .skeleton-line {
   display: block;
   overflow: hidden;
-  background: #ecece9;
+  background: #eeeeee;
 }
 
 .skeleton-media {

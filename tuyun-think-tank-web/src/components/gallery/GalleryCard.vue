@@ -152,7 +152,7 @@ const open = () => {
   overflow: hidden;
   aspect-ratio: 4 / 3;
   border-radius: 3px;
-  background: #ddd9d1;
+  background: #e5e5e5;
 }
 
 .asset-media img {

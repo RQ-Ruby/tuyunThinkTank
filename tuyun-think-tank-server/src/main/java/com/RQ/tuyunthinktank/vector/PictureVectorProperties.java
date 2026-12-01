@@ -58,4 +58,9 @@ public class PictureVectorProperties {
      * PostgreSQL 查询超时时间，单位秒。
      */
     private int queryTimeoutSeconds = 30;
+
+    /**
+     * 画面描述查询理解模型超时时间，单位毫秒。
+     */
+    private int queryUnderstandingTimeoutMs = 8000;
 }

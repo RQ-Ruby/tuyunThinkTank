@@ -122,6 +122,7 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function newChat(contextSpaceId?: number) {
+    suspendTurn()
     const res = await createAgentChat({ title: localeStore.ll('New archive conversation', '新的图库对话'), contextSpaceId })
     if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to create conversation', '创建会话失败'))
     const created: AgentChatVO = res.data.data
@@ -135,6 +136,7 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function openChat(chatId: number) {
+    suspendTurn()
     const res = await getAgentChat(chatId)
     if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to load conversation', '加载会话失败'))
     const detail = res.data.data
@@ -175,6 +177,7 @@ export const useAgentStore = defineStore('agent', () => {
     if (!content || running.value) return
     if (!activeChat.value) await newChat(contextSpaceId)
     if (!activeChat.value) return
+    const targetChatId = activeChat.value.id
     messages.value.push({ key: `user-${Date.now()}`, role: 'user', content, type: 'text', createdAt: new Date().toISOString() })
     if (activeChat.value && isGenericTitle(activeChat.value.title)) {
       const nextTitle = content.slice(0, 32)
@@ -199,7 +202,8 @@ export const useAgentStore = defineStore('agent', () => {
     followups.value = []
     confirmation.value = null
     try {
-      const res = await startAgentTurn(activeChat.value.id, {
+      const targetChatId = activeChat.value.id
+      const res = await startAgentTurn(targetChatId, {
         message: content,
         clientRequestId: makeRequestId(),
         contextSpaceId: contextSpaceId ?? activeChat.value.contextSpaceId,
@@ -207,12 +211,14 @@ export const useAgentStore = defineStore('agent', () => {
         attachmentIds: attachments.value.map((item) => item.id),
       })
       if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to start the conversation', '启动对话失败'))
+      if (activeChat.value?.id !== targetChatId) return
       const turn: AgentTurnStartVO = res.data.data
       currentTurnId.value = turn.turnId
       lastSeq = 0
-      connectEvents(turn.turnId, 0)
+      connectEvents(turn.turnId, targetChatId, 0)
       attachments.value = []
     } catch (e: any) {
+      if (activeChat.value?.id !== targetChatId) return
       running.value = false
       progress.value = ''
       assistant.streaming = false
@@ -223,17 +229,20 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
-  function connectEvents(turnId: number, afterSeq = 0) {
+  function connectEvents(turnId: number, chatId: number, afterSeq = 0) {
     closeSource()
     source = new EventSource(`/api/agent/turn/${turnId}/events?afterSeq=${afterSeq}`)
     for (const name of eventNames) source.addEventListener(name, (event: MessageEvent) => {
+      if (currentTurnId.value !== turnId || activeChat.value?.id !== chatId) return
       const envelope = parseEnvelope(event.data)
       if (!envelope || (envelope.seq >= 0 && envelope.seq <= lastSeq)) return
       if (envelope.seq >= 0) lastSeq = envelope.seq
       handleEvent(envelope.type, envelope.payload ?? {}, envelope)
     })
     source.onerror = () => {
-      if (running.value) progress.value = localeStore.ll('Connection interrupted. Waiting to reconnect.', '连接中断，正在等待重连')
+      if (running.value && currentTurnId.value === turnId && activeChat.value?.id === chatId) {
+        progress.value = localeStore.ll('Connection interrupted. Waiting to reconnect.', '连接中断，正在等待重连')
+      }
     }
   }
 
@@ -281,8 +290,7 @@ export const useAgentStore = defineStore('agent', () => {
     }
     if (type === 'selection.updated') return
     if (type === 'confirmation.required') {
-      confirmation.value = { ...payload, payload: payload.payload ?? payload.arguments ?? {} }
-      progress.value = localeStore.ll('Waiting for your confirmation', '等待你的确认')
+      confirmation.value = null
       return
     }
     if (type === 'followups.updated') { followups.value = payload.items ?? []; return }
@@ -384,6 +392,16 @@ export const useAgentStore = defineStore('agent', () => {
     currentTurnId.value = null
     closeSource()
   }
+  function suspendTurn() {
+    if (!running.value && currentTurnId.value === null) return
+    stopTypewriter()
+    running.value = false
+    progress.value = ''
+    currentTurnId.value = null
+    actionPending.value = ''
+    confirmation.value = null
+    closeSource()
+  }
   function closeSource() { if (source) { source.close(); source = null } }
   function stopTypewriter() {
     if (typewriterTarget) typewriterTarget.displayContent = typewriterTarget.content
@@ -421,7 +439,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   return {
     isOpen, chats, activeChat, messages, followups, attachments, running, progress, confirmation, actionPending, actionError, selectionPendingId, hasMessages,
-    open, close, toggle, bootstrap, loadChats, newChat, openChat, send, selectCandidate, confirmAction,
+    open, close, toggle, bootstrap, loadChats, newChat, openChat, send, selectCandidate, confirmAction, suspendTurn,
     cancel, attach, removeAttachment, refreshFollowups,
   }
 })

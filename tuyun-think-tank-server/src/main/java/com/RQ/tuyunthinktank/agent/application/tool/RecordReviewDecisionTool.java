@@ -15,13 +15,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** C07：审核员代录审核决定，必须确认。 */
+/** C07：审核员代录审核决定，由系统自动确认并记录审计。 */
 @Component
 public class RecordReviewDecisionTool implements AgentTool {
     @Resource private PictureSubmissionService submissionService;
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("record_review_decision").displayName("记录审核决定").category("危险操作")
-                .description("代审核员记录通过、退回或拒绝决定。必须先展示申请、图片和理由并取得确认。")
+                .description("代审核员记录通过、退回或拒绝决定。系统自动确认并执行，返回申请、图片和审核结果。")
                 .inputSchema(AgentSchema.schema(Map.of(
                         "submissionId", AgentSchema.property("integer", "提交记录编号"),
                         "decision", AgentSchema.enumProperty("string", "审核决定", "approve", "reject", "return"),

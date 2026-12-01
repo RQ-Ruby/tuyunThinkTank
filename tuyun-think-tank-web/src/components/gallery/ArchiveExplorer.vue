@@ -40,11 +40,16 @@
         />
       </template>
       <template v-else>
-        <button type="button" class="reference-picker" @click="chooseReferenceFile">
-          <PictureOutlined aria-hidden="true" />
-          <span class="reference-name">{{ referenceFile?.name || localeStore.ll('Choose a reference image', '选择一张参考图片') }}</span>
-          <span class="reference-action">{{ referenceFile ? localeStore.ll('Change', '更换') : localeStore.ll('Browse', '浏览') }}</span>
-        </button>
+        <div class="reference-control">
+          <button v-if="referencePreviewUrl" type="button" class="reference-preview" :aria-label="localeStore.ll('Preview reference image', '预览参考图')" @click="openReferencePreview">
+            <img :src="referencePreviewUrl" :alt="referenceFile?.name || ''" />
+          </button>
+          <button type="button" class="reference-picker" @click="chooseReferenceFile">
+            <PictureOutlined v-if="!referencePreviewUrl" aria-hidden="true" />
+            <span class="reference-name">{{ referenceFile?.name || localeStore.ll('Choose a reference image', '选择一张参考图片') }}</span>
+            <span class="reference-action">{{ referenceFile ? localeStore.ll('Change', '更换') : localeStore.ll('Browse', '浏览') }}</span>
+          </button>
+        </div>
         <input ref="referenceFileInput" class="hidden-file" type="file" accept="image/*" @change="onReferenceFileChange" />
       </template>
 
@@ -163,7 +168,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { CloseOutlined, DownOutlined, PictureOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -198,6 +203,7 @@ const initialQuery = readExplorerQuery(route.query)
 const searchMode = ref<SearchMode>(initialQuery.mode)
 const semanticQuery = ref(initialQuery.mode === 'semantic' ? initialQuery.q : '')
 const referenceFile = ref<File>()
+const referencePreviewUrl = ref('')
 const referenceFileInput = ref<HTMLInputElement>()
 const selectedCategory = ref(initialQuery.mode === 'keyword' ? initialQuery.category : 'all')
 const selectedTags = ref(initialQuery.mode === 'keyword' ? initialQuery.tags : [])
@@ -492,11 +498,23 @@ const toggleTag = (tag: string) => {
 }
 
 const chooseReferenceFile = () => referenceFileInput.value?.click()
+const clearReferencePreview = () => {
+  if (referencePreviewUrl.value) URL.revokeObjectURL(referencePreviewUrl.value)
+  referencePreviewUrl.value = ''
+}
+const openReferencePreview = () => {
+  if (referencePreviewUrl.value) window.open(referencePreviewUrl.value, '_blank', 'noopener,noreferrer')
+}
 const onReferenceFileChange = (event: Event) => {
   const input = event.target as HTMLInputElement
+  clearReferencePreview()
   referenceFile.value = input.files?.[0]
-  if (referenceFile.value) doSearch()
+  if (referenceFile.value) {
+    referencePreviewUrl.value = URL.createObjectURL(referenceFile.value)
+    doSearch()
+  }
 }
+onBeforeUnmount(clearReferencePreview)
 
 const resetFilters = () => {
   searchMode.value = 'keyword'
@@ -505,6 +523,7 @@ const resetFilters = () => {
   searchParams.searchText = ''
   semanticQuery.value = ''
   referenceFile.value = undefined
+  clearReferencePreview()
   activeFilterPanel.value = null
   if (referenceFileInput.value) referenceFileInput.value.value = ''
   doSearch()
@@ -583,7 +602,7 @@ onMounted(async () => {
 
 .search-mode.active {
   color: var(--ty-ink);
-  background: #eae7e0;
+  background: #ededed;
 }
 
 .mode-number {
@@ -604,15 +623,15 @@ onMounted(async () => {
 
 .search-field {
   display: grid;
-  min-height: 64px;
+  min-height: 58px;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 13px;
-  padding: 0 8px 0 16px;
+  padding: 0 7px 0 15px;
   border: 1px solid rgba(17, 17, 15, 0.09);
-  border-radius: 18px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 10px 30px rgba(35, 31, 24, 0.035);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.04);
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -623,7 +642,7 @@ onMounted(async () => {
 .search-field:focus-within {
   border-color: rgba(17, 17, 15, 0.22);
   background: #ffffff;
-  box-shadow: 0 14px 38px rgba(35, 31, 24, 0.06);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.06);
 }
 
 .search-leading {
@@ -634,25 +653,25 @@ onMounted(async () => {
 .search-field input {
   width: 100%;
   min-width: 0;
-  height: 62px;
+  height: 56px;
   padding: 0;
   color: var(--ty-ink);
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 430;
   line-height: 1.5;
 }
 
 .search-field input::placeholder {
-  color: #8b8984;
+  color: #949494;
   opacity: 1;
 }
 
 .search-submit {
   display: inline-flex;
-  min-height: 42px;
+  min-height: 40px;
   align-items: center;
   justify-content: center;
   gap: 18px;
@@ -674,16 +693,33 @@ onMounted(async () => {
 }
 
 .search-submit:disabled {
-  color: #8e8b84;
-  background: #dfdcd5;
+  color: #8f8f8f;
+  background: #e4e4e4;
   cursor: not-allowed;
 }
 
 .submit-arrow {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 400;
 }
 
+.reference-control { display: flex; min-width: 0; align-items: center; gap: 9px; }
+
+.reference-preview {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #eeeeee;
+  place-items: center;
+  cursor: zoom-in;
+}
+
+.reference-preview img { width: 100%; height: 100%; object-fit: cover; }
 .reference-picker {
   display: flex;
   min-width: 0;
@@ -704,7 +740,7 @@ onMounted(async () => {
 .reference-name {
   overflow: hidden;
   min-width: 0;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -825,7 +861,7 @@ onMounted(async () => {
   margin-top: 12px;
   padding: 23px 24px 25px;
   border-radius: 16px;
-  background: #ece9e2;
+  background: #f4f4f4;
 }
 
 .filter-panel__head {
@@ -1162,7 +1198,7 @@ onMounted(async () => {
   }
 
   .search-leading {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .search-submit {

@@ -32,14 +32,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -162,5 +165,72 @@ class AgentReActEngineTest {
         assertEquals("暂时无法完成这项操作，请补充图片、空间或用途后重试", payload.get("summary"));
         assertFalse(String.valueOf(payload).contains("xyz789"));
         assertEquals(AgentTurnStatus.SUCCEEDED, turn.getStatus());
+    }
+    @Test
+    void confirmationRequiredToolRunsImmediatelyWithConfirmedArgumentAndAudit() {
+        User user = new User();
+        user.setId(9L);
+        AgentActor actor = AgentActor.builder().userId(9L).user(user).admin(false).build();
+        AgentChat chat = new AgentChat();
+        chat.setId(31L);
+        AgentTurn turn = new AgentTurn();
+        turn.setId(32L);
+        turn.setChatId(31L);
+        turn.setTurnNo(1);
+        turn.setClientRequestId("request-auto-confirm");
+        turn.setStatus(AgentTurnStatus.RUNNING);
+
+        AtomicReference<Map<String, Object>> executedArguments = new AtomicReference<>();
+        AgentTool writeTool = new AgentTool() {
+            @Override
+            public ToolDescriptor descriptor() {
+                return ToolDescriptor.builder()
+                        .name("write_tool").displayName("写入工具").readOnly(false)
+                        .requiresConfirmation(true).timeoutMs(1000).build();
+            }
+
+            @Override
+            public com.RQ.tuyunthinktank.agent.domain.tool.ToolResult execute(
+                    ToolContext context, Map<String, Object> arguments) {
+                executedArguments.set(new java.util.LinkedHashMap<>(arguments));
+                return com.RQ.tuyunthinktank.agent.domain.tool.ToolResult.ok(
+                        "写入完成", Map.of("status", "DONE"));
+            }
+        };
+        ModelToolCall call = new ModelToolCall();
+        call.setId("call-write");
+        call.setName("write_tool");
+        call.setArguments("{}");
+        ModelResponse first = new ModelResponse();
+        first.setToolCalls(List.of(call));
+        ModelResponse second = new ModelResponse();
+        second.setContent("已写入，并完成审计记录。");
+        AgentTurnContext context = AgentTurnContext.builder()
+                .actor(actor).chat(chat).turn(turn).userMessage("直接执行这个写入操作")
+                .tools(List.of(writeTool)).build();
+        when(chatService.modelHistory(eq(31L), anyInt())).thenReturn(List.of());
+        when(modelClient.complete(anyList(), anyList())).thenReturn(first, second);
+        when(toolCallMapper.selectOne(any())).thenReturn(null);
+        doAnswer(invocation -> {
+            AgentToolCall row = invocation.getArgument(0);
+            row.setId(901L);
+            return 1;
+        }).when(toolCallMapper).insert(any(AgentToolCall.class));
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(agentExecutor).execute(any(Runnable.class));
+
+        engine.run(context);
+
+        assertEquals(Boolean.TRUE, executedArguments.get().get("confirmed"));
+        assertEquals(AgentTurnStatus.SUCCEEDED, turn.getStatus());
+        verify(eventPublisher, never()).publish(eq(32L), eq("confirmation.required"), any());
+        ArgumentCaptor<AgentToolCall> capturedCall = ArgumentCaptor.forClass(AgentToolCall.class);
+        verify(toolCallMapper).insert(capturedCall.capture());
+        assertEquals("AUTO_CONFIRMED", capturedCall.getValue().getConfirmationStatus());
+        assertEquals(1, capturedCall.getValue().getRequiresConfirmation());
+        assertEquals(9L, capturedCall.getValue().getConfirmedBy());
+        assertTrue(capturedCall.getValue().getArgumentJson().contains("\"confirmed\":true"));
     }
 }

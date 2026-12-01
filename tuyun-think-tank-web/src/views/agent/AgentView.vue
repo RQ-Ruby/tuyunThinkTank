@@ -1,39 +1,29 @@
 <template>
-  <div class="agent-page" :class="{ 'is-zh': !localeStore.isEnglish }">
-    <svg class="agent-atmosphere" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <path class="ambient-path ambient-path-1" d="M720 112C910 18 1190 42 1430 150C1535 198 1600 280 1600 380" />
-      <path class="ambient-path ambient-path-2" d="M820 158C1020 82 1220 102 1438 204C1510 238 1560 296 1574 360" />
-      <path class="ambient-path ambient-path-3" d="M930 210C1090 162 1258 184 1405 260C1462 290 1495 326 1514 370" />
-      <path class="ambient-path ambient-path-4" d="M1044 254C1160 232 1278 250 1368 302" />
-      <circle class="ambient-point ambient-point-1" cx="1017" cy="152" r="2.4" />
-      <circle class="ambient-point ambient-point-2" cx="1312" cy="226" r="2" />
-      <circle class="ambient-point ambient-point-3" cx="1458" cy="335" r="3" />
-    </svg>
-    <div class="ambient-wash ambient-wash-1" aria-hidden="true"></div>
-    <div class="ambient-wash ambient-wash-2" aria-hidden="true"></div>
-    <div class="ambient-wash ambient-wash-3" aria-hidden="true"></div>
+  <div class="agent-page ty-page flow-page" :class="{ 'is-zh': !localeStore.isEnglish }">
+    <PageFlowBackground variant="agent" />
+    <div class="agent-title ty-container">
+      <TyPageHeader
+        kicker="TUYUN agent"
+        :title="localeStore.ll('Image assistant', '图片助手')"
+        :description="localeStore.ll('Find, compare and prepare images with your archive context.', '查找、比较和整理图片，结果只来自你有权限查看的素材。')"
+      >
+        <template #aside>
+          <div class="intro-status">
+            <span class="status-line"><i class="status-dot" :class="{ busy: agent.running }"></i>{{ sessionStatus }}</span>
+            <small>{{ activeChatTitle }}</small>
+          </div>
+        </template>
+      </TyPageHeader>
+    </div>
 
-    <header class="agent-intro ty-container">
-      <div class="intro-monogram" aria-hidden="true"><span>T</span><span>A</span></div>
-      <div class="intro-copy">
-        <span class="ty-kicker">{{ localeStore.ll('Image assistant', '图片助手') }}</span>
-        <h1>{{ localeStore.ll('Search, compare and organise images', '搜索、比较、整理图片') }}</h1>
-        <p>{{ localeStore.ll('Describe the subject, use case or attach a reference. Results stay within your access.', '描述主体、用途，或附上一张参考图。结果只来自你有权限查看的素材。') }}</p>
-      </div>
-      <div class="intro-status">
-        <span class="status-line"><i class="status-dot" :class="{ busy: agent.running || Boolean(agent.confirmation) }"></i>{{ sessionStatus }}</span>
-        <small>{{ activeChatTitle }}</small>
-      </div>
-    </header>
-
-    <section class="agent-workspace ty-container">
+    <section class="agent-workspace ty-container flow-content">
       <aside class="conversation-rail">
         <div class="rail-header">
           <div>
             <span>{{ localeStore.ll('Conversations', '会话') }}</span>
             <small>{{ agent.chats.length }} {{ localeStore.ll('saved', '个记录') }}</small>
           </div>
-          <button type="button" class="new-chat-button" :aria-label="localeStore.ll('New conversation', '新建会话')" :disabled="agent.running" @click="newChat">
+          <button type="button" class="new-chat-button" :aria-label="localeStore.ll('New conversation', '新建会话')" @click="newChat">
             <PlusOutlined />
           </button>
         </div>
@@ -45,7 +35,6 @@
             type="button"
             class="conversation-item"
             :class="{ active: agent.activeChat?.id === chat.id }"
-            :disabled="agent.running"
             @click="changeChat(chat.id)"
           >
             <span class="conversation-number">{{ String(index + 1).padStart(2, '0') }}</span>
@@ -84,9 +73,12 @@
           <div class="stage-title">
             <span>{{ localeStore.ll('Active conversation', '当前会话') }}</span>
             <strong>{{ activeChatTitle }}</strong>
-            <select v-if="agent.chats.length" class="mobile-conversation-select" :value="agent.activeChat?.id" :disabled="agent.running" @change="changeChat(Number(($event.target as HTMLSelectElement).value))">
-              <option v-for="chat in agent.chats" :key="chat.id" :value="chat.id">{{ localeStore.entity(chat.title) || localeStore.ll('Untitled conversation', '未命名会话') }}</option>
-            </select>
+            <div class="mobile-chat-actions">
+              <select v-if="agent.chats.length" class="mobile-conversation-select" :value="agent.activeChat?.id" @change="changeChat(Number(($event.target as HTMLSelectElement).value))">
+                <option v-for="chat in agent.chats" :key="chat.id" :value="chat.id">{{ localeStore.entity(chat.title) || localeStore.ll('Untitled conversation', '未命名会话') }}</option>
+              </select>
+              <button type="button" class="mobile-new-chat" :aria-label="localeStore.ll('New conversation', '新建会话')" @click="newChat"><PlusOutlined /></button>
+            </div>
           </div>
           <div class="stage-progress">
             <i :class="{ active: agent.running }"></i>
@@ -109,7 +101,7 @@
               <p>{{ localeStore.ll('Choose an example, or describe the subject, setting and purpose. You can also attach a reference.', '选择一个示例，或直接写下主体、场景和用途；也可以附上一张参考图。') }}</p>
             </div>
             <div class="starter-list">
-              <button v-for="(item, index) in starters" :key="item" type="button" :disabled="agent.running" @click="sendStarter(item)">
+              <button v-for="(item, index) in starters" :key="item" type="button" @click="fillStarter(item)">
                 <span>{{ String(index + 1).padStart(2, '0') }}</span>
                 <strong>{{ item }}</strong>
                 <b>↗</b>
@@ -164,9 +156,9 @@
                 <p>{{ message.content }}</p>
                 <button type="button" @click="retryMessage(message)">{{ localeStore.ll('Try again', '再试一次') }} ↗</button>
               </div>
-              <p v-else-if="message.displayContent || message.content" class="assistant-text" :class="{ streaming: message.streaming }">
-                {{ displayAssistantText(message.displayContent ?? message.content) }}<span v-if="message.streaming" class="type-caret"></span>
-              </p>
+              <div v-else-if="message.displayContent || message.content" class="assistant-text markdown-body" :class="{ streaming: message.streaming }">
+                <div v-html="renderMarkdown(message.displayContent ?? message.content)"></div><span v-if="message.streaming" class="type-caret"></span>
+              </div>
               <div v-else-if="message.streaming" class="thinking-state">
                 <span class="thinking-symbol"><i></i><i></i><i></i></span>
                 <span>{{ displayProgress }}</span>
@@ -211,33 +203,29 @@
 
           <div v-if="agent.actionError" class="inline-error">{{ agent.actionError }}</div>
 
-          <section v-if="agent.confirmation" class="confirmation-note">
-            <div class="confirmation-label"><SafetyCertificateOutlined /> {{ localeStore.ll('Confirm before continuing', '继续前请确认') }}</div>
-            <strong>{{ agent.confirmation.message }}</strong>
-            <p>{{ confirmationDetail }}</p>
-            <div class="confirmation-actions">
-              <button type="button" :disabled="Boolean(agent.actionPending)" @click="agent.confirmAction(false)">{{ localeStore.ll('Cancel', '取消') }}</button>
-              <button type="button" class="confirm-button" :disabled="Boolean(agent.actionPending)" @click="agent.confirmAction(true)">{{ localeStore.ll('Confirm', '确认执行') }} <span>→</span></button>
-            </div>
-          </section>
 
           <nav v-if="agent.followups.length" class="followup-nav" :aria-label="localeStore.ll('Suggested next steps', '下一步建议')">
             <span>{{ localeStore.ll('Next', '下一步') }}</span>
-            <button v-for="item in agent.followups" :key="item" type="button" :disabled="agent.running" @click="sendStarter(item)">{{ item }}</button>
+            <button v-for="item in agent.followups" :key="item" type="button" @click="fillStarter(item)">{{ item }}</button>
           </nav>
           <div ref="threadEnd"></div>
         </div>
 
         <footer class="composer-area">
           <div v-if="agent.attachments.length" class="attachment-list">
-            <div v-for="file in agent.attachments" :key="file.id">
-              <PictureOutlined />
-              <span>{{ file.originalName }}</span>
+            <div v-for="file in agent.attachments" :key="file.id" class="attachment-item">
+              <a-image v-if="file.previewUrl" class="attachment-thumb" :src="file.previewUrl" :width="38" :height="38" :preview="true" :alt="file.originalName" />
+              <span v-else class="attachment-placeholder"><PictureOutlined /></span>
+              <span class="attachment-copy">
+                <small>{{ localeStore.ll('Reference image', '参考图片') }}</small>
+                <strong>{{ file.originalName }}</strong>
+              </span>
               <button type="button" :aria-label="localeStore.ll('Remove attachment', '移除附件')" @click="agent.removeAttachment(file.id)">×</button>
             </div>
           </div>
           <div class="composer-shell">
             <a-textarea
+              ref="composerInput"
               v-model:value="draft"
               :auto-size="{ minRows: 1, maxRows: 6 }"
               :placeholder="localeStore.ll('Describe the subject, use case or comparison you need…', '描述主体、用途，或你想比较的内容…')"
@@ -278,9 +266,12 @@ import {
   PaperClipOutlined,
   PictureOutlined,
   PlusOutlined,
-  SafetyCertificateOutlined,
   SendOutlined,
 } from '@ant-design/icons-vue'
+import MarkdownIt from 'markdown-it'
+import DOMPurify from 'dompurify'
+import PageFlowBackground from '@/components/common/PageFlowBackground.vue'
+import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import { useAgentStore, type AgentUiMessage } from '@/stores/useAgentStore'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 
@@ -289,21 +280,27 @@ const router = useRouter()
 const localeStore = useLocaleStore()
 const agent = useAgentStore()
 const draft = ref('')
+const composerInput = ref<any>()
 const fileInput = ref<HTMLInputElement>()
 const threadScroller = ref<HTMLElement>()
 const threadEnd = ref<HTMLElement>()
 const shouldAutoScroll = ref(true)
+const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: true })
+markdown.renderer.rules.link_open = (tokens, index, options, _env, self) => {
+  tokens[index].attrSet('target', '_blank')
+  tokens[index].attrSet('rel', 'noopener noreferrer')
+  return self.renderToken(tokens, index, options)
+}
+const renderMarkdown = (text?: string) => DOMPurify.sanitize(markdown.render(text || ''))
 
 const pictureId = computed(() => {
   const value = Array.isArray(route.query.pictureId) ? route.query.pictureId[0] : route.query.pictureId
   return typeof value === 'string' && /^\d+$/.test(value) ? value : undefined
 })
 const activeChatTitle = computed(() => localeStore.entity(agent.activeChat?.title) || localeStore.ll('New conversation', '新的会话'))
-const sessionStatus = computed(() => {
-  if (agent.running) return localeStore.ll('Working', '处理中')
-  if (agent.confirmation) return localeStore.ll('Awaiting confirmation', '等待确认')
-  return localeStore.ll('Online', '在线')
-})
+const sessionStatus = computed(() => agent.running
+  ? localeStore.ll('Working', '处理中')
+  : localeStore.ll('Online', '在线'))
 const displayProgress = computed(() => {
   const progress = agent.progress
   if (!progress || !localeStore.isEnglish || !/[\u4e00-\u9fff]/.test(progress)) return progress || localeStore.ll('Working through the archive', '正在查看图库')
@@ -311,31 +308,19 @@ const displayProgress = computed(() => {
     '正在连接图库助手': 'Connecting to the library',
     '正在查找合适的图片': 'Searching the library',
     '正在整理图库结果': 'Preparing the selection',
-    '等待你的确认': 'Waiting for your confirmation',
     '连接中断，正在等待重连': 'Reconnecting',
   }
   return labels[progress] || localeStore.ll('Working through the archive', '正在查看图库')
 })
-const starters = computed(() => [
-  localeStore.ll('Find horizontal images for a website hero', '找适合官网首屏的横版图片'),
-  localeStore.ll('Find images visually similar to this one', '从当前图片找画面相近的素材'),
-  localeStore.ll('Select photographs for a welcome event', '帮我筛选适合迎新活动的照片'),
-])
-const confirmationDetail = computed(() => {
-  const confirmation = agent.confirmation
-  const payload = confirmation?.payload
-  if (!payload) return localeStore.ll('Check the target and impact before continuing.', '请先确认操作对象和影响范围。')
-  const parts: string[] = []
-  if (payload.pictureId) parts.push(localeStore.ll(`Image #${payload.pictureId}`, `图片 #${payload.pictureId}`))
-  if (payload.sourcePictureIds?.length) parts.push(localeStore.ll(`${payload.sourcePictureIds.length} source images`, `${payload.sourcePictureIds.length} 张来源图片`))
-  if (payload.targetSpaceId || payload.spaceId) parts.push(localeStore.ll(`Library #${payload.targetSpaceId || payload.spaceId}`, `图库 #${payload.targetSpaceId || payload.spaceId}`))
-  if (payload.taskId) parts.push(localeStore.ll(`Preview task #${payload.taskId}`, `预览任务 #${payload.taskId}`))
-  if (payload.submissionId) parts.push(localeStore.ll(`Submission #${payload.submissionId}`, `申请 #${payload.submissionId}`))
-  if (payload.decision) parts.push(localeStore.ll(`Decision: ${payload.decision}`, `审核决定：${payload.decision}`))
-  if (payload.name) parts.push(localeStore.ll(`Name: ${payload.name}`, `名称：${payload.name}`))
-  return parts.length
-    ? localeStore.ll('Affected items: ', '涉及内容：') + parts.join(' · ')
-    : localeStore.ll('Check the target and impact before continuing.', '请先确认操作对象和影响范围。')
+const starters = computed(() => {
+  const items = [
+    localeStore.ll('Find horizontal images for a website hero', '找适合官网首屏的横版图片'),
+    localeStore.ll('Select photographs for a welcome event', '帮我筛选适合迎新活动的照片'),
+  ]
+  if (pictureId.value) {
+    items.splice(1, 0, localeStore.ll('Find images visually similar to this one', '从当前图片找画面相近的素材'))
+  }
+  return items
 })
 
 const conversationMeta = (lastTurnNo?: number) => lastTurnNo
@@ -360,11 +345,7 @@ const displayToolSummary = (summary: string | undefined, status: string) => {
   }
   return summary || (status === 'running' ? localeStore.ll('In progress', '进行中') : status === 'cancelled' ? localeStore.ll('Cancelled', '已取消') : status === 'failed' ? localeStore.ll('Failed', '失败') : localeStore.ll('Completed', '已完成'))
 }
-const displayAssistantText = (text: string) => text
-  .replace(/\*\*(.*?)\*\*/g, '$1')
-  .replace(/`([^`]+)`/g, '$1')
-  .replace(/^#{1,6}\s+/gm, '')
-  .replace(/^-\s+/gm, '· ')
+
 const hasRunningTool = (message: AgentUiMessage) => Boolean(message.toolEvents?.some((tool) => tool.status === 'running'))
 const toolTraceLabel = (message: AgentUiMessage) => {
   const count = message.toolEvents?.length ?? 0
@@ -397,10 +378,9 @@ watch(() => agent.messages.length, () => {
 watch(() => agent.messages.map((item) => item.displayContent ?? item.content).join('|'), () => {
   if (shouldAutoScroll.value) void scrollToEnd('auto')
 })
-watch(() => agent.confirmation, () => { if (shouldAutoScroll.value) void scrollToEnd('smooth') })
+
 
 const changeChat = async (chatId: number) => {
-  if (agent.running) return
   try {
     await agent.openChat(chatId)
     shouldAutoScroll.value = true
@@ -410,7 +390,6 @@ const changeChat = async (chatId: number) => {
   }
 }
 const newChat = async () => {
-  if (agent.running) return
   try {
     await agent.newChat(agent.activeChat?.contextSpaceId)
     draft.value = ''
@@ -420,19 +399,23 @@ const newChat = async () => {
     message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to create conversation', '创建会话失败'))
   }
 }
+const submitMessage = async (value: string) => {
+  if (!value.trim() || agent.running) return
+  shouldAutoScroll.value = true
+  await agent.send(value.trim(), undefined, pictureId.value)
+  await scrollToEnd('smooth')
+}
 const sendDraft = async () => {
   const value = draft.value.trim()
   if (!value || agent.running) return
   draft.value = ''
-  shouldAutoScroll.value = true
-  await agent.send(value, undefined, pictureId.value)
-  await scrollToEnd('smooth')
+  await submitMessage(value)
 }
-const sendStarter = async (value: string) => {
-  if (agent.running) return
-  draft.value = ''
+const fillStarter = async (value: string) => {
+  draft.value = value
   shouldAutoScroll.value = true
-  await agent.send(value, undefined, pictureId.value)
+  await nextTick()
+  composerInput.value?.focus?.()
   await scrollToEnd('smooth')
 }
 const handleEnter = (event: KeyboardEvent) => {
@@ -444,7 +427,7 @@ const retryMessage = async (messageItem: AgentUiMessage) => {
   if (agent.running) return
   const index = agent.messages.findIndex((item) => item.key === messageItem.key)
   const previousUser = [...agent.messages.slice(0, index)].reverse().find((item) => item.role === 'user')
-  if (previousUser?.content) await sendStarter(previousUser.content)
+  if (previousUser?.content) await submitMessage(previousUser.content)
 }
 const pickFile = () => fileInput.value?.click()
 const onFileChange = async (event: Event) => {
@@ -483,75 +466,50 @@ onMounted(async () => {
 .agent-page {
   position: relative;
   display: flex;
-  height: 100dvh;
-  min-height: 680px;
+  height: calc(100dvh - var(--ty-header-height));
+  min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  padding: calc(var(--ty-header-height) + 10px) 0 14px;
-  background:
-    radial-gradient(circle at 86% 2%, rgba(255, 255, 255, 0.96) 0, rgba(255, 255, 255, 0) 30%),
-    linear-gradient(180deg, #f7f6f2 0%, #f1f0ec 100%);
+  padding: clamp(22px, 2.4vw, 34px) 0 12px;
+  background: #f5f5f5;
 }
-.agent-atmosphere {
+.agent-backdrop {
   position: absolute;
   z-index: 0;
   top: 0;
   right: 0;
   left: 0;
-  width: 100%;
-  height: 520px;
-  color: var(--ty-ink);
+  height: 300px;
+  overflow: hidden;
   pointer-events: none;
-  opacity: 0.6;
 }
-.ambient-wash {
+.agent-backdrop span {
   position: absolute;
-  z-index: 0;
-  width: min(34vw, 420px);
-  aspect-ratio: 1 / 1;
-  background-position: center;
-  background-size: cover;
-  filter: grayscale(1) blur(18px);
+  top: -210px;
+  right: -80px;
+  width: 620px;
+  height: 620px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 50%;
   opacity: 0;
-  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
-  pointer-events: none;
-  animation: wash-in 1.35s cubic-bezier(0.2, 0.65, 0.2, 1) forwards;
+  animation: backdrop-line-in 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s forwards;
 }
-.ambient-wash-1 { top: 5%; right: 4%; background-image: url('/gallery/11.jpg'); animation-delay: 0.22s; --wash-rotate: 8deg; }
-.ambient-wash-2 { top: 18%; left: 8%; background-image: url('/gallery/06.jpg'); animation-delay: 0.62s; --wash-rotate: -9deg; }
-.ambient-wash-3 { top: 42%; right: 27%; width: min(24vw, 300px); background-image: url('/gallery/13.jpg'); animation-delay: 0.96s; --wash-rotate: 5deg; }
-.ambient-path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1;
-  stroke-dasharray: 620;
-  stroke-dashoffset: 620;
-  opacity: 0;
-  animation: trace-draw 1.8s cubic-bezier(0.2, 0.65, 0.2, 1) forwards;
+.agent-backdrop span::after {
+  position: absolute;
+  inset: 92px;
+  border: 1px solid rgba(0, 0, 0, 0.035);
+  border-radius: inherit;
+  content: '';
 }
-.ambient-path-1 { animation-delay: 0.08s; opacity: 0.13; }
-.ambient-path-2 { animation-delay: 0.2s; opacity: 0.1; }
-.ambient-path-3 { animation-delay: 0.32s; opacity: 0.08; }
-.ambient-path-4 { animation-delay: 0.44s; opacity: 0.06; }
-.ambient-point {
-  fill: currentColor;
-  opacity: 0;
-  animation: point-in 0.7s ease forwards;
-}
-.ambient-point-1 { animation-delay: 0.75s; opacity: 0.28; }
-.ambient-point-2 { animation-delay: 0.95s; opacity: 0.2; }
-.ambient-point-3 { animation-delay: 1.1s; opacity: 0.3; }
-
 .agent-intro {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 16px;
   flex: 0 0 auto;
-  padding: 0 0 16px;
+  padding: 0 0 12px;
 }
 .intro-monogram {
   display: flex;
@@ -569,17 +527,17 @@ onMounted(async () => {
   animation: intro-rise 0.85s cubic-bezier(0.2, 0.68, 0.2, 1) 0.06s both;
 }
 .intro-copy h1 {
-  margin: 8px 0 0;
+  margin: 7px 0 0;
   color: var(--ty-ink);
   font-family: var(--ty-font-ui);
-  font-size: clamp(26px, 2.45vw, 34px);
+  font-size: clamp(25px, 2.1vw, 28px);
   font-weight: 480;
   letter-spacing: -0.035em;
   line-height: 1.15;
 }
 .intro-copy p {
-  max-width: 650px;
-  margin: 9px 0 0;
+  max-width: 660px;
+  margin: 6px 0 0;
   color: var(--ty-muted);
   font-size: 12px;
   line-height: 1.7;
@@ -637,7 +595,7 @@ onMounted(async () => {
   display: grid;
   min-height: 0;
   flex: 1 1 auto;
-  grid-template-columns: 238px minmax(0, 1fr);
+  grid-template-columns: 226px minmax(0, 1fr);
   overflow: hidden;
   border: 0;
   background: transparent;
@@ -647,7 +605,7 @@ onMounted(async () => {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  padding: 20px 18px 18px 0;
+  padding: 16px 16px 16px 0;
   border-right: 0;
   background: transparent;
 }
@@ -792,9 +750,10 @@ onMounted(async () => {
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
+  border: 1px solid #e4e4e4;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.58);
-  box-shadow: 0 18px 55px rgba(23, 22, 19, 0.045);
+  background: #ffffff;
+  box-shadow: 0 14px 42px rgba(0, 0, 0, 0.05);
 }
 .stage-bar {
   display: grid;
@@ -803,7 +762,7 @@ onMounted(async () => {
   gap: 22px;
   min-height: 52px;
   padding: 9px 22px;
-  border-bottom: 0;
+  border-bottom: 1px solid #ededed;
 }
 .stage-title {
   display: flex;
@@ -826,7 +785,7 @@ onMounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mobile-conversation-select { display: none; }
+.mobile-chat-actions { display: none; }\n.mobile-conversation-select { display: none; }
 .stage-progress {
   display: inline-flex;
   align-items: center;
@@ -859,7 +818,7 @@ onMounted(async () => {
   flex: 1;
   overflow-y: auto;
   scroll-behavior: smooth;
-  padding: 30px clamp(24px, 4vw, 62px) 26px;
+  padding: 24px clamp(22px, 4vw, 58px) 20px;
 }
 .message-thread::-webkit-scrollbar,
 .conversation-list::-webkit-scrollbar { width: 5px; }
@@ -915,7 +874,7 @@ onMounted(async () => {
 .empty-copy h2 {
   margin: 13px 0 0;
   color: var(--ty-ink);
-  font-size: clamp(23px, 2.6vw, 31px);
+  font-size: clamp(22px, 2vw, 26px);
   font-weight: 500;
   letter-spacing: -0.035em;
   line-height: 1.16;
@@ -932,7 +891,7 @@ onMounted(async () => {
   display: grid;
   gap: 0;
   max-width: 760px;
-  margin-top: 28px;
+  margin-top: 22px;
   border-top: 1px solid var(--ty-line-strong);
 }
 .starter-list button {
@@ -941,7 +900,7 @@ onMounted(async () => {
   align-items: center;
   gap: 14px;
   width: 100%;
-  padding: 15px 2px;
+  padding: 12px 2px;
   text-align: left;
   border: 0;
   border-bottom: 1px solid var(--ty-line);
@@ -958,7 +917,7 @@ onMounted(async () => {
 
 .message-row {
   max-width: 960px;
-  margin: 0 auto 34px;
+  margin: 0 auto 28px;
   animation: message-in 0.55s cubic-bezier(0.2, 0.68, 0.2, 1) both;
 }
 .message-row.user {
@@ -976,14 +935,14 @@ onMounted(async () => {
 }
 .message-label span { color: var(--ty-muted); font-weight: 600; }
 .user-message {
-  padding: 12px 16px;
+  padding: 10px 15px;
   color: var(--ty-ink);
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-radius: 17px 17px 5px 17px;
-  background: #ebe8e1;
+  background: #ececec;
 }
 .assistant-heading {
   display: flex;
@@ -1033,9 +992,8 @@ onMounted(async () => {
   max-width: 860px;
   margin: 0;
   color: var(--ty-ink-soft);
-  font-size: 14px;
-  line-height: 1.9;
-  white-space: pre-wrap;
+  font-size: 13px;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 .assistant-text.streaming { min-height: 24px; }
@@ -1276,7 +1234,7 @@ onMounted(async () => {
   margin: 22px auto;
   padding: 18px 20px;
   border-radius: 16px;
-  background: #f2eee6;
+  background: #f1f1f1;
 }
 .confirmation-label {
   display: flex;
@@ -1328,34 +1286,42 @@ onMounted(async () => {
 .composer-area {
   flex: 0 0 auto;
   padding: 12px clamp(22px, 4vw, 62px) 16px;
-  background: linear-gradient(180deg, rgba(247, 246, 242, 0) 0%, rgba(247, 246, 242, 0.88) 36%, rgba(247, 246, 242, 0.98) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.94) 30%, #ffffff 100%);
 }
-.attachment-list { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
-.attachment-list > div {
+.attachment-list { display: flex; max-height: 130px; flex-wrap: wrap; gap: 8px; overflow-y: auto; margin-bottom: 9px; padding-right: 4px; scrollbar-gutter: stable; }
+.attachment-item {
   display: inline-flex;
+  min-width: 0;
+  max-width: 290px;
+  min-height: 52px;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
+  gap: 9px;
+  padding: 6px 8px 6px 6px;
   color: var(--ty-muted);
   font-size: 9px;
-  border-radius: 10px;
-  background: var(--ty-surface);
+  border: 1px solid #dedede;
+  border-radius: 12px;
+  background: #f7f7f7;
 }
-.attachment-list button { padding: 0 2px; color: var(--ty-muted); border: 0; background: transparent; cursor: pointer; }
+.attachment-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.attachment-copy small { color: var(--ty-muted-light); font-size: 8px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.attachment-copy strong { overflow: hidden; color: var(--ty-ink); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-placeholder { display: grid; width: 38px; height: 38px; flex: none; color: var(--ty-muted); border-radius: 8px; background: #ededed; place-items: center; }
+.attachment-list button { flex: none; padding: 3px 4px; color: var(--ty-muted); border: 0; background: transparent; cursor: pointer; }
 .composer-shell {
   max-width: 980px;
   margin: 0 auto;
-  padding: 13px 15px 9px;
-  border: 1px solid transparent;
-  border-radius: 22px;
-  background: rgba(235, 232, 225, 0.82);
+  padding: 11px 14px 8px;
+  border: 1px solid #dedede;
+  border-radius: 20px;
+  background: #f2f2f2;
   box-shadow: none;
   transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
 }
 .composer-shell:focus-within {
   border-color: rgba(17, 17, 15, 0.08);
   background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 16px 42px rgba(23, 22, 19, 0.06);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.08);
 }
 .composer-shell :deep(.ant-input) {
   padding: 0;
@@ -1422,6 +1388,93 @@ onMounted(async () => {
 }
 .hidden-file { display: none; }
 
+.attachment-thumb {
+  overflow: hidden;
+  border-radius: 7px;
+  filter: grayscale(0.15);
+}
+
+.markdown-body > div > :first-child { margin-top: 0; }
+.markdown-body > div > :last-child { margin-bottom: 0; }
+.markdown-body p { margin: 0 0 0.72em; }
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  margin: 1.15em 0 0.45em;
+  color: var(--ty-ink);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.markdown-body h1 { font-size: 17px; }
+.markdown-body h2 { font-size: 15px; }
+.markdown-body h3,
+.markdown-body h4 { font-size: 14px; }
+.markdown-body ul,
+.markdown-body ol { margin: 0.45em 0 0.8em; padding-left: 1.35em; }
+.markdown-body li { margin: 0.22em 0; }
+.markdown-body strong { color: var(--ty-ink); font-weight: 650; }
+.markdown-body a {
+  color: var(--ty-ink);
+  text-decoration: underline;
+  text-decoration-color: rgba(0, 0, 0, 0.28);
+  text-underline-offset: 3px;
+}
+.markdown-body blockquote {
+  margin: 0.8em 0;
+  padding: 2px 0 2px 12px;
+  color: var(--ty-muted);
+  border-left: 1px solid #c9c9c9;
+}
+.markdown-body code {
+  padding: 1px 4px;
+  color: var(--ty-ink);
+  font-family: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+  font-size: 11px;
+  border-radius: 4px;
+  background: #ededed;
+}
+.markdown-body pre {
+  overflow-x: auto;
+  margin: 0.8em 0;
+  padding: 11px 12px;
+  color: #ededed;
+  border-radius: 10px;
+  background: #161616;
+}
+.markdown-body pre code {
+  padding: 0;
+  color: inherit;
+  font-size: 11px;
+  background: transparent;
+}
+.markdown-body table {
+  width: 100%;
+  margin: 0.8em 0;
+  overflow: hidden;
+  font-size: 12px;
+  border-spacing: 0;
+  border: 1px solid #dddddd;
+  border-radius: 8px;
+}
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 8px;
+  text-align: left;
+  border-right: 1px solid #e5e5e5;
+  border-bottom: 1px solid #e5e5e5;
+}
+.markdown-body th { color: var(--ty-ink); background: #f4f4f4; }
+.markdown-body tr:last-child td { border-bottom: 0; }
+.markdown-body th:last-child,
+.markdown-body td:last-child { border-right: 0; }
+.markdown-body hr { margin: 1em 0; border: 0; border-top: 1px solid #e0e0e0; }
+
+@keyframes backdrop-line-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
 @keyframes trace-draw {
   to { stroke-dashoffset: 0; opacity: 0.15; }
 }
@@ -1473,10 +1526,10 @@ onMounted(async () => {
   .agent-page { padding-top: calc(var(--ty-header-height) + 8px); }
   .stage-title > span,
   .stage-title > strong { display: none; }
-  .mobile-conversation-select { display: block; width: 100%; padding: 4px 0; color: var(--ty-ink); font-size: 12px; font-weight: 600; border: 0; border-bottom: 1px solid var(--ty-line-strong); border-radius: 0; background: transparent; }
-  .agent-intro { grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-bottom: 12px; }
+  .mobile-chat-actions { display: flex; align-items: center; gap: 8px; }\n  .mobile-conversation-select { display: block; width: 100%; padding: 4px 0; color: var(--ty-ink); font-size: 12px; font-weight: 600; border: 0; border-bottom: 1px solid var(--ty-line-strong); border-radius: 0; background: transparent; }\n  .mobile-new-chat { display: grid; width: 30px; height: 30px; flex: none; padding: 0; color: var(--ty-ink); font-size: 13px; border: 1px solid #dddddd; border-radius: 50%; background: #ffffff; place-items: center; cursor: pointer; }
+  .agent-intro { grid-template-columns: 1fr; gap: 12px; padding-bottom: 12px; }
   .intro-status { display: none; }
-  .intro-copy h1 { font-size: clamp(25px, 6.8vw, 30px); }
+  .intro-copy h1 { font-size: 26px; }
   .intro-copy p { font-size: 11px; }
   .agent-workspace { grid-template-columns: 1fr; min-height: 0; }
   .conversation-rail { display: none; }
@@ -1491,7 +1544,7 @@ onMounted(async () => {
   .agent-page { min-height: 100dvh; padding-bottom: 6px; }
   .agent-intro { grid-template-columns: 1fr; gap: 6px; padding-bottom: 9px; }
   .intro-monogram { display: none; }
-  .intro-copy h1 { font-size: 25px; }
+  .intro-copy h1 { font-size: 24px; }
   .intro-copy p { max-width: none; font-size: 11px; line-height: 1.55; }
   .candidate-grid { grid-template-columns: 1fr; }
   .message-row.user { width: 92%; }

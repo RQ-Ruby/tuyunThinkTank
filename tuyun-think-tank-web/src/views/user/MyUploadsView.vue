@@ -1,6 +1,6 @@
 <template>
-  <div class="uploads-page ty-page ty-container">
-    <AccountNav />
+  <div class="uploads-page ty-page ty-container flow-page">
+    <PageFlowBackground variant="review" />
     <TyPageHeader
       kicker="My contribution"
       :title="localeStore.ll('Uploads & Review', '上传与审批')"
@@ -10,7 +10,9 @@
       <template #aside><router-link class="new-upload-link" to="/add_picture">{{ localeStore.ll('Upload asset', '上传新素材') }} <span>↗</span></router-link></template>
     </TyPageHeader>
 
-    <TyMetricGrid class="upload-metrics" :items="metrics" />
+    <div class="flow-content">
+      <AccountNav links-only />
+      <TyMetricGrid class="upload-metrics" :items="metrics" />
 
     <div class="upload-toolbar">
       <div class="status-filters">
@@ -30,7 +32,8 @@
       @edit-picture="editPicture"
     />
 
-    <div v-if="total > pageSize" class="upload-pagination"><a-pagination :current="searchParams.current" :page-size="searchParams.pageSize" :total="total" :show-size-changer="false" @change="onPageChange" /></div>
+      <div v-if="total > pageSize" class="upload-pagination"><a-pagination :current="searchParams.current" :page-size="searchParams.pageSize" :total="total" :show-size-changer="false" @change="onPageChange" /></div>
+    </div>
 
     <a-drawer v-model:open="reviewDrawerOpen" :title="localeStore.ll('Review progress', '审批进度')" :width="drawerWidth" :body-style="{ padding: 0 }" class="workflow-user-drawer">
       <div class="workflow-drawer">
@@ -65,6 +68,7 @@ import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import AccountNav from '@/components/layout/AccountNav.vue'
+import PageFlowBackground from '@/components/common/PageFlowBackground.vue'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyMetricGrid from '@/components/common/TyMetricGrid.vue'
@@ -199,5 +203,5 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.upload-metrics{margin-top:38px}.new-upload-link{display:inline-flex;gap:8px;padding-bottom:5px;color:var(--ty-ink);font-size:11px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.upload-toolbar{display:flex;justify-content:space-between;gap:30px;margin-top:46px;padding-bottom:16px;border-bottom:1px solid var(--ty-line-strong)}.status-filters{display:flex;flex-wrap:wrap;gap:22px}.status-filters button{padding:0 0 5px;color:var(--ty-muted);font-size:10px;font-weight:600;border:0;border-bottom:1px solid transparent;background:transparent;cursor:pointer}.status-filters button.active{color:var(--ty-ink);border-color:var(--ty-ink)}.status-filters span{margin-left:4px;color:var(--ty-muted-light);font-size:8px}.toolbar-meta{display:flex;gap:18px;color:var(--ty-muted);font-size:8px;letter-spacing:.1em}.uploads-page :deep(.gallery-grid){margin-top:28px}.upload-pagination{display:flex;justify-content:flex-end;margin-top:38px}.workflow-drawer{padding:28px 32px 40px}.workflow-drawer-head{display:flex;justify-content:space-between;gap:20px;padding-bottom:24px;border-bottom:1px solid var(--ty-line-strong)}.workflow-drawer-head h2{margin:12px 0 0;font-size:32px;font-weight:500;letter-spacing:-.05em}.workflow-drawer-head button{padding:0;color:var(--ty-muted);font-size:10px;border:0;background:transparent;cursor:pointer}.sync-workflow{margin-top:10px;padding:0 0 5px;color:var(--ty-danger);font-size:10px;font-weight:700;border:0;border-bottom:1px solid rgba(127,63,56,.35);background:transparent;cursor:pointer}.version-section{margin-top:26px;padding-top:20px;border-top:1px solid var(--ty-line)}.version-head{display:flex;justify-content:space-between;gap:20px;color:var(--ty-muted);font-size:9px}.version-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:start;padding:15px 0;border-bottom:1px solid var(--ty-line)}.version-row>span,.version-row>small{color:var(--ty-muted);font-family:var(--ty-font-serif);font-size:9px}.version-row div{display:flex;flex-direction:column}.version-row strong{font-size:11px;font-weight:600}.version-row small{margin-top:3px;color:var(--ty-muted);font-size:9px}.resubmit-strip{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:24px;padding:14px 0;border-top:1px solid var(--ty-line-strong);border-bottom:1px solid var(--ty-line)}.resubmit-strip span{color:var(--ty-muted);font-size:10px}.resubmit-strip button{padding:0 0 4px;color:var(--ty-ink);font-size:10px;font-weight:700;border:0;border-bottom:1px solid var(--ty-ink);background:transparent;cursor:pointer}@media(max-width:700px){.upload-toolbar{align-items:flex-start;flex-direction:column}.toolbar-meta{display:none}.workflow-drawer{padding:22px 18px}.resubmit-strip{align-items:flex-start;flex-direction:column}.version-row{grid-template-columns:34px minmax(0,1fr)}.version-row>small:last-child{display:none}}
+.upload-metrics{margin-top:26px}.new-upload-link{display:inline-flex;gap:8px;padding-bottom:5px;color:var(--ty-ink);font-size:11px;font-weight:700;border-bottom:1px solid var(--ty-ink)}.upload-toolbar{display:flex;justify-content:space-between;gap:30px;margin-top:46px;padding-bottom:16px;border-bottom:1px solid var(--ty-line-strong)}.status-filters{display:flex;flex-wrap:wrap;gap:22px}.status-filters button{padding:0 0 5px;color:var(--ty-muted);font-size:10px;font-weight:600;border:0;border-bottom:1px solid transparent;background:transparent;cursor:pointer}.status-filters button.active{color:var(--ty-ink);border-color:var(--ty-ink)}.status-filters span{margin-left:4px;color:var(--ty-muted-light);font-size:8px}.toolbar-meta{display:flex;gap:18px;color:var(--ty-muted);font-size:8px;letter-spacing:.1em}.uploads-page :deep(.gallery-grid){margin-top:28px}.upload-pagination{display:flex;justify-content:flex-end;margin-top:38px}.workflow-drawer{padding:28px 32px 40px}.workflow-drawer-head{display:flex;justify-content:space-between;gap:20px;padding-bottom:24px;border-bottom:1px solid var(--ty-line-strong)}.workflow-drawer-head h2{margin:12px 0 0;font-size:32px;font-weight:500;letter-spacing:-.05em}.workflow-drawer-head button{padding:0;color:var(--ty-muted);font-size:10px;border:0;background:transparent;cursor:pointer}.sync-workflow{margin-top:10px;padding:0 0 5px;color:var(--ty-danger);font-size:10px;font-weight:700;border:0;border-bottom:1px solid rgba(127,63,56,.35);background:transparent;cursor:pointer}.version-section{margin-top:26px;padding-top:20px;border-top:1px solid var(--ty-line)}.version-head{display:flex;justify-content:space-between;gap:20px;color:var(--ty-muted);font-size:9px}.version-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:start;padding:15px 0;border-bottom:1px solid var(--ty-line)}.version-row>span,.version-row>small{color:var(--ty-muted);font-family:var(--ty-font-serif);font-size:9px}.version-row div{display:flex;flex-direction:column}.version-row strong{font-size:11px;font-weight:600}.version-row small{margin-top:3px;color:var(--ty-muted);font-size:9px}.resubmit-strip{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:24px;padding:14px 0;border-top:1px solid var(--ty-line-strong);border-bottom:1px solid var(--ty-line)}.resubmit-strip span{color:var(--ty-muted);font-size:10px}.resubmit-strip button{padding:0 0 4px;color:var(--ty-ink);font-size:10px;font-weight:700;border:0;border-bottom:1px solid var(--ty-ink);background:transparent;cursor:pointer}@media(max-width:700px){.upload-toolbar{align-items:flex-start;flex-direction:column}.toolbar-meta{display:none}.workflow-drawer{padding:22px 18px}.resubmit-strip{align-items:flex-start;flex-direction:column}.version-row{grid-template-columns:34px minmax(0,1fr)}.version-row>small:last-child{display:none}}
 </style>

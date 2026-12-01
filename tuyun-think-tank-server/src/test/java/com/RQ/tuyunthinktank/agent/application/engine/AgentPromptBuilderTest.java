@@ -6,12 +6,13 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentPromptBuilderTest {
 
     @Test
-    void includesPictureIdAndConfirmationPolicy() {
+    void includesPictureIdAndAutomaticToolPolicy() {
         AgentPromptBuilder builder = new AgentPromptBuilder();
         AgentActor actor = AgentActor.builder().userId(1L).admin(false).build();
         AgentChat chat = new AgentChat();
@@ -20,7 +21,9 @@ class AgentPromptBuilderTest {
         String prompt = builder.build(actor, chat, "看看这张", List.of(), null, 55L, List.of());
 
         assertTrue(prompt.contains("当前上下文图片编号：55"));
-        assertTrue(prompt.contains("set_followups 不需要用户确认"));
-        assertTrue(prompt.contains("编辑资料、收藏、提交入库、导入图库、上传草稿、生成编辑预览"));
+        assertTrue(prompt.contains("所有工具都由系统在权限校验后立即执行"));
+        assertTrue(prompt.contains("不要要求用户点击确认"));
+        assertTrue(prompt.contains("说明执行结果、操作对象和影响范围"));
+        assertFalse(prompt.contains("必须先调用对应工具并由服务端返回确认卡片"));
     }
 }

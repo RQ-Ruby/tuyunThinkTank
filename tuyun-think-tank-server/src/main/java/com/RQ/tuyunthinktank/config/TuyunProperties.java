@@ -129,9 +129,9 @@ public class TuyunProperties {
         private boolean enabled = true;
         private int maxModelCalls = 10;
         private int maxToolSteps = 14;
-        private long turnMaxDurationMs = 90000L;
-        private long modelTimeoutMs = 45000L;
-        private long visionTimeoutMs = 60000L;
+        private long turnMaxDurationMs = 180000L;
+        private long modelTimeoutMs = 60000L;
+        private long visionTimeoutMs = 90000L;
         private int maxHistoryMessages = 24;
         private int candidateLimit = 12;
         private int followupLimit = 4;

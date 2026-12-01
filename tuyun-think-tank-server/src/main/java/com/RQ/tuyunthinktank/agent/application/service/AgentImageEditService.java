@@ -112,7 +112,11 @@ public class AgentImageEditService {
         if (expectedHost == null || !expectedHost.equalsIgnoreCase(actualHost)) throw new IllegalArgumentException("只允许读取本项目图片");
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(15000); connection.setReadTimeout(30000);
-        try (var input = connection.getInputStream()) { return javax.imageio.ImageIO.read(input); }
+        try (var input = connection.getInputStream()) {
+            BufferedImage image = javax.imageio.ImageIO.read(input);
+            if (image == null) throw new IllegalArgumentException("图片格式暂不支持，请转换为 JPG、PNG 或 WebP 后重试");
+            return image;
+        }
     }
 
     private BufferedImage rotate(BufferedImage source, Map<String, Object> args) {

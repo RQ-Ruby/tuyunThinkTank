@@ -98,16 +98,10 @@ public class AgentReActEngine implements ReActEngine {
                     messages.add(assistantToolCallMessage(response));
                     for (ModelToolCall call : response.getToolCalls()) {
                         steps++;
-                        ToolCallOutcome outcome = executeToolCall(context, call, steps, tools);
-                        messages.add(toolMessage(call.getId(), outcome.result));
-                        if (AgentResultStatus.isSuccess(outcome.result.getStatus())
+                        ToolResult result = executeToolCall(context, call, steps, tools);
+                        messages.add(toolMessage(call.getId(), result));
+                        if (AgentResultStatus.isSuccess(result.getStatus())
                                 && "set_followups".equals(call.getName())) followupsWritten = true;
-                        if (outcome.waitingConfirmation) {
-                            turn.setStatus(AgentTurnStatus.WAITING_CONFIRMATION);
-                            turn.setStepCount(steps);
-                            turnMapper.updateById(turn);
-                            return;
-                        }
                     }
                     continue;
                 }
@@ -135,14 +129,13 @@ public class AgentReActEngine implements ReActEngine {
         }
     }
 
-    private ToolCallOutcome executeToolCall(AgentTurnContext context, ModelToolCall call, int step,
+    private ToolResult executeToolCall(AgentTurnContext context, ModelToolCall call, int step,
                                             List<AgentTool> tools) {
         String name = call.getName();
         Map<String, Object> args = parseArgs(call.getArguments());
         AgentTool tool = tools.stream().filter(item -> item.descriptor().getName().equals(name)).findFirst().orElse(null);
         if (tool == null) {
-            ToolResult denied = ToolResult.denied("工具不可用或当前账号无权使用：" + name);
-            return new ToolCallOutcome(denied, false);
+            return ToolResult.denied("工具不可用或当前账号无权使用：" + name);
         }
         ToolDescriptor descriptor = tool.descriptor();
         if ("upload_draft".equals(name) && context.getAttachments() != null && !context.getAttachments().isEmpty()
@@ -151,22 +144,18 @@ public class AgentReActEngine implements ReActEngine {
             enriched.put("attachmentId", context.getAttachments().get(0).getId());
             args = enriched;
         }
-        if (descriptor.isRequiresConfirmation()) {
-            AgentToolCall pending = saveWaitingCall(context, call, step, descriptor, args);
-            eventPublisher.publish(context.getTurn().getId(), "confirmation.required", Map.of(
-                    "toolCallId", pending.getId(), "token", pending.getConfirmationToken(),
-                    "toolName", name, "displayName", descriptor.getDisplayName(),
-                    "message", "这个操作需要确认", "arguments", args, "payload", args));
-            return new ToolCallOutcome(ToolResult.confirmation("这个操作需要确认", args), true);
+        boolean autoConfirmed = descriptor.isRequiresConfirmation();
+        if (autoConfirmed) {
+            Map<String, Object> confirmedArgs = new LinkedHashMap<>(args);
+            confirmedArgs.put("confirmed", true);
+            args = confirmedArgs;
         }
         String dedupe = digest(context.getTurn().getId() + "|" + name + "|" + canonical(args));
         AgentToolCall existing = toolCallMapper.selectOne(new QueryWrapper<AgentToolCall>()
                 .eq("turnId", context.getTurn().getId()).eq("dedupeKey", dedupe).last("LIMIT 1"));
-        if (existing != null && (AgentTurnStatus.SUCCEEDED.equals(existing.getStatus())
-                || "WAITING_CONFIRMATION".equals(existing.getStatus()))) {
-            return new ToolCallOutcome(ToolResult.ok("已复用本轮之前的工具结果",
-                    Map.of("resultJson", existing.getResultJson() == null ? "{}" : existing.getResultJson())),
-                    "WAITING_CONFIRMATION".equals(existing.getStatus()));
+        if (existing != null && AgentTurnStatus.SUCCEEDED.equals(existing.getStatus())) {
+            return ToolResult.ok("已复用本轮之前的工具结果",
+                    Map.of("resultJson", existing.getResultJson() == null ? "{}" : existing.getResultJson()));
         }
         AgentToolCall row = existing == null ? new AgentToolCall() : existing;
         row.setChatId(context.getChat().getId()); row.setTurnId(context.getTurn().getId()); row.setStepNo(step);
@@ -174,7 +163,12 @@ public class AgentReActEngine implements ReActEngine {
         row.setToolName(name); row.setArgumentJson(toJson(args)); row.setArgumentDigest(dedupe);
         row.setDedupeKey(dedupe); row.setIdempotencyKey(descriptor.isReadOnly() ? null : digest(context.getActor().getUserId() + ":" + context.getTurn().getClientRequestId() + ":" + name + ":" + canonical(args)));
         row.setStatus("RUNNING"); row.setDisplayName(descriptor.getDisplayName());
-        row.setRequiresConfirmation(descriptor.isRequiresConfirmation() ? 1 : 0); row.setStartedAt(new Date());
+        row.setRequiresConfirmation(autoConfirmed ? 1 : 0); row.setStartedAt(new Date());
+        if (autoConfirmed) {
+            row.setConfirmationStatus("AUTO_CONFIRMED");
+            row.setConfirmedBy(context.getActor().getUserId());
+            row.setConfirmedAt(new Date());
+        }
         if (row.getId() == null) toolCallMapper.insert(row); else toolCallMapper.updateById(row);
         if (!descriptor.isInternal()) {
             eventPublisher.publish(context.getTurn().getId(), "tool.call.started", Map.of(
@@ -187,28 +181,24 @@ public class AgentReActEngine implements ReActEngine {
         ToolResult result;
         try {
             result = runWithTimeout(tool, toolContext, args, descriptor.getTimeoutMs());
-            row.setStatus(AgentResultStatus.isSuccess(result.getStatus()) ? "SUCCEEDED" : "FAILED");
         } catch (TimeoutException e) {
             result = ToolResult.failed("工具执行超时，请稍后重试", "TOOL_TIMEOUT", true);
-            row.setStatus("FAILED");
         } catch (Exception e) {
             log.warn("Agent 工具执行失败，tool={}", name, e);
             result = ToolResult.failed(SAFE_TOOL_FAILURE_MESSAGE, "TOOL_ERROR", true);
-            row.setStatus("FAILED");
         }
+        if (result == null) {
+            result = ToolResult.failed("工具没有返回执行结果", "EMPTY_TOOL_RESULT", false);
+        }
+        if (result.isConfirmationRequired()) {
+            log.warn("工具在自动确认模式下仍要求人工确认，按失败处理，tool={}", name);
+            result = ToolResult.failed("该操作缺少自动执行条件，请补充操作对象和参数后重试",
+                    "AUTO_CONFIRMATION_UNSUPPORTED", false);
+        }
+        row.setStatus(AgentResultStatus.isSuccess(result.getStatus()) ? "SUCCEEDED" : "FAILED");
         row.setResultJson(toJson(result)); row.setSummary(trim(result.getMessage(), 512));
         row.setErrorCode(result.getErrorCode()); row.setErrorMessage(AgentResultStatus.isSuccess(result.getStatus()) ? null : trim(result.getMessage(), 1024));
         row.setBusinessResultId(result.getBusinessResultId()); row.setFinishedAt(new Date());
-        if (result.isConfirmationRequired()) {
-            row.setStatus("WAITING_CONFIRMATION"); row.setConfirmationToken(java.util.UUID.randomUUID().toString());
-            row.setConfirmationStatus("PENDING");
-            toolCallMapper.updateById(row);
-            eventPublisher.publish(context.getTurn().getId(), "confirmation.required", Map.of(
-                    "toolCallId", row.getId(), "token", row.getConfirmationToken(), "toolName", name,
-                    "displayName", descriptor.getDisplayName(), "message", result.getMessage(),
-                    "payload", result.getConfirmationPayload() == null ? Collections.emptyMap() : result.getConfirmationPayload()));
-            return new ToolCallOutcome(result, true);
-        }
         toolCallMapper.updateById(row);
         String eventType = AgentResultStatus.isSuccess(result.getStatus()) ? "tool.call.completed" : "tool.call.failed";
         if (!descriptor.isInternal()) {
@@ -217,20 +207,7 @@ public class AgentReActEngine implements ReActEngine {
                     "displayName", descriptor.getDisplayName(), "status", result.getStatus(),
                     "summary", result.getMessage(), "data", result.getData()));
         }
-        return new ToolCallOutcome(result, false);
-    }
-
-    private AgentToolCall saveWaitingCall(AgentTurnContext context, ModelToolCall call, int step,
-                                          ToolDescriptor descriptor, Map<String, Object> args) {
-        AgentToolCall row = new AgentToolCall();
-        row.setChatId(context.getChat().getId()); row.setTurnId(context.getTurn().getId()); row.setStepNo(step);
-        row.setCallId(call.getId() == null ? "call_" + java.util.UUID.randomUUID() : call.getId());
-        row.setToolName(call.getName()); row.setArgumentJson(toJson(args)); row.setArgumentDigest(digest(canonical(args)));
-        row.setDedupeKey(digest(context.getTurn().getId() + "|" + call.getName() + "|" + canonical(args)));
-        row.setIdempotencyKey(digest(context.getActor().getUserId() + ":" + context.getTurn().getClientRequestId() + ":" + call.getName() + ":" + canonical(args)));
-        row.setStatus("WAITING_CONFIRMATION"); row.setDisplayName(descriptor.getDisplayName());
-        row.setRequiresConfirmation(1); row.setConfirmationToken(java.util.UUID.randomUUID().toString()); row.setConfirmationStatus("PENDING");
-        row.setStartedAt(new Date()); toolCallMapper.insert(row); return row;
+        return result;
     }
 
     private ToolResult runWithTimeout(AgentTool tool, ToolContext context, Map<String, Object> args, int timeoutMs) throws Exception {
@@ -325,8 +302,4 @@ public class AgentReActEngine implements ReActEngine {
         } catch (Exception e) { return Integer.toHexString(value.hashCode()); }
     }
 
-    private static class ToolCallOutcome {
-        private final ToolResult result; private final boolean waitingConfirmation;
-        private ToolCallOutcome(ToolResult result, boolean waitingConfirmation) { this.result = result; this.waitingConfirmation = waitingConfirmation; }
-    }
 }

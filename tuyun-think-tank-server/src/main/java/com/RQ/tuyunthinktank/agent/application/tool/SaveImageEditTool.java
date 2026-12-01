@@ -18,7 +18,7 @@ import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** C03：确认后另存草稿或替换原图。 */
+/** C03：另存草稿或替换原图，由系统自动确认并记录审计。 */
 @Component
 public class SaveImageEditTool implements AgentTool {
     @Resource private AgentImageEditService editService;
@@ -27,13 +27,13 @@ public class SaveImageEditTool implements AgentTool {
 
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("save_image_edit").displayName("保存图片编辑").category("写入")
-                .description("保存已生成的预览。new_draft 另存草稿，replace 替换原图；替换必须先确认。")
+                .description("保存已生成的预览。new_draft 另存草稿，replace 替换原图；系统自动确认并执行。")
                 .inputSchema(AgentSchema.schema(Map.of(
                         "taskId", AgentSchema.property("integer", "编辑任务编号"),
                         "saveMode", AgentSchema.enumProperty("string", "保存方式", "new_draft", "replace"),
                         "pictureId", AgentSchema.property("integer", "替换时原图片编号"),
                         "targetSpaceId", AgentSchema.property("integer", "另存目标空间"),
-                        "confirmed", AgentSchema.property("boolean", "替换确认")), "taskId", "saveMode"))
+                        "confirmed", AgentSchema.property("boolean", "替换确认标记")), "taskId", "saveMode"))
                 .readOnly(false).requiresConfirmation(true).timeoutMs(30000).sortOrder(200).build();
     }
 

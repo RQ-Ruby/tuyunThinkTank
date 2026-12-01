@@ -13,6 +13,7 @@ import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -22,16 +23,20 @@ import java.io.File;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Map;
+import java.util.UUID;
 
 
 /** A06：把有权复用的作品复制到目标空间，按请求编号幂等。 */
+@Slf4j
 @Component
 public class ImportToLibraryTool implements AgentTool {
+    private static final int REQUEST_ID_MAX_LENGTH = 64;
     @Resource private PictureService pictureService;
     @Resource private AgentToolSupport support;
     @Resource private PictureImportRecordMapper importRecordMapper;
@@ -45,7 +50,7 @@ public class ImportToLibraryTool implements AgentTool {
                         "targetSpaceId", AgentSchema.property("integer", "目标空间编号"),
                         "submit", AgentSchema.property("boolean", "是否立即提交审核"),
                         "requestId", AgentSchema.property("string", "请求幂等编号，可不填")
-                ), "sourcePictureId", "targetSpaceId")).readOnly(false).requiresConfirmation(true).timeoutMs(30000).sortOrder(60).build();
+                ), "sourcePictureId", "targetSpaceId")).readOnly(false).requiresConfirmation(true).timeoutMs(90000).sortOrder(60).build();
     }
 
     @Override
@@ -63,10 +68,9 @@ public class ImportToLibraryTool implements AgentTool {
             return ToolResult.ok("该图片已经在目标图库中",
                     Map.of("pictureId", source.getId(), "targetSpaceId", targetSpaceId, "status", "EXISTING"));
         }
-        String requestId = AgentToolArguments.text(args, "requestId");
-        if (requestId == null || requestId.isBlank()) {
-            requestId = context.getTurn().getClientRequestId() + ":" + sourceId + ":" + targetSpaceId;
-        }
+        String requestId = normalizeRequestId(AgentToolArguments.text(args, "requestId"),
+                context.getTurn().getClientRequestId(), sourceId, targetSpaceId);
+
         PictureImportRecord existing = importRecordMapper.selectOne(new QueryWrapper<PictureImportRecord>()
                 .eq("operatorId", user.getId()).eq("requestId", requestId).last("LIMIT 1"));
         if (existing != null && targetExists(existing)) {
@@ -77,20 +81,25 @@ public class ImportToLibraryTool implements AgentTool {
                 .eq("sourceRevision", source.getRevision() == null ? 0 : source.getRevision()).last("LIMIT 1"));
         if (sameVersion != null && targetExists(sameVersion)) return resultFromRecord(sameVersion, true);
         PictureImportRecord record = existing != null ? existing : (sameVersion != null ? sameVersion : new PictureImportRecord());
-        if (record.getId() == null) {
-            record.setOperatorId(user.getId());
-            record.setRequestId(requestId);
-            record.setSourcePictureId(source.getId());
-            record.setSourceRevision(source.getRevision() == null ? 0 : source.getRevision());
-            record.setSourceSpaceId(source.getSpaceId());
-            record.setTargetSpaceId(targetSpaceId);
-            record.setStatus("DRAFT_CREATED");
-            importRecordMapper.insert(record);
-        } else {
-            record.setStatus("DRAFT_CREATED"); record.setErrorMessage(null);
+        try {
+            if (record.getId() == null) {
+                record.setOperatorId(user.getId());
+                record.setRequestId(requestId);
+                record.setSourcePictureId(source.getId());
+                record.setSourceRevision(source.getRevision() == null ? 0 : source.getRevision());
+                record.setSourceSpaceId(source.getSpaceId());
+                record.setTargetSpaceId(targetSpaceId);
+                record.setStatus("DRAFT_CREATED");
+                importRecordMapper.insert(record);
+            } else {
+                record.setStatus("DRAFT_CREATED");
+                record.setErrorMessage(null);
+            }
+        } catch (Exception e) {
+            log.warn("创建图片导入记录失败，operatorId={}, sourcePictureId={}, targetSpaceId={}",
+                    user.getId(), sourceId, targetSpaceId, e);
+            return ToolResult.failed("导入记录写入失败，请稍后重试", "IMPORT_RECORD_WRITE_FAILED", true);
         }
-
-
         PictureUploadRequest request = new PictureUploadRequest();
         request.setSpaceId(targetSpaceId);
         request.setPicName(source.getName());
@@ -103,15 +112,15 @@ public class ImportToLibraryTool implements AgentTool {
                     : pictureService.uploadPicture(localFile, request, user);
             record.setTargetPictureId(target.getId());
             if (AgentToolArguments.bool(args, "submit")) {
-                Long submissionId = pictureService.submitPicture(target.getId(), requestId + ":submit", user);
+                Long submissionId = pictureService.submitPicture(target.getId(), submissionRequestId(requestId), user);
                 record.setSubmissionId(submissionId);
                 record.setStatus("SUBMITTED");
             }
             importRecordMapper.updateById(record);
         } catch (Exception e) {
-            record.setStatus("FAILED");
-            record.setErrorMessage(limit(e.getMessage(), 1000));
-            importRecordMapper.updateById(record);
+            log.warn("导入图片失败，operatorId={}, sourcePictureId={}, targetSpaceId={}",
+                    user.getId(), sourceId, targetSpaceId, e);
+            markImportFailed(record, e);
             return ToolResult.failed("创建目标草稿失败，未报告导入成功", "IMPORT_FAILED", true);
         }
         Map<String, Object> data = new LinkedHashMap<>();
@@ -124,6 +133,37 @@ public class ImportToLibraryTool implements AgentTool {
         return ToolResult.ok(record.getSubmissionId() == null
                 ? "目标草稿已创建，可以继续提交审核"
                 : "目标草稿已创建并提交审核", data);
+    }
+
+    static String normalizeRequestId(String requestedRequestId, String clientRequestId,
+                                    Long sourceId, Long targetSpaceId) {
+        String candidate = requestedRequestId == null ? "" : requestedRequestId.trim();
+        if (candidate.isEmpty()) {
+            candidate = "picture-import|" + (clientRequestId == null ? "" : clientRequestId)
+                    + "|" + sourceId + "|" + targetSpaceId;
+        }
+        if (candidate.length() <= REQUEST_ID_MAX_LENGTH) {
+            return candidate;
+        }
+        return UUID.nameUUIDFromBytes(candidate.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private String submissionRequestId(String importRequestId) {
+        return UUID.nameUUIDFromBytes(("picture-import-submit|" + importRequestId)
+                .getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private void markImportFailed(PictureImportRecord record, Exception error) {
+        if (record == null || record.getId() == null) {
+            return;
+        }
+        try {
+            record.setStatus("FAILED");
+            record.setErrorMessage(limit(error.getMessage(), 1000));
+            importRecordMapper.updateById(record);
+        } catch (Exception updateError) {
+            log.warn("更新图片导入失败状态失败，recordId={}", record.getId(), updateError);
+        }
     }
 
     private ToolResult resultFromRecord(PictureImportRecord record, boolean reused) {

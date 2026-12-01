@@ -324,8 +324,8 @@ const handleLogout = async () => {
 }
 
 .menu-item.active {
-  background: #e3f2fd;
-  color: #1976d2;
+  background: #efefef;
+  color: #111111;
   box-shadow: 0 2px 8px rgba(25, 118, 210, 0.2);
 }
 
@@ -361,7 +361,7 @@ const handleLogout = async () => {
   transform: translateY(-50%) scaleY(0);
   width: 3px;
   height: 20px;
-  background: #1976d2;
+  background: #111111;
   border-radius: 2px;
   opacity: 0;
   transition: all 0.3s ease;

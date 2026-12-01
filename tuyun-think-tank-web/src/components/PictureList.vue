@@ -81,7 +81,7 @@ const skeletonCount = computed(() => props.compact ? 6 : 8)
 
 .gallery-skeleton span {
   display: block;
-  background: linear-gradient(100deg, #e8e4dc 20%, #f3f0ea 43%, #e8e4dc 66%);
+  background: linear-gradient(100deg, #ededed 20%, #f5f5f5 43%, #ededed 66%);
   background-size: 240% 100%;
   animation: archive-skeleton 1.45s ease-in-out infinite;
 }

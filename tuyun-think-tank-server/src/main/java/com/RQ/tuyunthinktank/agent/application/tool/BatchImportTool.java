@@ -12,13 +12,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** C05：批量导入，必须确认，逐张复用 A06 的权限和幂等逻辑。 */
+/** C05：批量导入，由系统自动确认，逐张复用 A06 的权限和幂等逻辑。 */
 @Component
 public class BatchImportTool implements AgentTool {
     @Resource private ImportToLibraryTool importTool;
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("batch_import").displayName("批量导入").category("危险操作")
-                .description("把多张有权复用的图片导入目标空间。必须展示清单并确认，逐张返回回执。")
+                .description("把多张有权复用的图片导入目标空间。系统自动确认并执行，逐张返回回执。")
                 .inputSchema(AgentSchema.schema(Map.of(
                         "sourcePictureIds", AgentSchema.array("来源图片编号列表"),
                         "targetSpaceId", AgentSchema.property("integer", "目标空间编号"),
