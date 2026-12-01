@@ -233,6 +233,7 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
                 ErrorCode.OPERATION_ERROR, "该提交记录已处理，不能重复审核");
         ThrowUtils.throwIf(!Objects.equals(defaultRevision(picture.getRevision()), submission.getPictureRevision()),
                 ErrorCode.OPERATION_ERROR, "图片已有新版本，本次审核未生效");
+        pictureReviewWorkflowCoordinator.assertReviewTaskAllowed(picture.getId(), reviewRequest.getTaskId());
 
         Date now = new Date();
         int submissionStatus = PictureReviewStatusEnum.RETURN.getValue() == reviewStatus

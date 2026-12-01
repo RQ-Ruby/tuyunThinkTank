@@ -1,0 +1,37 @@
+[
+  {
+    "case": "empty-file",
+    "code": 40000,
+    "message": "上传文件不能为空"
+  },
+  {
+    "case": "gif-format",
+    "code": 40000,
+    "message": "仅支持JPG/PNG/WEBP格式"
+  },
+  {
+    "case": "fake-jpg",
+    "code": 40000,
+    "message": "文件真实类型不是受支持的图片：text/plain"
+  },
+  {
+    "case": "url-empty-body",
+    "code": 40000,
+    "message": "图片地址不能为空"
+  },
+  {
+    "case": "url-empty-string",
+    "code": 40000,
+    "message": "图片地址不能为空"
+  },
+  {
+    "case": "url-localhost",
+    "code": 40000,
+    "message": "图片地址不允许访问本机、内网、链路本地或保留地址"
+  },
+  {
+    "case": "agent-attachment-fake",
+    "code": 40000,
+    "message": "文件内容不是受支持的图片"
+  }
+]

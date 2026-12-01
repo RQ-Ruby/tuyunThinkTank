@@ -3,8 +3,11 @@ package com.RQ.tuyunthinktank.agent.application.service;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentAttachment;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentAttachmentMapper;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
+import com.RQ.tuyunthinktank.exception.BusinessException;
+import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.springframework.stereotype.Service;
+import org.apache.tika.Tika;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
@@ -21,6 +24,8 @@ import java.util.UUID;
 @Service
 public class AgentAttachmentService {
 
+    private static final Tika TIKA = new Tika();
+
     @Resource
     private AgentAttachmentMapper attachmentMapper;
 
@@ -28,20 +33,33 @@ public class AgentAttachmentService {
     private TuyunProperties properties;
 
     public AgentAttachment upload(MultipartFile file, Long userId) throws IOException {
-        if (file == null || file.isEmpty()) throw new IllegalArgumentException("附件不能为空");
+        if (file == null || file.isEmpty()) throw new BusinessException(ErrorCode.PARAMS_ERROR, "附件不能为空");
         if (file.getSize() > properties.getAgent().getMaxAttachmentSize()) {
-            throw new IllegalArgumentException("附件超过大小限制");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "附件不能超过 20MB");
         }
         String name = file.getOriginalFilename() == null ? "image" : file.getOriginalFilename();
         String ext = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase() : "bin";
-        if (!List.of("jpg", "jpeg", "png", "webp", "gif").contains(ext)) {
-            throw new IllegalArgumentException("只支持 jpg、png、webp 图片附件");
+        if (!List.of("jpg", "jpeg", "png", "webp").contains(ext)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "只支持 JPG、PNG、WEBP 图片附件");
+        }
+        String mediaType;
+        try (java.io.InputStream inputStream = file.getInputStream()) {
+            mediaType = TIKA.detect(inputStream, name).toLowerCase();
+        }
+        boolean supported = mediaType.equals("image/jpeg") || mediaType.equals("image/png") || mediaType.equals("image/webp");
+        if (!supported) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "文件内容不是受支持的图片");
+        }
+        if ("jpg".equals(ext) || "jpeg".equals(ext)) {
+            if (!"image/jpeg".equals(mediaType)) throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片扩展名与实际内容不一致");
+        } else if (!("image/" + ext).equals(mediaType)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片扩展名与实际内容不一致");
         }
         Path root = Paths.get(properties.getAgent().getAttachmentDir()).toAbsolutePath().normalize();
         Files.createDirectories(root);
         String id = UUID.randomUUID().toString().replace("-", "");
         Path target = root.resolve(id + "." + ext).normalize();
-        if (!target.startsWith(root)) throw new IllegalArgumentException("附件路径非法");
+        if (!target.startsWith(root)) throw new BusinessException(ErrorCode.PARAMS_ERROR, "附件路径非法");
         file.transferTo(target);
         AgentAttachment attachment = new AgentAttachment();
         attachment.setId(id);
@@ -57,10 +75,10 @@ public class AgentAttachmentService {
     }
 
     public AgentAttachment getOwned(String id, Long userId) {
-        if (id == null || id.isBlank()) throw new IllegalArgumentException("附件编号不能为空");
+        if (id == null || id.isBlank()) throw new BusinessException(ErrorCode.PARAMS_ERROR, "附件编号不能为空");
         AgentAttachment attachment = attachmentMapper.selectById(id);
         if (attachment == null || !userId.equals(attachment.getUserId())) {
-            throw new IllegalArgumentException("附件不存在");
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "附件不存在");
         }
         return attachment;
     }

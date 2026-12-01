@@ -14,6 +14,7 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentTurn;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentToolCallMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.sse.AgentEventPublisher;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
+import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -138,7 +139,7 @@ class AgentConfirmationServiceTest {
         turn.setStatus(AgentTurnStatus.CANCELLED);
         call.setStatus(AgentToolCallStatus.CANCELLED);
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> service.confirm(10L, 1L, "token", true));
 
         verify(tool, never()).execute(any(ToolContext.class), anyMap());
@@ -150,7 +151,7 @@ class AgentConfirmationServiceTest {
     void expiresConfirmationAndEndsTurn() throws Exception {
         call.setStartedAt(new Date(System.currentTimeMillis() - 601_000L));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> service.confirm(10L, 1L, "token", true));
 
         assertEquals(AgentToolCallStatus.CANCELLED, call.getStatus());
@@ -169,7 +170,7 @@ class AgentConfirmationServiceTest {
         cancelledTurn.setStatus(AgentTurnStatus.CANCELLED);
         when(chatService.getOwnedTurn(7L, 1L)).thenReturn(turn, cancelledTurn);
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(BusinessException.class,
                 () -> service.confirm(10L, 1L, "token", true));
 
         verify(tool, never()).execute(any(ToolContext.class), anyMap());

@@ -36,7 +36,7 @@ export interface AgentToolEvent {
   toolCallId?: number
   toolName: string
   displayName?: string
-  status: 'running' | 'success' | 'failed'
+  status: 'running' | 'success' | 'failed' | 'cancelled'
   summary?: string
   timestamp: string
 }
@@ -70,6 +70,7 @@ const eventNames = [
   'tool.call.started',
   'tool.call.completed',
   'tool.call.failed',
+  'tool.call.cancelled',
   'candidate.batch',
   'selection.updated',
   'confirmation.required',
@@ -260,10 +261,10 @@ export const useAgentStore = defineStore('agent', () => {
       progress.value = localeStore.ll('Calling: ', '正在调用：') + (payload.displayName || payload.toolName || localeStore.ll('archive tool', '图库工具'))
       return
     }
-    if (type === 'tool.call.completed' || type === 'tool.call.failed') {
+    if (type === 'tool.call.completed' || type === 'tool.call.failed' || type === 'tool.call.cancelled') {
       const assistant = currentAssistant()
       const item = assistant?.toolEvents?.find((tool) => tool.callId === payload.callId || tool.toolCallId === payload.toolCallId)
-      if (item) { item.status = type === 'tool.call.completed' ? 'success' : 'failed'; item.summary = payload.summary || item.summary }
+      if (item) { item.status = type === 'tool.call.completed' ? 'success' : type === 'tool.call.cancelled' ? 'cancelled' : 'failed'; item.summary = payload.summary || item.summary }
       progress.value = payload.summary || (type === 'tool.call.completed' ? localeStore.ll('Tool completed', '工具已完成') : localeStore.ll('Tool call failed', '工具调用失败'))
       return
     }
@@ -279,7 +280,11 @@ export const useAgentStore = defineStore('agent', () => {
       return
     }
     if (type === 'selection.updated') return
-    if (type === 'confirmation.required') { confirmation.value = payload; progress.value = localeStore.ll('Waiting for your confirmation', '等待你的确认'); return }
+    if (type === 'confirmation.required') {
+      confirmation.value = { ...payload, payload: payload.payload ?? payload.arguments ?? {} }
+      progress.value = localeStore.ll('Waiting for your confirmation', '等待你的确认')
+      return
+    }
     if (type === 'followups.updated') { followups.value = payload.items ?? []; return }
     if (type === 'turn.completed') { finishTurn(); return }
     if (type === 'turn.failed') {

@@ -468,6 +468,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         Map<String, Integer> categoryCounts = new HashMap<>();
         Map<String, Integer> tagCounts = new HashMap<>();
         for (Picture picture : pictures) {
+            if (picture == null) {
+                continue;
+            }
             if (StrUtil.isNotBlank(picture.getCategory())) {
                 categoryCounts.merge(picture.getCategory().trim(), 1, Integer::sum);
             }

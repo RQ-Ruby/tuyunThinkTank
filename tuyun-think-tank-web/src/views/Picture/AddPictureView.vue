@@ -20,7 +20,7 @@
           <PictureUpload v-if="uploadType === 'file'" :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
           <UrlPictureUpload v-else :picture="picture" :onSuccess="onSuccess" :spaceId="spaceId" />
         </div>
-        <div class="upload-guidance"><span>JPG / PNG / WEBP</span><span>{{ localeStore.ll('Up to 10 MB per file', '单文件不超过 10 MB') }}</span><span>{{ localeStore.ll('Edit metadata after upload', '上传后进入元数据编辑') }}</span></div>
+        <div class="upload-guidance"><span>JPG / PNG / WEBP</span><span>{{ localeStore.ll('Up to 20 MB per file', '单文件不超过 20 MB') }}</span><span>{{ localeStore.ll('Edit metadata after upload', '上传后进入元数据编辑') }}</span></div>
       </div>
       <div class="upload-side-notes">
         <div><span>02</span><strong>{{ localeStore.ll('Add searchable context', '补充内容语义') }}</strong><p>{{ localeStore.ll('Titles, descriptions, categories and tags determine whether an asset can be found.', '标题、简介、分类与标签决定素材能否被准确检索。') }}</p></div>

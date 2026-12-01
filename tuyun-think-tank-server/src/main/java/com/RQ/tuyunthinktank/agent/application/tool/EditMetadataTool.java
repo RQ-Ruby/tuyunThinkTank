@@ -36,6 +36,7 @@ public class EditMetadataTool implements AgentTool {
         if (id == null) return ToolResult.clarification("请说明要修改哪张图片");
         Picture picture = support.editablePicture(id, context.getActor().getUser());
         patchService.patch(id, args, context.getActor().getUser());
-        return ToolResult.ok("图片资料已保存", Map.of("pictureId", id, "name", picture.getName()));
+        Picture updated = pictureService.getById(id);
+        return ToolResult.ok("图片资料已保存", Map.of("pictureId", id, "name", updated == null ? "" : updated.getName()));
     }
 }

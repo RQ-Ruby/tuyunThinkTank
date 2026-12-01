@@ -57,6 +57,9 @@ public class TuyunProperties {
         private long fileMaxSize = 20L * 1024 * 1024;
         private long urlMaxSize = 10L * 1024 * 1024;
         private List<String> allowedExtensions = Arrays.asList("jpeg", "jpg", "png", "webp");
+        private boolean localFallbackEnabled = true;
+        private String localStorageRoot = "../tuyun-think-tank-web/public/gallery/uploads";
+        private String localUrlPrefix = "/gallery/uploads";
     }
 
     @Data

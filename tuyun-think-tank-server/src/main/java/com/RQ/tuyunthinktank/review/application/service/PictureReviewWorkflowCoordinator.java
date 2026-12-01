@@ -1,6 +1,7 @@
 package com.RQ.tuyunthinktank.review.application.service;
 
 import com.RQ.tuyunthinktank.config.TuyunProperties;
+import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import com.RQ.tuyunthinktank.mapper.PictureSubmissionMapper;
@@ -32,6 +33,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 图片审批流程编排器。
@@ -121,6 +123,29 @@ public class PictureReviewWorkflowCoordinator {
     /**
      * 从 Flowable 运行态或历史恢复业务投影。管理员可在同步失败后主动调用。
      */
+    /**
+     * 审核前校验当前客户端任务确实属于该图片正在运行的人工复核节点。
+     */
+    public void assertReviewTaskAllowed(Long pictureId, String taskId) {
+        if (!properties.getFlowable().isEnabled()) {
+            return;
+        }
+        PictureReviewWorkflow workflow = findActiveWorkflow(pictureId);
+        if (workflow == null) {
+            return;
+        }
+        if (workflow.getProcessInstanceId() == null) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "审批流程尚未同步完成，请刷新后重试");
+        }
+        FlowableTask task = flowableRestClient.findActiveTask(
+                workflow.getProcessInstanceId(), TASK_MANUAL_REVIEW);
+        if (task == null) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "当前审核任务已处理或已变化，请刷新审批详情");
+        }
+        if (taskId != null && !taskId.isBlank() && !Objects.equals(taskId, task.getId())) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "审核任务与当前流程不匹配，请刷新后重试");
+        }
+    }
     public PictureReviewWorkflow synchronize(Long pictureId) {
         PictureReviewWorkflow workflow = findActiveWorkflow(pictureId);
         if (workflow == null) {
@@ -313,6 +338,16 @@ public class PictureReviewWorkflowCoordinator {
         List<FlowableTask> tasks = flowableRestClient.listActiveTasks(workflow.getProcessInstanceId());
         if (!tasks.isEmpty()) {
             FlowableTask current = chooseCurrentTask(tasks);
+            int currentResubmitCount = workflow.getResubmitCount() == null ? 0 : workflow.getResubmitCount();
+            int maxResubmitCount = workflow.getMaxResubmitCount() == null
+                    ? properties.getFlowable().getMaxResubmitCount() : workflow.getMaxResubmitCount();
+            if (TASK_AUTHOR_RESUBMIT.equals(current.getTaskDefinitionKey())
+                    && currentResubmitCount >= maxResubmitCount) {
+                // 到达上限后结束作者补交节点；流程脚本会把次数加一并在网关进入 RETURN_LIMIT。
+                flowableRestClient.completeTask(current.getId(), new ArrayList<>());
+                refreshProjection(workflow);
+                return;
+            }
             workflow.setCurrentTaskId(current.getId());
             workflow.setCurrentTaskKey(current.getTaskDefinitionKey());
             workflow.setCurrentTaskName(current.getName());

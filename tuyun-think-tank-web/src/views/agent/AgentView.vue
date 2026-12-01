@@ -84,6 +84,9 @@
           <div class="stage-title">
             <span>{{ localeStore.ll('Active conversation', '当前会话') }}</span>
             <strong>{{ activeChatTitle }}</strong>
+            <select v-if="agent.chats.length" class="mobile-conversation-select" :value="agent.activeChat?.id" :disabled="agent.running" @change="changeChat(Number(($event.target as HTMLSelectElement).value))">
+              <option v-for="chat in agent.chats" :key="chat.id" :value="chat.id">{{ localeStore.entity(chat.title) || localeStore.ll('Untitled conversation', '未命名会话') }}</option>
+            </select>
           </div>
           <div class="stage-progress">
             <i :class="{ active: agent.running }"></i>
@@ -319,9 +322,20 @@ const starters = computed(() => [
   localeStore.ll('Select photographs for a welcome event', '帮我筛选适合迎新活动的照片'),
 ])
 const confirmationDetail = computed(() => {
-  const payload = agent.confirmation?.payload
+  const confirmation = agent.confirmation
+  const payload = confirmation?.payload
   if (!payload) return localeStore.ll('Check the target and impact before continuing.', '请先确认操作对象和影响范围。')
-  return payload.message || localeStore.ll('Target: ', '操作对象：') + (payload.pictureId || payload.taskId || payload.submissionId || localeStore.ll('selected image', '所选图片'))
+  const parts: string[] = []
+  if (payload.pictureId) parts.push(localeStore.ll(`Image #${payload.pictureId}`, `图片 #${payload.pictureId}`))
+  if (payload.sourcePictureIds?.length) parts.push(localeStore.ll(`${payload.sourcePictureIds.length} source images`, `${payload.sourcePictureIds.length} 张来源图片`))
+  if (payload.targetSpaceId || payload.spaceId) parts.push(localeStore.ll(`Library #${payload.targetSpaceId || payload.spaceId}`, `图库 #${payload.targetSpaceId || payload.spaceId}`))
+  if (payload.taskId) parts.push(localeStore.ll(`Preview task #${payload.taskId}`, `预览任务 #${payload.taskId}`))
+  if (payload.submissionId) parts.push(localeStore.ll(`Submission #${payload.submissionId}`, `申请 #${payload.submissionId}`))
+  if (payload.decision) parts.push(localeStore.ll(`Decision: ${payload.decision}`, `审核决定：${payload.decision}`))
+  if (payload.name) parts.push(localeStore.ll(`Name: ${payload.name}`, `名称：${payload.name}`))
+  return parts.length
+    ? localeStore.ll('Affected items: ', '涉及内容：') + parts.join(' · ')
+    : localeStore.ll('Check the target and impact before continuing.', '请先确认操作对象和影响范围。')
 })
 
 const conversationMeta = (lastTurnNo?: number) => lastTurnNo
@@ -339,8 +353,12 @@ const displayToolName = (displayName?: string, toolName?: string) => {
   return (toolName || 'archive_action').split('_').filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
 }
 const displayToolSummary = (summary: string | undefined, status: string) => {
-  if (localeStore.isEnglish && summary && /[\u4e00-\u9fff]/.test(summary)) return status === 'running' ? localeStore.ll('In progress', '进行中') : localeStore.ll('Completed', '已完成')
-  return summary || (status === 'running' ? localeStore.ll('In progress', '进行中') : localeStore.ll('Completed', '已完成'))
+  if (localeStore.isEnglish && summary && /[\u4e00-\u9fff]/.test(summary)) {
+    if (status === 'running') return localeStore.ll('In progress', '进行中')
+    if (status === 'cancelled') return localeStore.ll('Cancelled', '已取消')
+    return status === 'failed' ? localeStore.ll('Failed', '失败') : localeStore.ll('Completed', '已完成')
+  }
+  return summary || (status === 'running' ? localeStore.ll('In progress', '进行中') : status === 'cancelled' ? localeStore.ll('Cancelled', '已取消') : status === 'failed' ? localeStore.ll('Failed', '失败') : localeStore.ll('Completed', '已完成'))
 }
 const displayAssistantText = (text: string) => text
   .replace(/\*\*(.*?)\*\*/g, '$1')
@@ -808,6 +826,7 @@ onMounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.mobile-conversation-select { display: none; }
 .stage-progress {
   display: inline-flex;
   align-items: center;
@@ -1452,6 +1471,9 @@ onMounted(async () => {
 }
 @media (max-width: 780px) {
   .agent-page { padding-top: calc(var(--ty-header-height) + 8px); }
+  .stage-title > span,
+  .stage-title > strong { display: none; }
+  .mobile-conversation-select { display: block; width: 100%; padding: 4px 0; color: var(--ty-ink); font-size: 12px; font-weight: 600; border: 0; border-bottom: 1px solid var(--ty-line-strong); border-radius: 0; background: transparent; }
   .agent-intro { grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-bottom: 12px; }
   .intro-status { display: none; }
   .intro-copy h1 { font-size: clamp(25px, 6.8vw, 30px); }

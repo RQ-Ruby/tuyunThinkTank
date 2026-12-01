@@ -4,7 +4,7 @@
       <div class="upload-trigger">
         <span class="upload-symbol"><LoadingOutlined v-if="loading" spin /><PlusOutlined v-else /></span>
         <strong>{{ loading ? localeStore.ll('Uploading asset…', '正在上传素材…') : localeStore.ll('Choose or drop an image', '选择或拖入一张图片') }}</strong>
-        <small>{{ localeStore.ll('JPG / PNG / WEBP · up to 10 MB', 'JPG / PNG / WEBP · 单文件不超过 10 MB') }}</small>
+        <small>{{ localeStore.ll('JPG / PNG / WEBP · up to 20 MB', 'JPG / PNG / WEBP · 单文件不超过 20 MB') }}</small>
       </div>
     </a-upload>
   </div>
@@ -42,12 +42,12 @@ const beforeUpload = (file: BeforeUploadFile) => {
   if (!isSupportedImage) {
     message.error(localeStore.ll('Unsupported image format. Use JPG, PNG or WEBP.', '不支持上传该格式的图片，请使用 JPG、PNG 或 WEBP'))
   }
-  const isLt10M = file.size / 1024 / 1024 < 10
+  const isLt20M = file.size / 1024 / 1024 < 20
 
-  if (!isLt10M) {
-    message.error(localeStore.ll('Image must be smaller than 10 MB', '不能上传超过 10M 的图片'))
+  if (!isLt20M) {
+    message.error(localeStore.ll('Image must be smaller than 20 MB', '不能上传超过 20MB 的图片'))
   }
-  return isSupportedImage && isLt10M
+  return isSupportedImage && isLt20M
 }
 
 const loading = ref<boolean>(false)

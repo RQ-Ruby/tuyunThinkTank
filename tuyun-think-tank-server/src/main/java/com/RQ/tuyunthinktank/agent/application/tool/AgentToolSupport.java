@@ -2,6 +2,8 @@ package com.RQ.tuyunthinktank.agent.application.tool;
 
 import com.RQ.tuyunthinktank.agent.domain.model.AgentActor;
 import com.RQ.tuyunthinktank.agent.domain.tool.CandidatePicture;
+import com.RQ.tuyunthinktank.exception.BusinessException;
+import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.graph.vo.GraphPictureMatchVO;
 import com.RQ.tuyunthinktank.manage.auth.SpaceUserAuthManager;
 import com.RQ.tuyunthinktank.manage.auth.model.SpaceUserPermissionConstant;
@@ -48,9 +50,9 @@ public class AgentToolSupport {
     }
 
     public Picture visiblePicture(Long pictureId, User user) {
-        if (pictureId == null) throw new IllegalArgumentException("图片编号不能为空");
+        if (pictureId == null) throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片编号不能为空");
         Picture picture = pictureService.getById(pictureId);
-        if (picture == null) throw new IllegalArgumentException("图片不存在");
+        if (picture == null) throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "图片不存在");
         picturePermissionService.assertCanView(picture, user);
         return picture;
     }

@@ -44,7 +44,7 @@ execution.setVariable('resubmitCount', current == null ? 1 : ((Number) current).
         <sequenceFlow id="flowCountToLimit" sourceRef="incrementResubmitTask" targetRef="resubmitLimitGateway"/>
 
         <exclusiveGateway id="resubmitLimitGateway" name="补交次数判断"/>
-        <sequenceFlow id="flowResubmitAllowed" sourceRef="resubmitLimitGateway" targetRef="manualReviewTask">
+        <sequenceFlow id="flowResubmitAllowed" sourceRef="resubmitLimitGateway" targetRef="riskGateway">
             <conditionExpression xsi:type="tFormalExpression"><![CDATA[${resubmitCount <= maxRevisionRounds}]]></conditionExpression>
         </sequenceFlow>
         <sequenceFlow id="flowResubmitLimit" sourceRef="resubmitLimitGateway" targetRef="resubmitLimitEnd"/>

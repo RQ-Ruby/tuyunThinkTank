@@ -7,6 +7,7 @@ import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.RQ.tuyunthinktank.config.CosClientConfig;
+import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.manage.SaveManage;
@@ -53,6 +54,12 @@ public abstract class PictureUploadTemplate {
     @Resource
     protected CosClientConfig cosClientConfig;  // COS客户端配置
 
+    @Resource
+    protected TuyunProperties properties;
+
+    @Resource
+    protected LocalPictureStorage localPictureStorage;
+
     /**
      * 模板方法：定义标准上传流程（不可重写）
      *
@@ -84,36 +91,45 @@ public abstract class PictureUploadTemplate {
                     detectedExtension);
             uploadPath = String.format("/%s/%s", uploadPathPrefix, uploadFilename);
 
-            CIUploadResult ciUploadResult;
-            if (tempFile.length() > cosClientConfig.getMultipartUploadThreshold()) {
-                cosManager.putObjectByTransferManager(uploadPath, tempFile);
-                ciUploadResult = cosManager.processUploadedPicture(uploadPath, tempFile);
-            } else {
-                PutObjectResult putObjectResult = cosManager.putPicture(uploadPath, tempFile);
-                ciUploadResult = putObjectResult.getCiUploadResult();
-            }
-            ImageInfo imageInfo = ciUploadResult.getOriginalInfo().getImageInfo();
-            // 获得处理后的图片信息
-            ProcessResults processResults = ciUploadResult.getProcessResults();
-            List<CIObject> objectList = processResults.getObjectList();
-            if (CollUtil.isNotEmpty(objectList)) {
-                CIObject compressedCiObject = objectList.get(0);
-                CIObject thumbnailCiObject = compressedCiObject;
-                if (objectList.size() > 1) {
-                    thumbnailCiObject = objectList.get(1);
+            try {
+                CIUploadResult ciUploadResult;
+                if (tempFile.length() > cosClientConfig.getMultipartUploadThreshold()) {
+                    cosManager.putObjectByTransferManager(uploadPath, tempFile);
+                    ciUploadResult = cosManager.processUploadedPicture(uploadPath, tempFile);
+                } else {
+                    PutObjectResult putObjectResult = cosManager.putPicture(uploadPath, tempFile);
+                    ciUploadResult = putObjectResult.getCiUploadResult();
                 }
-                return buildResult(originFilename, compressedCiObject, thumbnailCiObject);
-            }
+                ImageInfo imageInfo = ciUploadResult.getOriginalInfo().getImageInfo();
+                // 获得处理后的图片信息
+                ProcessResults processResults = ciUploadResult.getProcessResults();
+                List<CIObject> objectList = processResults.getObjectList();
+                if (CollUtil.isNotEmpty(objectList)) {
+                    CIObject compressedCiObject = objectList.get(0);
+                    CIObject thumbnailCiObject = compressedCiObject;
+                    if (objectList.size() > 1) {
+                        thumbnailCiObject = objectList.get(1);
+                    }
+                    return buildResult(originFilename, compressedCiObject, thumbnailCiObject);
+                }
 
-            // 构建标准化返回结果
-            return buildResult(originFilename, tempFile, uploadPath, imageInfo);
+                // 构建标准化返回结果
+                return buildResult(originFilename, tempFile, uploadPath, imageInfo);
+            } catch (Exception cosError) {
+                if (!properties.getUpload().isLocalFallbackEnabled()) {
+                    throw cosError;
+                }
+                log.warn("COS 图片上传不可用，切换本地文件回退，filename={}，error={}",
+                        originFilename, cosError.getMessage());
+                return localPictureStorage.store(originFilename, tempFile, detectedExtension);
+            }
         } catch (BusinessException e) {
             log.warn("图片上传校验失败 | filename={} | path={} | error={}",
                     originFilename, uploadPath, e.getMessage());
             throw e;
         } catch (Exception e) {
             log.error("图片上传失败 | path={}", uploadPath, e);
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "上传服务异常");
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "图片上传失败，请检查文件后重试");
         } finally {
             // 清理临时文件（确保资源释放）
             deleteTempFile(tempFile);

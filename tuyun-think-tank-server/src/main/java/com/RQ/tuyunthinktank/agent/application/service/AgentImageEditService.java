@@ -95,6 +95,18 @@ public class AgentImageEditService {
     }
 
     private BufferedImage readImage(String url) throws Exception {
+        if (url != null && url.startsWith("/gallery/")) {
+            Path uploadRoot = Paths.get(properties.getUpload().getLocalStorageRoot()).toAbsolutePath().normalize();
+            Path galleryRoot = uploadRoot.getParent();
+            if (galleryRoot == null) throw new IllegalArgumentException("本地图库目录未配置");
+            Path file = galleryRoot.resolve(url.substring("/gallery/".length())).normalize();
+            if (!file.startsWith(galleryRoot) || !Files.isRegularFile(file)) {
+                throw new IllegalArgumentException("图片文件不存在");
+            }
+            BufferedImage image = javax.imageio.ImageIO.read(file.toFile());
+            if (image == null) throw new IllegalArgumentException("图片文件无法读取");
+            return image;
+        }
         String expectedHost = java.net.URI.create(cosClientConfig.getHost()).getHost();
         String actualHost = java.net.URI.create(url).getHost();
         if (expectedHost == null || !expectedHost.equalsIgnoreCase(actualHost)) throw new IllegalArgumentException("只允许读取本项目图片");

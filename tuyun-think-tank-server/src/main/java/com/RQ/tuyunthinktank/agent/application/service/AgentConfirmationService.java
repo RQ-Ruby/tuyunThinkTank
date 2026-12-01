@@ -12,6 +12,8 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentChat;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentToolCall;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentTurn;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentToolCallMapper;
+import com.RQ.tuyunthinktank.exception.BusinessException;
+import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.agent.infrastructure.sse.AgentEventPublisher;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.model.entity.User;
@@ -38,37 +40,37 @@ public class AgentConfirmationService {
 
     public void confirm(Long toolCallId, Long userId, String token, boolean confirmed) {
         AgentToolCall call = toolCallMapper.selectById(toolCallId);
-        if (call == null) throw new IllegalArgumentException("工具调用不存在");
+        if (call == null) throw new BusinessException(ErrorCode.OPERATION_ERROR, "工具调用不存在");
         AgentTurn turn = chatService.getOwnedTurn(call.getTurnId(), userId);
         AgentChat chat = chatService.getOwnedChat(turn.getChatId(), userId);
 
         if (AgentTurnStatus.CANCELLED.equals(turn.getStatus())) {
             cancelCall(call, userId, "CANCELLED", "本轮对话已取消，操作未执行");
             eventPublisher.complete(turn.getId());
-            throw new IllegalArgumentException("本轮对话已取消，操作未执行");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "本轮对话已取消，操作未执行");
         }
         if (AgentTurnStatus.SUCCEEDED.equals(turn.getStatus())
                 || AgentTurnStatus.FAILED.equals(turn.getStatus())) {
             cancelCall(call, userId, "STALE", "轮次已经结束，操作未执行");
             eventPublisher.complete(turn.getId());
-            throw new IllegalArgumentException("轮次已经结束，操作未执行");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "轮次已经结束，操作未执行");
         }
         if (!AgentTurnStatus.WAITING_CONFIRMATION.equals(turn.getStatus())) {
-            throw new IllegalArgumentException("轮次当前状态不允许确认");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "轮次当前状态不允许确认");
         }
         if (!AgentToolCallStatus.WAITING_CONFIRMATION.equals(call.getStatus())) {
             if (AgentToolCallStatus.CANCELLED.equals(call.getStatus())) {
                 cancelTurn(turn, call, userId, "CONFIRMATION_CANCELLED", "待确认操作已取消");
             }
-            throw new IllegalArgumentException("该操作不需要确认或已处理");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "该操作不需要确认或已处理");
         }
         if (call.getConfirmationToken() == null || !call.getConfirmationToken().equals(token)) {
-            throw new IllegalArgumentException("确认凭证无效");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "确认凭证无效");
         }
         long ttlMs = Math.max(30L, properties.getAgent().getConfirmationTtlSeconds()) * 1000L;
         if (call.getStartedAt() != null && System.currentTimeMillis() - call.getStartedAt().getTime() > ttlMs) {
             cancelTurn(turn, call, userId, "CONFIRMATION_EXPIRED", "确认请求已过期，请重新发起");
-            throw new IllegalArgumentException("确认请求已过期，请重新发起");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "确认请求已过期，请重新发起");
         }
         if (!confirmed) {
             cancelTurn(turn, call, userId, "CONFIRMATION_REJECTED", "用户取消了写操作");
@@ -76,14 +78,14 @@ public class AgentConfirmationService {
         }
 
         User user = userService.getById(userId);
-        if (user == null) throw new IllegalArgumentException("用户不存在");
+        if (user == null) throw new BusinessException(ErrorCode.OPERATION_ERROR, "用户不存在");
         AgentTool tool = registry.find(call.getToolName());
         if (tool == null || !registry.isEnabled(call.getToolName())) {
-            throw new IllegalArgumentException("工具已停用或不存在");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "工具已停用或不存在");
         }
         if (!tool.descriptor().roles().isEmpty()
                 && !tool.descriptor().roles().contains("admin".equals(user.getUserRole()) ? "ADMIN" : "USER")) {
-            throw new IllegalArgumentException("当前账号没有该工具权限");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "当前账号没有该工具权限");
         }
 
         // 再次读取数据库状态，避免取消请求在这个检查窗口内已经完成
@@ -91,12 +93,12 @@ public class AgentConfirmationService {
         if (latestTurn == null || AgentTurnStatus.CANCELLED.equals(latestTurn.getStatus())) {
             cancelCall(call, userId, "CANCELLED", "本轮对话已取消，操作未执行");
             eventPublisher.complete(turn.getId());
-            throw new IllegalArgumentException("本轮对话已取消，操作未执行");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "本轮对话已取消，操作未执行");
         }
         if (!AgentTurnStatus.WAITING_CONFIRMATION.equals(latestTurn.getStatus())) {
             cancelCall(call, userId, "STALE", "轮次已经结束，操作未执行");
             eventPublisher.complete(turn.getId());
-            throw new IllegalArgumentException("轮次已经结束，操作未执行");
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "轮次已经结束，操作未执行");
         }
 
         Date runningAt = new Date();
@@ -129,8 +131,9 @@ public class AgentConfirmationService {
                 result = ToolResult.failed("工具没有返回执行结果", "EMPTY_TOOL_RESULT", false);
             }
         } catch (Exception e) {
-            result = ToolResult.failed("确认后执行失败：" + (e.getMessage() == null ? "未知错误" : e.getMessage()),
-                    "CONFIRM_EXEC_FAILED", true);
+            String detail = e instanceof BusinessException && e.getMessage() != null && !e.getMessage().isBlank()
+                    ? e.getMessage() : "请检查操作对象和参数后重试";
+            result = ToolResult.failed(detail, "CONFIRM_EXEC_FAILED", true);
         }
 
         boolean success = AgentResultStatus.isSuccess(result.getStatus());
@@ -186,6 +189,8 @@ public class AgentConfirmationService {
         cancelCall(call, userId, code.equals("CONFIRMATION_EXPIRED")
                 ? "EXPIRED" : "REJECTED", message);
         if (turn != null && !AgentTurnStatus.CANCELLED.equals(turn.getStatus())) {
+            AgentChat chat = chatService.getOwnedChat(turn.getChatId(), userId);
+            chatService.persistAssistant(chat.getId(), turn.getId(), message);
             turn.setStatus(AgentTurnStatus.CANCELLED);
             turn.setErrorCode(code);
             turn.setErrorMessage(limit(message, 1000));

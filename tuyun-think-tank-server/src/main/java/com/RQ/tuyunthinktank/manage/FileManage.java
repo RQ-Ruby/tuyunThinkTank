@@ -6,6 +6,7 @@ import cn.hutool.core.lang.UUID;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
 import com.RQ.tuyunthinktank.config.CosClientConfig;
+import com.RQ.tuyunthinktank.manage.upload.LocalPictureStorage;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
@@ -47,6 +48,9 @@ public class FileManage {
     private COSClient cosClient;
     @Resource
     private SaveManage saveManage;
+
+    @Resource
+    private LocalPictureStorage localPictureStorage;
 
     /**
      * @param multipartFile  上传的文件
@@ -166,6 +170,10 @@ public class FileManage {
         try {
             // 从URL中提取文件路径
             String url = picture.getUrl();
+            if (localPictureStorage.deleteByUrl(url)) {
+                log.info("已删除本地回退图片文件: {}", url);
+                return;
+            }
             String host = cosClientConfig.getHost();
             if (url.startsWith(host)) {
                 String filePath = url.substring(host.length() + 1);

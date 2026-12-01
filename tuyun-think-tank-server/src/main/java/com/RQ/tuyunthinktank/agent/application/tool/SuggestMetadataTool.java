@@ -31,6 +31,7 @@ public class SuggestMetadataTool implements AgentTool {
 
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {
         Long id = AgentToolArguments.longValue(args, "pictureId");
+        if (id == null) return ToolResult.clarification("请告诉我需要分析哪张图片");
         Picture picture = pictureService.getById(id);
         if (picture == null || !permissionService.canView(picture, context.getActor().getUser())) {
             return ToolResult.denied("图片不存在或没有查看权限");

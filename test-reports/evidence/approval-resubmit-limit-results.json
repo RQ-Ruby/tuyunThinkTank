@@ -1,0 +1,35 @@
+[
+  {
+    "cycle": 1,
+    "submissionId": "25",
+    "beforeStatus": "WAITING_REVIEW",
+    "beforeCount": 1,
+    "reviewCode": 0,
+    "afterStatus": "WAITING_RESUBMIT",
+    "afterCount": 1,
+    "afterTask": "authorResubmitTask",
+    "active": null
+  },
+  {
+    "cycle": 2,
+    "submissionId": "26",
+    "beforeStatus": "WAITING_REVIEW",
+    "beforeCount": 2,
+    "reviewCode": 0,
+    "afterStatus": "WAITING_RESUBMIT",
+    "afterCount": 2,
+    "afterTask": "authorResubmitTask",
+    "active": null
+  },
+  {
+    "cycle": 3,
+    "submissionId": "27",
+    "beforeStatus": "WAITING_REVIEW",
+    "beforeCount": 3,
+    "reviewCode": 0,
+    "afterStatus": "RETURN_LIMIT",
+    "afterCount": 3,
+    "afterTask": null,
+    "active": null
+  }
+]

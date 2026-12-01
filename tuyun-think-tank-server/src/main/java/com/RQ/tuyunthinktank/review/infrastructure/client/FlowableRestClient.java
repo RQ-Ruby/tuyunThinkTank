@@ -77,7 +77,8 @@ public class FlowableRestClient {
         }
         deploymentLock.lock();
         try {
-            if (!listProcessDefinitions().isEmpty()) {
+            List<?> definitions = listProcessDefinitions();
+            if (!definitions.isEmpty() && deployedDefinitionMatchesCurrent(definitions.get(0))) {
                 return;
             }
             deployProcessDefinition();
@@ -89,6 +90,45 @@ public class FlowableRestClient {
         }
     }
 
+private boolean deployedDefinitionMatchesCurrent(Object definition) {
+        if (!(definition instanceof Map)) {
+            return false;
+        }
+        Object definitionId = ((Map<?, ?>) definition).get("id");
+        if (definitionId == null || !StringUtils.hasText(String.valueOf(definitionId))) {
+            return false;
+        }
+        try {
+            String resourceDataUrl = uri("/repository/process-definitions/"
+                    + definitionId + "/resourcedata").build().encode().toUriString();
+            ResponseEntity<byte[]> deployed = restTemplate.exchange(
+                    resourceDataUrl, HttpMethod.GET, authEntity(null), byte[].class);
+            byte[] local = localProcessDefinitionBytes();
+            byte[] remote = deployed.getBody();
+            return remote != null && normalizeProcessDefinition(local).equals(normalizeProcessDefinition(remote));
+        } catch (Exception e) {
+            log.warn("无法比较 Flowable 流程定义版本，将重新部署：{}", e.getMessage());
+            return false;
+        }
+    }
+
+    private byte[] localProcessDefinitionBytes() throws IOException {
+        String resourcePath = properties.getFlowable().getProcessDefinitionResource();
+        if (resourcePath.startsWith("classpath:")) {
+            resourcePath = resourcePath.substring("classpath:".length());
+        }
+        ClassPathResource resource = new ClassPathResource(resourcePath);
+        if (!resource.exists()) {
+            throw new IOException("未找到 BPMN 流程文件：" + resourcePath);
+        }
+        try (java.io.InputStream inputStream = resource.getInputStream()) {
+            return inputStream.readAllBytes();
+        }
+    }
+
+    private String normalizeProcessDefinition(byte[] content) {
+        return new String(content, StandardCharsets.UTF_8).replace("\r\n", "\n").trim();
+    }
     public FlowableProcessInstance findActiveProcessByBusinessKey(String businessKey) {
         String url = uri("/runtime/process-instances")
                 .queryParam("businessKey", businessKey)

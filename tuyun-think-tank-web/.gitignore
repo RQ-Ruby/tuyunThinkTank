@@ -31,3 +31,6 @@ coverage
 *.sw?
 
 *.tsbuildinfo
+
+# Runtime fallback uploads generated when COS is unavailable
+public/gallery/uploads/

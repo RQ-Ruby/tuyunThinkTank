@@ -2,6 +2,7 @@ package com.RQ.tuyunthinktank.review.infrastructure;
 
 import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
@@ -28,6 +29,15 @@ class FlowableBpmnDocumentTest {
             assertTrue(xml.contains("autoReviewed"));
             assertTrue(xml.contains("reviewDecision"));
             assertTrue(xml.contains("resubmitCount"));
+            boolean resubmitRoutesThroughRiskGateway = false;
+            for (int i = 0; i < document.getElementsByTagName("sequenceFlow").getLength(); i++) {
+                Element flow = (Element) document.getElementsByTagName("sequenceFlow").item(i);
+                if ("flowResubmitAllowed".equals(flow.getAttribute("id"))) {
+                    assertEquals("riskGateway", flow.getAttribute("targetRef"));
+                    resubmitRoutesThroughRiskGateway = true;
+                }
+            }
+            assertTrue(resubmitRoutesThroughRiskGateway, "补交后应重新经过 AI 风险分流");
         }
     }
 }

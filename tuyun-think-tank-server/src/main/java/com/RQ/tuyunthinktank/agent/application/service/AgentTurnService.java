@@ -100,6 +100,7 @@ public class AgentTurnService {
         turn.setErrorCode("TURN_CANCELLED");
         turn.setErrorMessage("用户已停止本轮对话");
         turn.setStatus(AgentTurnStatus.CANCELLED); turn.setFinishedAt(new Date());
+        chatService.persistAssistant(turn.getChatId(), turn.getId(), "本轮已停止");
         chatService.markTurn(turn, AgentTurnStatus.CANCELLED);
         cancelWaitingToolCalls(turnId);
         eventPublisher.publish(turnId, "turn.cancelled", java.util.Map.of("message", "用户已停止本轮对话"));

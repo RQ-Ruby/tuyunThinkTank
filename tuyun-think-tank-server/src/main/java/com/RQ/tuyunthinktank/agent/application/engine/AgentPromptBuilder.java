@@ -3,6 +3,7 @@ package com.RQ.tuyunthinktank.agent.application.engine;
 import com.RQ.tuyunthinktank.agent.domain.model.AgentActor;
 import com.RQ.tuyunthinktank.agent.domain.react.AgentSelectionView;
 import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
+import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentAttachment;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentChat;
 import org.springframework.stereotype.Component;
 
@@ -14,13 +15,19 @@ public class AgentPromptBuilder {
 
     public String build(AgentActor actor, AgentChat chat, String userMessage,
                         List<AgentSelectionView> selections, String lastBatchSummary,
-                        List<AgentTool> tools) {
-        return build(actor, chat, userMessage, selections, lastBatchSummary, null, tools);
+                        Long pictureId, List<AgentTool> tools) {
+        return build(actor, chat, userMessage, selections, lastBatchSummary, pictureId, List.of(), tools);
     }
+    public String build(AgentActor actor, AgentChat chat, String userMessage,
+                        List<AgentSelectionView> selections, String lastBatchSummary,
+                        List<AgentTool> tools) {
+        return build(actor, chat, userMessage, selections, lastBatchSummary, null, List.of(), tools);
+    }
+
 
     public String build(AgentActor actor, AgentChat chat, String userMessage,
                         List<AgentSelectionView> selections, String lastBatchSummary,
-                        Long pictureId, List<AgentTool> tools) {
+                        Long pictureId, List<AgentAttachment> attachments, List<AgentTool> tools) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("你是图云智库的企业图库策展助手，服务专业摄影、品牌和活动素材管理场景。\n")
                 .append("你的目标是帮助员工在真实图库中找图、比较图片、解释选择理由，并在权限允许时完成收藏、编辑、导入和审核相关操作。\n")
@@ -41,6 +48,15 @@ public class AgentPromptBuilder {
         }
         if (chat != null && chat.getContextSpaceId() != null) {
             prompt.append("当前会话上下文空间 ID：").append(chat.getContextSpaceId()).append("。\n");
+        }
+        if (attachments != null && !attachments.isEmpty()) {
+            prompt.append("本轮用户上传的附件：");
+            for (AgentAttachment attachment : attachments) {
+                prompt.append("附件编号 ").append(attachment.getId())
+                        .append("，文件名 ").append(attachment.getOriginalName())
+                        .append("，类型 ").append(attachment.getContentType()).append("；");
+            }
+            prompt.append("用户说“这个附件”“这张图”时优先指向以上附件。\n");
         }
         if (pictureId != null) {
             prompt.append("本轮由图片详情进入，当前上下文图片编号：").append(pictureId)

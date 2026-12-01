@@ -6,6 +6,7 @@ import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.PictureImportRecord;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.PictureImportRecordMapper;
+import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.model.dto.picture.PictureUploadRequest;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
@@ -13,12 +14,20 @@ import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import java.util.LinkedHashMap;
+import java.io.File;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
-import java.util.UUID;
+
 
 /** A06：把有权复用的作品复制到目标空间，按请求编号幂等。 */
 @Component
@@ -26,6 +35,7 @@ public class ImportToLibraryTool implements AgentTool {
     @Resource private PictureService pictureService;
     @Resource private AgentToolSupport support;
     @Resource private PictureImportRecordMapper importRecordMapper;
+    @Resource private TuyunProperties properties;
 
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("import_to_library").displayName("导入企业图库").category("写入")
@@ -38,7 +48,7 @@ public class ImportToLibraryTool implements AgentTool {
                 ), "sourcePictureId", "targetSpaceId")).readOnly(false).requiresConfirmation(true).timeoutMs(30000).sortOrder(60).build();
     }
 
-    @Override @Transactional(rollbackFor = Exception.class)
+    @Override
     public ToolResult execute(ToolContext context, Map<String, Object> args) {
         User user = context.getActor().getUser();
         Long sourceId = AgentToolArguments.longValue(args, "sourcePictureId");
@@ -87,7 +97,10 @@ public class ImportToLibraryTool implements AgentTool {
         request.setUrl(source.getUrl());
         PictureVO target;
         try {
-            target = pictureService.uploadPicture(source.getUrl(), request, user);
+            MultipartFile localFile = toLocalMultipartFile(source);
+            target = localFile == null
+                    ? pictureService.uploadPicture(source.getUrl(), request, user)
+                    : pictureService.uploadPicture(localFile, request, user);
             record.setTargetPictureId(target.getId());
             if (AgentToolArguments.bool(args, "submit")) {
                 Long submissionId = pictureService.submitPicture(target.getId(), requestId + ":submit", user);
@@ -131,5 +144,54 @@ public class ImportToLibraryTool implements AgentTool {
     private String limit(String value, int max) {
         if (value == null) return null;
         return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    private MultipartFile toLocalMultipartFile(Picture source) throws IOException {
+        String url = source.getUrl();
+        if (url == null || !url.startsWith("/gallery/")) {
+            return null;
+        }
+        Path uploadRoot = Paths.get(properties.getUpload().getLocalStorageRoot()).toAbsolutePath().normalize();
+        Path galleryRoot = uploadRoot.getParent();
+        if (galleryRoot == null) {
+            throw new IOException("本地图库目录未配置");
+        }
+        Path file = galleryRoot.resolve(url.substring("/gallery/".length())).normalize();
+        if (!file.startsWith(galleryRoot) || !Files.isRegularFile(file)) {
+            throw new IOException("来源图片文件不存在");
+        }
+        String extension = source.getPicFormat() == null ? "jpg" : source.getPicFormat().toLowerCase();
+        String contentType = switch (extension) {
+            case "png" -> "image/png";
+            case "webp" -> "image/webp";
+            default -> "image/jpeg";
+        };
+        return new ByteArrayMultipartFile("file", "import-" + source.getId() + "." + extension,
+                contentType, Files.readAllBytes(file));
+    }
+
+    private static class ByteArrayMultipartFile implements MultipartFile {
+        private final String name;
+        private final String originalFilename;
+        private final String contentType;
+        private final byte[] content;
+
+        private ByteArrayMultipartFile(String name, String originalFilename, String contentType, byte[] content) {
+            this.name = name;
+            this.originalFilename = originalFilename;
+            this.contentType = contentType;
+            this.content = content;
+        }
+
+        @Override public String getName() { return name; }
+        @Override public String getOriginalFilename() { return originalFilename; }
+        @Override public String getContentType() { return contentType; }
+        @Override public boolean isEmpty() { return content.length == 0; }
+        @Override public long getSize() { return content.length; }
+        @Override public byte[] getBytes() { return content.clone(); }
+        @Override public InputStream getInputStream() { return new java.io.ByteArrayInputStream(content); }
+        @Override public void transferTo(File dest) throws IOException {
+            Files.copy(new java.io.ByteArrayInputStream(content), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 }

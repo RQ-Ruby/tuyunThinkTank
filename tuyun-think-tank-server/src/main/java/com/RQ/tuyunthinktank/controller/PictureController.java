@@ -99,6 +99,8 @@ public class PictureController {
             @RequestBody PictureUploadRequest pictureUploadRequest,
             HttpServletRequest request) {
         User loginUser = userService.getLoginUser(request);
+        ThrowUtils.throwIf(pictureUploadRequest == null || StrUtil.isBlank(pictureUploadRequest.getUrl()),
+                ErrorCode.PARAMS_ERROR, "图片地址不能为空");
         String fileUrl = pictureUploadRequest.getUrl();
         PictureVO pictureVO = pictureService.uploadPicture(fileUrl, pictureUploadRequest, loginUser);
         notifyPictureSaved(pictureVO, loginUser);

@@ -1,0 +1,163 @@
+{
+  "code": 0,
+  "data": {
+    "records": [
+      {
+        "picture": {
+          "id": "2127801201000000002",
+          "url": "/gallery/01.jpg",
+          "thumbnailUrl": "/gallery/01.jpg",
+          "spaceId": null,
+          "name": "QA像素完全重复",
+          "introduction": "自动化验收：与基准记录完全同一像素文件。",
+          "tags": [
+            "像素测试红",
+            "像素测试日落",
+            "像素测试海岸"
+          ],
+          "category": "测试自然",
+          "picSize": "132381",
+          "picWidth": 1600,
+          "picHeight": 1067,
+          "picScale": 1.5,
+          "picFormat": "jpg",
+          "isDraft": 0,
+          "reviewStatus": 1,
+          "revision": 1,
+          "riskLevel": "LOW",
+          "detectionStatus": 2,
+          "detectionReason": null,
+          "detectionAt": null,
+          "autoReviewed": 1,
+          "userId": "2127638026441682945",
+          "permissionList": [],
+          "createTime": "2026-12-01T13:40:31+08:00",
+          "editTime": "2026-12-01T13:40:31+08:00",
+          "updateTime": "2026-12-01T13:40:31+08:00",
+          "user": {
+            "id": "2127638026441682945",
+            "userAccount": "qaadmin1201133649",
+            "userName": "无名",
+            "userAvatar": null,
+            "userProfile": null,
+            "userRole": "admin",
+            "createTime": "2026-12-01T13:36:50+08:00",
+            "updateTime": "2026-12-01T13:36:58+08:00"
+          }
+        },
+        "sharedTags": [
+          "像素测试海岸",
+          "像素测试日落",
+          "像素测试红"
+        ],
+        "sharedCategories": [
+          "测试自然"
+        ],
+        "score": 63,
+        "reason": "共同标签：像素测试海岸、像素测试日落、像素测试红"
+      },
+      {
+        "picture": {
+          "id": "2127801201000000003",
+          "url": "/gallery/07.jpg",
+          "thumbnailUrl": "/gallery/07.jpg",
+          "spaceId": null,
+          "name": "QA像素同题材海岸",
+          "introduction": "自动化验收：同属海岸题材但画面不同的中相似候选。",
+          "tags": [
+            "像素测试红",
+            "像素测试日落"
+          ],
+          "category": "测试自然",
+          "picSize": "100105",
+          "picWidth": 1600,
+          "picHeight": 1067,
+          "picScale": 1.5,
+          "picFormat": "jpg",
+          "isDraft": 0,
+          "reviewStatus": 1,
+          "revision": 1,
+          "riskLevel": "LOW",
+          "detectionStatus": 2,
+          "detectionReason": null,
+          "detectionAt": null,
+          "autoReviewed": 1,
+          "userId": "2127638026441682945",
+          "permissionList": [],
+          "createTime": "2026-12-01T13:40:31+08:00",
+          "editTime": "2026-12-01T13:40:31+08:00",
+          "updateTime": "2026-12-01T13:40:31+08:00",
+          "user": {
+            "id": "2127638026441682945",
+            "userAccount": "qaadmin1201133649",
+            "userName": "无名",
+            "userAvatar": null,
+            "userProfile": null,
+            "userRole": "admin",
+            "createTime": "2026-12-01T13:36:50+08:00",
+            "updateTime": "2026-12-01T13:36:58+08:00"
+          }
+        },
+        "sharedTags": [
+          "像素测试日落",
+          "像素测试红"
+        ],
+        "sharedCategories": [
+          "测试自然"
+        ],
+        "score": 43,
+        "reason": "共同标签：像素测试日落、像素测试红"
+      },
+      {
+        "picture": {
+          "id": "2127801201000000004",
+          "url": "/gallery/10.jpg",
+          "thumbnailUrl": "/gallery/10.jpg",
+          "spaceId": null,
+          "name": "QA像素单标签建筑",
+          "introduction": "自动化验收：只保留一个相同标签的建筑图。",
+          "tags": [
+            "像素测试红"
+          ],
+          "category": "测试建筑",
+          "picSize": "242689",
+          "picWidth": 1600,
+          "picHeight": 1067,
+          "picScale": 1.5,
+          "picFormat": "jpg",
+          "isDraft": 0,
+          "reviewStatus": 1,
+          "revision": 1,
+          "riskLevel": "LOW",
+          "detectionStatus": 2,
+          "detectionReason": null,
+          "detectionAt": null,
+          "autoReviewed": 1,
+          "userId": "2127638026441682945",
+          "permissionList": [],
+          "createTime": "2026-12-01T13:40:31+08:00",
+          "editTime": "2026-12-01T13:40:31+08:00",
+          "updateTime": "2026-12-01T13:40:31+08:00",
+          "user": {
+            "id": "2127638026441682945",
+            "userAccount": "qaadmin1201133649",
+            "userName": "无名",
+            "userAvatar": null,
+            "userProfile": null,
+            "userRole": "admin",
+            "createTime": "2026-12-01T13:36:50+08:00",
+            "updateTime": "2026-12-01T13:36:58+08:00"
+          }
+        },
+        "sharedTags": [
+          "像素测试红"
+        ],
+        "sharedCategories": [],
+        "score": 20,
+        "reason": "共同标签：像素测试红"
+      }
+    ],
+    "message": "已找到具有相同主题标签的作品"
+  },
+  "message": "ok"
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "case": "keyword-empty",
+    "code": 0,
+    "message": "ok",
+    "total": "104",
+    "records": 10,
+    "dataMessage": null
+  },
+  {
+    "case": "keyword-201",
+    "code": 40000,
+    "message": "搜索词不能超过 200 字",
+    "total": null,
+    "records": 1,
+    "dataMessage": null
+  },
+  {
+    "case": "semantic-empty",
+    "code": 40000,
+    "message": "画面描述不能为空",
+    "total": null,
+    "records": 1,
+    "dataMessage": null
+  },
+  {
+    "case": "similar-missing-id",
+    "code": 40000,
+    "message": "参考图片 ID 不能为空",
+    "total": null,
+    "records": 1,
+    "dataMessage": null
+  },
+  {
+    "case": "similar-not-found",
+    "code": 40400,
+    "message": "参考图片不存在",
+    "total": null,
+    "records": 1,
+    "dataMessage": null
+  },
+  {
+    "case": "graph-tag-all",
+    "code": 0,
+    "message": "ok",
+    "total": "2",
+    "records": 2,
+    "dataMessage": "已返回当前账号可见的匹配图片"
+  },
+  {
+    "case": "graph-tags-21",
+    "code": 40000,
+    "message": "标签数量不能超过 20 个",
+    "total": null,
+    "records": 1,
+    "dataMessage": null
+  },
+  {
+    "case": "graph-tag-long",
+    "code": 40000,
+    "message": "标签长度不能超过 32 个字符",
+    "total": null,
+    "records": 1,
+    "dataMessage": null
+  },
+  {
+    "case": "graph-orientation-invalid",
+    "code": 40000,
+    "message": "画幅只能是 horizontal、vertical 或 square",
+    "total": null,
+    "records": 1,
+    "dataMessage": null
+  },
+  {
+    "case": "graph-empty",
+    "code": 0,
+    "message": "ok",
+    "total": "0",
+    "records": 0,
+    "dataMessage": "没有符合标签、分类、方向和空间条件的可见图片"
+  }
+]

@@ -34,6 +34,7 @@ public class GetReviewStatusTool implements AgentTool {
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {
         Long pictureId = AgentToolArguments.longValue(args, "pictureId");
         Long submissionId = AgentToolArguments.longValue(args, "submissionId");
+        if (pictureId == null && submissionId == null) return ToolResult.clarification("请告诉我需要查询的图片编号或申请编号");
         PictureSubmission submission = submissionId == null ? support.latestSubmission(pictureId) : submissionService.getById(submissionId);
         if (submission != null) pictureId = submission.getPictureId();
         Picture picture = pictureService.getById(pictureId);

@@ -72,7 +72,7 @@ public class AgentReActEngine implements ReActEngine {
         List<Map<String, Object>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", promptBuilder.build(context.getActor(), context.getChat(),
                 context.getUserMessage(), context.getSelections(), context.getLastBatchSummary(),
-                context.getPictureId(), tools)));
+                context.getPictureId(), context.getAttachments(), tools)));
         messages.addAll(chatService.modelHistory(context.getChat().getId(), properties.getAgent().getMaxHistoryMessages()));
         boolean followupsWritten = false;
         int modelCalls = 0;
@@ -145,12 +145,18 @@ public class AgentReActEngine implements ReActEngine {
             return new ToolCallOutcome(denied, false);
         }
         ToolDescriptor descriptor = tool.descriptor();
+        if ("upload_draft".equals(name) && context.getAttachments() != null && !context.getAttachments().isEmpty()
+                && (args.get("attachmentId") == null || String.valueOf(args.get("attachmentId")).isBlank())) {
+            Map<String, Object> enriched = new LinkedHashMap<>(args);
+            enriched.put("attachmentId", context.getAttachments().get(0).getId());
+            args = enriched;
+        }
         if (descriptor.isRequiresConfirmation()) {
             AgentToolCall pending = saveWaitingCall(context, call, step, descriptor, args);
             eventPublisher.publish(context.getTurn().getId(), "confirmation.required", Map.of(
                     "toolCallId", pending.getId(), "token", pending.getConfirmationToken(),
                     "toolName", name, "displayName", descriptor.getDisplayName(),
-                    "message", "这个操作需要确认", "arguments", args));
+                    "message", "这个操作需要确认", "arguments", args, "payload", args));
             return new ToolCallOutcome(ToolResult.confirmation("这个操作需要确认", args), true);
         }
         String dedupe = digest(context.getTurn().getId() + "|" + name + "|" + canonical(args));
@@ -170,9 +176,11 @@ public class AgentReActEngine implements ReActEngine {
         row.setStatus("RUNNING"); row.setDisplayName(descriptor.getDisplayName());
         row.setRequiresConfirmation(descriptor.isRequiresConfirmation() ? 1 : 0); row.setStartedAt(new Date());
         if (row.getId() == null) toolCallMapper.insert(row); else toolCallMapper.updateById(row);
-        eventPublisher.publish(context.getTurn().getId(), "tool.call.started", Map.of(
-                "toolCallId", row.getId(), "callId", row.getCallId(), "toolName", name,
-                "displayName", descriptor.getDisplayName(), "arguments", safeArgs(args)));
+        if (!descriptor.isInternal()) {
+            eventPublisher.publish(context.getTurn().getId(), "tool.call.started", Map.of(
+                    "toolCallId", row.getId(), "callId", row.getCallId(), "toolName", name,
+                    "displayName", descriptor.getDisplayName(), "arguments", safeArgs(args)));
+        }
         ToolContext toolContext = ToolContext.builder().actor(context.getActor()).chat(context.getChat())
                 .turn(context.getTurn()).toolCall(row).attachments(context.getAttachments())
                 .objectMapper(objectMapper).reporter(reporter).build();
@@ -203,10 +211,12 @@ public class AgentReActEngine implements ReActEngine {
         }
         toolCallMapper.updateById(row);
         String eventType = AgentResultStatus.isSuccess(result.getStatus()) ? "tool.call.completed" : "tool.call.failed";
-        eventPublisher.publish(context.getTurn().getId(), eventType, Map.of(
-                "toolCallId", row.getId(), "callId", row.getCallId(), "toolName", name,
-                "displayName", descriptor.getDisplayName(), "status", result.getStatus(),
-                "summary", result.getMessage(), "data", result.getData()));
+        if (!descriptor.isInternal()) {
+            eventPublisher.publish(context.getTurn().getId(), eventType, Map.of(
+                    "toolCallId", row.getId(), "callId", row.getCallId(), "toolName", name,
+                    "displayName", descriptor.getDisplayName(), "status", result.getStatus(),
+                    "summary", result.getMessage(), "data", result.getData()));
+        }
         return new ToolCallOutcome(result, false);
     }
 
@@ -269,7 +279,7 @@ public class AgentReActEngine implements ReActEngine {
     }
 
     private void writeFallbackFollowups(AgentTurnContext context, List<AgentTool> tools) {
-        AgentTool tool = tools.stream().filter(item -> "set_followups".equals(item.descriptor().getName())).findFirst().orElse(null);
+        AgentTool tool = registry.find("set_followups");
         if (tool == null) return;
         List<String> items = context.getLastBatchSummary() == null || context.getLastBatchSummary().isBlank()
                 ? List.of("还能按什么条件筛选？", "帮我总结一下当前会话")
