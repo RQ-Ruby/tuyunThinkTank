@@ -36,6 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -225,6 +226,7 @@ class AgentReActEngineTest {
 
         assertEquals(Boolean.TRUE, executedArguments.get().get("confirmed"));
         assertEquals(AgentTurnStatus.SUCCEEDED, turn.getStatus());
+        assertNotNull(turn.getFinishedAt());
         verify(eventPublisher, never()).publish(eq(32L), eq("confirmation.required"), any());
         ArgumentCaptor<AgentToolCall> capturedCall = ArgumentCaptor.forClass(AgentToolCall.class);
         verify(toolCallMapper).insert(capturedCall.capture());

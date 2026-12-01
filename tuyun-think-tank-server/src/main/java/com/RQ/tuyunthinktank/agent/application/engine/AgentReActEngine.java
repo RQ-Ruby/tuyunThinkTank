@@ -116,6 +116,7 @@ public class AgentReActEngine implements ReActEngine {
                 }
                 turn.setStatus(AgentTurnStatus.SUCCEEDED);
                 turn.setStepCount(steps);
+                turn.setFinishedAt(new Date());
                 turnMapper.updateById(turn);
                 eventPublisher.publish(turn.getId(), "turn.completed", Map.of(
                         "turnId", turn.getId(), "steps", steps, "modelCalls", modelCalls));
