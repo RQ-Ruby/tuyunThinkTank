@@ -21,6 +21,11 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Base64;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -99,8 +104,10 @@ public class VisionAiApi {
         if (imageUrls == null || imageUrls.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "没有可查看的图片");
         }
-        java.util.List<String> safeUrls = imageUrls.subList(0, Math.min(4, imageUrls.size()));
-        for (String imageUrl : safeUrls) validateImageUrl(imageUrl);
+        java.util.List<String> safeUrls = new ArrayList<>();
+        for (String imageUrl : imageUrls.subList(0, Math.min(4, imageUrls.size()))) {
+            safeUrls.add(resolveImageInput(imageUrl));
+        }
         String prompt = "请比较这些图片并回答用户问题。只依据图片中实际可见的内容，不要臆测。"
                 + (StrUtil.isBlank(question) ? "" : "用户问题：" + question);
         TuyunProperties.Chat primary = tuyunProperties.getAi().getChat();
@@ -117,7 +124,7 @@ public class VisionAiApi {
     }
 
     private String callVisionModel(String imageUrl, String prompt, int maxTokens) {
-        validateImageUrl(imageUrl);
+        imageUrl = resolveImageInput(imageUrl);
         TuyunProperties.Chat primary = tuyunProperties.getAi().getChat();
         try {
             return callVisionModelWith(primary.getBaseUrl(), primary.getApiKey(), primary.getModel(),
@@ -275,10 +282,63 @@ public class VisionAiApi {
         return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
     }
 
+    /**
+     * 将图库中的相对图片地址转换为模型可读取的 data URL 或公开地址。
+     * 本地开发环境没有 COS 公网域名时，仍然可以分析 /gallery 下的真实图片。
+     */
+    private String resolveImageInput(String imageUrl) {
+        if (StrUtil.isBlank(imageUrl)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片地址不能为空");
+        }
+        String normalized = imageUrl.trim();
+        if (normalized.startsWith("data:image/")) return normalized;
+        if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
+            validateImageUrl(normalized);
+            return normalized;
+        }
+        if (!normalized.startsWith("/")) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片地址格式错误");
+        }
+        TuyunProperties.MultimodalEmbedding config = tuyunProperties.getAi().getMultimodalEmbedding();
+        String localDataUrl = loadLocalAssetAsDataUrl(normalized, config);
+        if (localDataUrl != null) return localDataUrl;
+        if (config != null && StrUtil.isNotBlank(config.getPublicAssetBaseUrl())) {
+            String publicUrl = StrUtil.removeSuffix(config.getPublicAssetBaseUrl().trim(), "/") + normalized;
+            validateImageUrl(publicUrl);
+            return publicUrl;
+        }
+        throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片地址无法转换为模型可读取地址");
+    }
+
+    private String loadLocalAssetAsDataUrl(String url, TuyunProperties.MultimodalEmbedding config) {
+        if (config == null || StrUtil.isBlank(config.getLocalAssetRoot())) return null;
+        try {
+            Path root = Paths.get(config.getLocalAssetRoot()).toAbsolutePath().normalize();
+            Path file = root.resolve(url.substring(1).split("\\?")[0]).normalize();
+            if (!file.startsWith(root) || !Files.isRegularFile(file)) return null;
+            return "data:" + imageMimeType(url) + ";base64,"
+                    + Base64.getEncoder().encodeToString(Files.readAllBytes(file));
+        } catch (Exception e) {
+            log.warn("读取本地图片用于视觉分析失败，url={}，error={}", url, e.getMessage());
+            return null;
+        }
+    }
+
+    private String imageMimeType(String url) {
+        String lower = url.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        return "image/jpeg";
+    }
+
     private void validateImageUrl(String imageUrl) {
+        if (StrUtil.isBlank(imageUrl)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片地址不能为空");
+        }
+        if (imageUrl.startsWith("data:image/")) return;
         String host = cosClientConfig.getHost();
-        if (StrUtil.isBlank(imageUrl) || StrUtil.isBlank(host)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "仅支持分析本项目图片");
+        if (StrUtil.isBlank(host)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "图片地址无法校验");
         }
         try {
             String expectedHost = URI.create(host).getHost();

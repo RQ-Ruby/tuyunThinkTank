@@ -13,6 +13,8 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentChatMa
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentFollowupMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentMessageMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentTurnMapper;
+import com.RQ.tuyunthinktank.exception.BusinessException;
+import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -78,14 +80,14 @@ public class AgentChatService {
     public AgentChat getOwnedChat(Long chatId, Long userId) {
         AgentChat chat = chatMapper.selectById(chatId);
         if (chat == null || !Integer.valueOf(0).equals(chat.getIsDelete()) || !userId.equals(chat.getUserId())) {
-            throw new IllegalArgumentException("会话不存在");
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "会话不存在或已被删除");
         }
         return chat;
     }
 
     public AgentTurn getOwnedTurn(Long turnId, Long userId) {
         AgentTurn turn = turnMapper.selectById(turnId);
-        if (turn == null) throw new IllegalArgumentException("对话轮次不存在");
+        if (turn == null) throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "对话轮次不存在");
         getOwnedChat(turn.getChatId(), userId);
         return turn;
     }
@@ -98,7 +100,7 @@ public class AgentChatService {
                                 String userMessage) {
         AgentChat chat = chatMapper.selectForUpdate(chatId);
         if (chat == null || !Integer.valueOf(0).equals(chat.getIsDelete()) || !userId.equals(chat.getUserId())) {
-            throw new IllegalArgumentException("会话不存在");
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "会话不存在或已被删除");
         }
         String requestId = clientRequestId == null || clientRequestId.isBlank()
                 ? UUID.randomUUID().toString() : clientRequestId.trim();
@@ -120,6 +122,9 @@ public class AgentChatService {
         turn.setUpdateTime(new Date());
         turnMapper.insert(turn);
         chat.setLastTurnNo(turnNo);
+        if (turnNo == 1 && isGenericChatTitle(chat.getTitle())) {
+            chat.setTitle(limit(userMessage, 32, "新的图库对话"));
+        }
         chat.setLastMessageAt(new Date());
         if (contextSpaceId != null) chat.setContextSpaceId(contextSpaceId);
         chatMapper.updateById(chat);
@@ -146,7 +151,7 @@ public class AgentChatService {
     private void validateContextSpace(Long spaceId, Long userId) {
         if (spaceId == null) return;
         com.RQ.tuyunthinktank.model.entity.User user = userService.getById(userId);
-        if (user == null) throw new IllegalArgumentException("用户不存在");
+        if (user == null) throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "用户不存在");
         picturePermissionService.assertCanViewSpace(spaceId, user);
     }
 
@@ -248,6 +253,11 @@ public class AgentChatService {
         return AgentChatVO.builder().id(chat.getId()).title(chat.getTitle())
                 .contextSpaceId(chat.getContextSpaceId()).lastTurnNo(chat.getLastTurnNo())
                 .lastMessageAt(chat.getLastMessageAt()).createTime(chat.getCreateTime()).build();
+    }
+
+    private boolean isGenericChatTitle(String title) {
+        if (title == null || title.isBlank()) return true;
+        return title.contains("新的图库对话") || title.contains("New archive conversation") || title.contains("Untitled");
     }
 
     private String limit(String value, int max, String fallback) {

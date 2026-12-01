@@ -4,6 +4,7 @@ import com.RQ.tuyunthinktank.annotation.RateLimiter;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
+import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -17,9 +18,8 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 限流切面实现
- */
+/** 简易 IP 限流切面；Redis 不可用时放行请求，避免限流设施拖垮业务。 */
+@Slf4j
 @Aspect
 @Component
 public class RateLimiterAspect {
@@ -36,31 +36,25 @@ public class RateLimiterAspect {
         int time = rateLimiter.time() > 0 ? rateLimiter.time() : tuyunProperties.getRateLimit().getWindowSeconds();
         int count = rateLimiter.count() > 0 ? rateLimiter.count() : tuyunProperties.getRateLimit().getCount();
 
-        // 获取当前请求
         RequestAttributes requestAttributes = RequestContextHolder.currentRequestAttributes();
         HttpServletRequest request = ((ServletRequestAttributes) requestAttributes).getRequest();
-        
-        // 直接使用传输层来源地址，避免客户端伪造转发头绕过限流
         String ipAddr = request.getRemoteAddr();
-        
-        // 组合 Key: rate_limit:key:ip
         String redisKey = "rate_limit:" + key + ":" + ipAddr;
-        
-        // 计数
-        Long increment = stringRedisTemplate.opsForValue().increment(redisKey);
-        
-        // 如果是第一次访问，设置过期时间
-        if (increment != null && increment == 1) {
-            stringRedisTemplate.expire(redisKey, time, TimeUnit.SECONDS);
+
+        Long increment;
+        try {
+            increment = stringRedisTemplate.opsForValue().increment(redisKey);
+            if (increment != null && increment == 1) {
+                stringRedisTemplate.expire(redisKey, time, TimeUnit.SECONDS);
+            }
+        } catch (Exception e) {
+            log.warn("限流服务暂不可用，本次请求放行，key={}，error={}", redisKey, e.getMessage());
+            return joinPoint.proceed();
         }
-        
-        // 如果超过限制，抛出异常
+
         if (increment != null && increment > count) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "请求过于频繁，请稍后再试");
         }
-        
         return joinPoint.proceed();
     }
-    
-
 }

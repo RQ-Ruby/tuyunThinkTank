@@ -24,7 +24,7 @@ public class RecommendRelatedTool implements AgentTool {
     @Resource private AgentToolReporter reporter;
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("recommend_related").displayName("主题相关推荐").category("检索")
-                .description("根据共同标签和分类推荐与指定图片主题相关的作品。")
+                .description("根据共同标签推荐同主题作品，分类只作为辅助，不会只因分类相同就推荐。")
                 .inputSchema(AgentSchema.schema(Map.of(
                         "pictureId", AgentSchema.property("integer", "源图片编号"),
                         "limit", AgentSchema.property("integer", "返回数量")), "pictureId"))

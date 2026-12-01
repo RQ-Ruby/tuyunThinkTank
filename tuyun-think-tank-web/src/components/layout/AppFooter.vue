@@ -10,23 +10,22 @@
       </div>
       <nav class="footer-nav" :aria-label="localeStore.ll('Footer navigation', '页脚导航')">
         <div>
-          <span>Library</span>
-          <router-link to="/">{{ localeStore.ll('Explore', '探索') }}</router-link>
+          <span>{{ localeStore.ll('Library', '图库') }}</span>
+          <router-link to="/explore">{{ localeStore.ll('Explore', '浏览图库') }}</router-link>
           <router-link to="/tag-explore">{{ localeStore.ll('Themes', '标签索引') }}</router-link>
           <router-link to="/my_space">{{ localeStore.ll('Spaces', '空间') }}</router-link>
         </div>
         <div>
-          <span>Studio</span>
+          <span>{{ localeStore.ll('Studio', '工作台') }}</span>
           <router-link to="/my_uploads">{{ localeStore.ll('Uploads', '我的上传') }}</router-link>
           <router-link to="/favorites">{{ localeStore.ll('Saved', '收藏') }}</router-link>
           <router-link v-if="isAdmin" to="/admin/pictureManage">{{ localeStore.ll('Admin Console', '管理控制台') }}</router-link>
           <router-link v-else to="/user/profile">{{ localeStore.ll('Profile', '个人中心') }}</router-link>
         </div>
         <div>
-          <span>System</span>
+          <span>{{ localeStore.ll('System', '系统') }}</span>
           <router-link to="/about">{{ localeStore.ll('About', '关于图云') }}</router-link>
           <a href="https://github.com/rich0807" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <span class="footer-muted">Local environment</span>
         </div>
       </nav>
     </div>

@@ -10,19 +10,26 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentCandid
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentCandidateItemMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentSelectionMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.sse.AgentEventPublisher;
+import com.RQ.tuyunthinktank.exception.BusinessException;
+import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** 候选批次、卡片选择和“上一批第二张”语义的持久化服务。 */
 @Slf4j
@@ -49,6 +56,10 @@ public class AgentCandidateService {
         if (context == null || context.getTurn() == null || pictures == null || pictures.isEmpty()) {
             return Collections.emptyMap();
         }
+        List<CandidatePicture> uniquePictures = dedupePictures(pictures);
+        if (uniquePictures.isEmpty()) {
+            return Collections.emptyMap();
+        }
         int batchNo = nextBatchNo(context.getTurn().getId());
         AgentCandidateBatch batch = new AgentCandidateBatch();
         batch.setChatId(context.getChat().getId());
@@ -62,7 +73,7 @@ public class AgentCandidateService {
 
         List<Map<String, Object>> items = new ArrayList<>();
         int sequence = 1;
-        for (CandidatePicture picture : pictures) {
+        for (CandidatePicture picture : uniquePictures) {
             if (picture == null || picture.getPictureId() == null) continue;
             AgentCandidateItem item = new AgentCandidateItem();
             item.setBatchId(batch.getId());
@@ -99,12 +110,30 @@ public class AgentCandidateService {
         return result;
     }
 
+    private List<CandidatePicture> dedupePictures(List<CandidatePicture> pictures) {
+        Set<String> seen = new LinkedHashSet<>();
+        List<CandidatePicture> unique = new ArrayList<>();
+        for (CandidatePicture picture : pictures) {
+            if (picture == null || picture.getPictureId() == null) continue;
+            String key = snapshotKey(toJson(picture.getPicture()), picture.getPictureId());
+            if (seen.add(key)) unique.add(picture);
+        }
+        return unique;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> select(Long chatId, Long batchId, Long itemId, boolean selected, Long userId) {
+        if (chatId == null || batchId == null || itemId == null || userId == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "选择参数不完整，请重新选择");
+        }
         AgentCandidateItem item = itemMapper.selectOne(new QueryWrapper<AgentCandidateItem>()
                 .eq("id", itemId).eq("batchId", batchId));
-        if (item == null) throw new IllegalArgumentException("候选图片不存在");
+        if (item == null) throw new BusinessException(ErrorCode.PARAMS_ERROR, "候选图片已更新，请重新搜索后选择");
         AgentCandidateBatch batch = batchMapper.selectById(batchId);
-        if (batch == null || !chatId.equals(batch.getChatId())) throw new IllegalArgumentException("候选批次不属于当前会话");
+        if (batch == null || !chatId.equals(batch.getChatId())) throw new BusinessException(ErrorCode.PARAMS_ERROR, "当前会话的候选列表已变化，请重新搜索");
+
+        // 先取消当前会话中的有效选择，再复用唯一索引对应的历史行。
+        // 直接 INSERT 会在“选中 -> 取消 -> 再选中”时触发 uk_agent_selection_item 冲突。
         selectionMapper.update(null, new LambdaUpdateWrapper<AgentSelection>()
                 .eq(AgentSelection::getChatId, chatId)
                 .eq(AgentSelection::getIsActive, 1)
@@ -118,17 +147,29 @@ public class AgentCandidateService {
         result.put("name", nameFromSnapshot(item.getSnapshotJson()));
         result.put("selected", selected);
         if (selected) {
-            AgentSelection selection = new AgentSelection();
-            selection.setChatId(chatId);
-            selection.setBatchId(batchId);
-            selection.setItemId(itemId);
+            AgentSelection selection = selectionMapper.selectOne(new QueryWrapper<AgentSelection>()
+                    .eq("chatId", chatId)
+                    .eq("batchId", batchId)
+                    .eq("itemId", itemId)
+                    .last("LIMIT 1"));
+            if (selection == null) {
+                selection = new AgentSelection();
+                selection.setChatId(chatId);
+                selection.setBatchId(batchId);
+                selection.setItemId(itemId);
+            }
             selection.setPictureId(item.getPictureId());
             selection.setPictureRevision(item.getPictureRevision());
             selection.setSelectionMode("SINGLE");
             selection.setSelectionSource("CLICK");
             selection.setSelectedBy(userId);
             selection.setIsActive(1);
-            selectionMapper.insert(selection);
+            selection.setSelectedAt(new Date());
+            if (selection.getId() == null) {
+                selectionMapper.insert(selection);
+            } else {
+                selectionMapper.updateById(selection);
+            }
         }
         return result;
     }
@@ -140,7 +181,10 @@ public class AgentCandidateService {
         List<AgentCandidateItem> items = itemMapper.selectList(new QueryWrapper<AgentCandidateItem>()
                 .eq("batchId", batch.getId()).orderByAsc("sequenceNo"));
         List<Map<String, Object>> values = new ArrayList<>();
+        Set<String> seenSnapshots = new LinkedHashSet<>();
         for (AgentCandidateItem item : items) {
+            String snapshotKey = snapshotKey(item.getSnapshotJson(), item.getPictureId());
+            if (!seenSnapshots.add(snapshotKey)) continue;
             Map<String, Object> value = new LinkedHashMap<>();
             value.put("batchId", batch.getId()); value.put("itemId", item.getId());
             value.put("sequenceNo", item.getSequenceNo()); value.put("pictureId", item.getPictureId());
@@ -153,6 +197,17 @@ public class AgentCandidateService {
         return Map.of("batchId", batch.getId(), "batchNo", batch.getBatchNo(),
                 "title", batch.getTitle(), "sourceTool", batch.getSourceTool(), "items", values);
     }
+    private String snapshotKey(String snapshotJson, Long pictureId) {
+        try {
+            JsonNode node = snapshotJson == null ? null : objectMapper.readTree(snapshotJson);
+            String url = node == null ? "" : node.path("url").asText("");
+            if (!url.isBlank()) return url;
+        } catch (Exception ignored) {
+            // 旧快照损坏时仍然允许按图片编号去重。
+        }
+        return "id:" + pictureId;
+    }
+
     public List<AgentSelectionView> activeSelections(Long chatId) {
         List<AgentSelection> selections = selectionMapper.selectList(new QueryWrapper<AgentSelection>()
                 .eq("chatId", chatId).eq("isActive", 1).orderByAsc("selectedAt"));

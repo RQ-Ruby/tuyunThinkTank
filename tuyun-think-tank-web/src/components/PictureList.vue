@@ -1,7 +1,9 @@
 <template>
-  <div v-if="loading" class="gallery-grid gallery-grid--loading">
-    <div v-for="item in 8" :key="item" class="gallery-skeleton">
-      <span></span><i></i><i></i>
+  <div v-if="loading" class="gallery-grid gallery-grid--loading" aria-label="Loading images">
+    <div v-for="item in skeletonCount" :key="item" class="gallery-skeleton">
+      <span class="skeleton-image"></span>
+      <span class="skeleton-title"></span>
+      <span class="skeleton-meta"></span>
     </div>
   </div>
   <div v-else-if="dataList.length" class="gallery-grid" :class="{ 'is-compact': compact }">
@@ -18,17 +20,19 @@
       @edit-picture="(item) => emit('editPicture', item)"
     />
   </div>
-  <TyEmptyState v-else :title="localeStore.ll('No assets here yet', '这里还没有作品')" :description="localeStore.ll('Assets appear here with their full, searchable context once they enter the archive.', '当素材进入图库后，它们会以完整、可检索的方式出现在这里。')" />
+  <div v-else class="gallery-empty">
+    <span class="empty-mark" aria-hidden="true">∅</span>
+    <strong>{{ localeStore.ll('No images found', '没有找到图片') }}</strong>
+    <p>{{ localeStore.ll('Try another keyword, remove a filter, or use a broader visual description.', '请尝试其他关键词、取消部分筛选，或使用更宽泛的画面描述。') }}</p>
+  </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import GalleryCard from '@/components/gallery/GalleryCard.vue'
-import TyEmptyState from '@/components/common/TyEmptyState.vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 
-const localeStore = useLocaleStore()
-
-withDefaults(
+const props = withDefaults(
   defineProps<{
     dataList: API.PictureVO[]
     loading: boolean
@@ -49,8 +53,138 @@ const emit = defineEmits<{
   viewReview: [picture: API.PictureVO]
   editPicture: [picture: API.PictureVO]
 }>()
+
+const localeStore = useLocaleStore()
+const skeletonCount = computed(() => props.compact ? 6 : 8)
 </script>
 
 <style scoped>
-.gallery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:38px 22px}.gallery-grid.is-compact{grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 18px}.gallery-skeleton span,.gallery-skeleton i{display:block;background:linear-gradient(90deg,var(--ty-paper-deep),var(--ty-surface),var(--ty-paper-deep));background-size:200% 100%;animation:ty-skeleton 1.4s ease infinite}.gallery-skeleton span{aspect-ratio:4/3}.gallery-skeleton i{width:72%;height:11px;margin-top:12px}.gallery-skeleton i:last-child{width:48%;height:8px;margin-top:8px}@keyframes ty-skeleton{0%{background-position:100% 0}100%{background-position:-100% 0}}@media(max-width:1100px){.gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){.gallery-grid,.gallery-grid.is-compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px}}@media(max-width:480px){.gallery-grid,.gallery-grid.is-compact{grid-template-columns:1fr}}
+.gallery-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 44px 24px;
+}
+
+.gallery-grid.is-compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 20px;
+}
+
+.gallery-grid > * {
+  min-width: 0;
+}
+
+.gallery-skeleton {
+  min-width: 0;
+}
+
+.gallery-skeleton span {
+  display: block;
+  background: linear-gradient(100deg, #e8e4dc 20%, #f3f0ea 43%, #e8e4dc 66%);
+  background-size: 240% 100%;
+  animation: archive-skeleton 1.45s ease-in-out infinite;
+}
+
+.skeleton-image {
+  aspect-ratio: 4 / 3;
+  border-radius: 3px;
+}
+
+.skeleton-title {
+  width: 58%;
+  height: 12px;
+  margin-top: 14px;
+  border-radius: 3px;
+}
+
+.skeleton-meta {
+  width: 36%;
+  height: 8px;
+  margin-top: 9px;
+  border-radius: 3px;
+}
+
+.gallery-empty {
+  display: flex;
+  min-height: 330px;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  padding: 60px 24px;
+  border-radius: 16px;
+  background: rgba(236, 233, 226, 0.58);
+  text-align: center;
+}
+
+.empty-mark {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  color: var(--ty-muted);
+  border: 1px solid rgba(17, 17, 15, 0.18);
+  border-radius: 50%;
+  font-family: var(--ty-font-serif);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.gallery-empty strong {
+  color: var(--ty-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.gallery-empty p {
+  max-width: 390px;
+  margin: 8px 0 0;
+  color: var(--ty-muted);
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+@keyframes archive-skeleton {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (max-width: 1100px) {
+  .gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 38px 18px;
+  }
+}
+
+@media (max-width: 760px) {
+  .gallery-grid,
+  .gallery-grid.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px 14px;
+  }
+
+  .gallery-empty {
+    min-height: 280px;
+    padding: 46px 20px;
+  }
+}
+
+@media (max-width: 520px) {
+  .gallery-grid,
+  .gallery-grid.is-compact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .gallery-empty {
+    min-height: 250px;
+  }
+}
 </style>

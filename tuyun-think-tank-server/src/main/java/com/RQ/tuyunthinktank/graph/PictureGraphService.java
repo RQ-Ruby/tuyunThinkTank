@@ -107,18 +107,30 @@ public class PictureGraphService {
 
     private static final String RECOMMEND_CYPHER =
             "MATCH (source:Picture {id: $pictureId, published: true}) "
-                    + "MATCH (source)-[:HAS_TAG|IN_CATEGORY]->(sharedNode)"
-                    + "<-[:HAS_TAG|IN_CATEGORY]-(candidate:Picture) "
+                    + "MATCH (source)-[:HAS_TAG]->(sourceTag:Tag) "
+                    + "WITH source, [tag IN collect(DISTINCT sourceTag.name) WHERE NOT tag IN $genericTags] AS sourceTags "
+                    + "WHERE size(sourceTags) > 0 "
+                    + "MATCH (source)-[:HAS_TAG]->(sharedTag:Tag)<-[:HAS_TAG]-(candidate:Picture) "
                     + "WHERE candidate.published = true AND candidate.id <> $pictureId "
-                    + "WITH candidate, collect(DISTINCT sharedNode) AS sharedNodes "
-                    + "WITH candidate, "
-                    + "[node IN sharedNodes WHERE node:Tag | node.name] AS sharedTags, "
-                    + "[node IN sharedNodes WHERE node:Category | node.name] AS sharedCategories "
-                    + "WITH candidate, sharedTags, sharedCategories, "
-                    + "size(sharedTags) + size(sharedCategories) AS score "
-                    + "WHERE score > 0 "
-                    + "RETURN candidate.id AS pictureId, score, sharedTags, sharedCategories "
-                    + "ORDER BY score DESC, candidate.updatedAt DESC LIMIT $limit";
+                    + "WITH source, sourceTags, candidate, [tag IN collect(DISTINCT sharedTag.name) WHERE NOT tag IN $genericTags] AS sharedTags "
+                    + "WHERE size(sharedTags) > 0 "
+                    + "OPTIONAL MATCH (source)-[:IN_CATEGORY]->(sharedCategory:Category)"
+                    + "<-[:IN_CATEGORY]-(candidate) "
+                    + "WITH source, sourceTags, candidate, sharedTags, "
+                    + "collect(DISTINCT sharedCategory.name) AS sharedCategories "
+                    + "WITH source, candidate, sharedTags, sharedCategories, "
+                    + "size(sourceTags) AS sourceTagCount, size(sharedTags) AS sharedTagCount, "
+                    + "size(sharedCategories) AS sharedCategoryCount, "
+                    + "CASE WHEN size(sharedTags) = size(sourceTags) THEN 1 ELSE 0 END AS sameTagSet, "
+                    + "CASE WHEN source.orientation = candidate.orientation THEN 0 ELSE 1 END AS orientationPenalty "
+                    + "RETURN candidate.id AS pictureId, "
+                    + "CASE WHEN sharedTagCount * 20 + sharedCategoryCount * 3 > 99 "
+                    + "THEN 99 ELSE sharedTagCount * 20 + sharedCategoryCount * 3 END AS score, "
+                    + "sharedTags, sharedCategories "
+                    + "ORDER BY sameTagSet DESC, sharedTagCount DESC, sharedCategoryCount DESC, "
+                    + "orientationPenalty ASC, candidate.updatedAt DESC LIMIT $limit";
+
+    private static final List<String> GENERIC_TAGS = List.of("艺术", "高清", "热门", "背景", "模板", "素材", "生活", "设计", "广告", "摄影", "图片");
 
     private static final String EXPLORE_CANDIDATE_CYPHER =
             "MATCH (p:Picture {published: true}) "
@@ -259,8 +271,17 @@ public class PictureGraphService {
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("pictureId", String.valueOf(pictureId));
         parameters.put("limit", scanLimit);
+        parameters.put("genericTags", GENERIC_TAGS);
         List<Map<String, Object>> rows = neo4jHttpClient.execute(RECOMMEND_CYPHER, parameters);
-        List<GraphCandidate> candidates = toCandidates(rows);
+        List<GraphCandidate> candidates = toCandidates(rows).stream()
+                // Cypher 已经只允许有共同主题标签的候选；这里再做一次防御性过滤，
+                // 避免旧版本查询结果或异常数据把“仅共同分类”或泛化标签带进来。
+                .filter(candidate -> candidate.getSharedTags() != null
+                        && candidate.getSharedTags().stream().anyMatch(tag -> !GENERIC_TAGS.contains(tag)))
+                .peek(candidate -> candidate.setSharedTags(candidate.getSharedTags().stream()
+                        .filter(tag -> !GENERIC_TAGS.contains(tag))
+                        .collect(Collectors.toList())))
+                .collect(Collectors.toList());
         List<Long> candidateIds = candidates.stream().map(GraphCandidate::getPictureId).collect(Collectors.toList());
         List<Picture> visiblePictures = loadViewablePictures(candidateIds, loginUser);
         Map<Long, Picture> visiblePictureMap = visiblePictures.stream()
@@ -275,6 +296,7 @@ public class PictureGraphService {
             }
             GraphPictureMatchVO match = buildMatch(pictureVOMap.get(picture.getId()), candidate.getSharedTags(),
                     candidate.getSharedCategories(), candidate.getScore());
+            match.setReason(buildRecommendationReason(candidate.getSharedTags()));
             records.add(match);
             if (records.size() >= limit) {
                 break;
@@ -282,7 +304,7 @@ public class PictureGraphService {
         }
         GraphRecommendationVO result = new GraphRecommendationVO();
         result.setRecords(records);
-        result.setMessage(records.isEmpty() ? "没有找到当前账号可见的主题相关图片" : "已按共同标签和分类排序");
+        result.setMessage(records.isEmpty() ? "暂时没有找到具有相同主题标签的作品" : "已找到具有相同主题标签的作品");
         return result;
     }
 
@@ -700,6 +722,13 @@ public class PictureGraphService {
         match.setScore(score == null ? 0 : score);
         match.setReason(buildRelationReason(match.getSharedTags(), match.getSharedCategories()));
         return match;
+    }
+
+    private String buildRecommendationReason(List<String> sharedTags) {
+        if (sharedTags == null || sharedTags.isEmpty()) {
+            return "主题相关";
+        }
+        return "共同标签：" + String.join("、", sharedTags);
     }
 
     private String buildRelationReason(List<String> sharedTags, List<String> sharedCategories) {

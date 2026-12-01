@@ -1,222 +1,1504 @@
 <template>
-  <div class="agent-page ty-container">
-    <header class="agent-page-head">
-      <div class="agent-page-intro">
-        <span class="ty-kicker">AI curator / ReAct workspace</span>
-        <h1>{{ localeStore.ll('Ask the archive.', '把问题交给图库。') }} <span>{{ localeStore.ll('Leave with a direction.', '带着方向离开。') }}</span></h1>
-        <p>{{ localeStore.ll('A working assistant for finding, comparing and preparing visual assets. Tool calls stay visible, and every write action asks for confirmation.', '一个用于查找、比较与整理视觉素材的工作助手。工具调用保持可见，所有写入动作都会先确认。') }}</p>
+  <div class="agent-page" :class="{ 'is-zh': !localeStore.isEnglish }">
+    <svg class="agent-atmosphere" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path class="ambient-path ambient-path-1" d="M720 112C910 18 1190 42 1430 150C1535 198 1600 280 1600 380" />
+      <path class="ambient-path ambient-path-2" d="M820 158C1020 82 1220 102 1438 204C1510 238 1560 296 1574 360" />
+      <path class="ambient-path ambient-path-3" d="M930 210C1090 162 1258 184 1405 260C1462 290 1495 326 1514 370" />
+      <path class="ambient-path ambient-path-4" d="M1044 254C1160 232 1278 250 1368 302" />
+      <circle class="ambient-point ambient-point-1" cx="1017" cy="152" r="2.4" />
+      <circle class="ambient-point ambient-point-2" cx="1312" cy="226" r="2" />
+      <circle class="ambient-point ambient-point-3" cx="1458" cy="335" r="3" />
+    </svg>
+    <div class="ambient-wash ambient-wash-1" aria-hidden="true"></div>
+    <div class="ambient-wash ambient-wash-2" aria-hidden="true"></div>
+    <div class="ambient-wash ambient-wash-3" aria-hidden="true"></div>
+
+    <header class="agent-intro ty-container">
+      <div class="intro-monogram" aria-hidden="true"><span>T</span><span>A</span></div>
+      <div class="intro-copy">
+        <span class="ty-kicker">{{ localeStore.ll('Image assistant', '图片助手') }}</span>
+        <h1>{{ localeStore.ll('Search, compare and organise images', '搜索、比较、整理图片') }}</h1>
+        <p>{{ localeStore.ll('Describe the subject, use case or attach a reference. Results stay within your access.', '描述主体、用途，或附上一张参考图。结果只来自你有权限查看的素材。') }}</p>
       </div>
-      <div class="agent-page-meta">
-        <span>{{ localeStore.ll('LIVE SESSION', '实时会话') }}</span>
-        <strong>{{ sessionStatus }}</strong>
-        <small>{{ localeStore.ll('Visible assets only', '仅返回可见素材') }}</small>
+      <div class="intro-status">
+        <span class="status-line"><i class="status-dot" :class="{ busy: agent.running || Boolean(agent.confirmation) }"></i>{{ sessionStatus }}</span>
+        <small>{{ activeChatTitle }}</small>
       </div>
     </header>
 
-    <div class="agent-workspace">
-      <aside class="agent-rail">
-        <div class="rail-heading">
-          <span class="ty-kicker">Conversations</span>
-          <button type="button" :aria-label="localeStore.ll('New conversation', '新对话')" @click="newChat">＋</button>
-        </div>
-        <a-select
-          v-if="agent.chats.length"
-          :value="agent.activeChat?.id"
-          :options="chatOptions"
-          class="agent-chat-select"
-          :placeholder="localeStore.ll('Choose a conversation', '选择会话')"
-          @change="changeChat"
-        />
-        <button type="button" class="rail-new-chat" :disabled="agent.running" @click="newChat">{{ localeStore.ll('Start a new conversation', '开始新对话') }} <span>↗</span></button>
-
-        <div class="rail-section">
-          <span class="rail-label">{{ localeStore.ll('Session context', '会话上下文') }}</span>
-          <div class="context-card">
-            <strong>{{ contextTitle }}</strong>
-            <p>{{ contextHint }}</p>
+    <section class="agent-workspace ty-container">
+      <aside class="conversation-rail">
+        <div class="rail-header">
+          <div>
+            <span>{{ localeStore.ll('Conversations', '会话') }}</span>
+            <small>{{ agent.chats.length }} {{ localeStore.ll('saved', '个记录') }}</small>
           </div>
+          <button type="button" class="new-chat-button" :aria-label="localeStore.ll('New conversation', '新建会话')" :disabled="agent.running" @click="newChat">
+            <PlusOutlined />
+          </button>
         </div>
 
-        <div class="rail-section rail-principles">
-          <span class="rail-label">{{ localeStore.ll('Working contract', '工作约定') }}</span>
-          <div><span>01</span><p>{{ localeStore.ll('Only assets you can see', '只检索你有权查看的素材') }}</p></div>
-          <div><span>02</span><p>{{ localeStore.ll('Tool calls remain visible', '工具调用始终可见') }}</p></div>
-          <div><span>03</span><p>{{ localeStore.ll('Writes require confirmation', '写入动作必须确认') }}</p></div>
+        <div class="conversation-list">
+          <button
+            v-for="(chat, index) in agent.chats"
+            :key="chat.id"
+            type="button"
+            class="conversation-item"
+            :class="{ active: agent.activeChat?.id === chat.id }"
+            :disabled="agent.running"
+            @click="changeChat(chat.id)"
+          >
+            <span class="conversation-number">{{ String(index + 1).padStart(2, '0') }}</span>
+            <span class="conversation-copy">
+              <strong>{{ localeStore.entity(chat.title) || localeStore.ll('Untitled conversation', '未命名会话') }}</strong>
+              <small>{{ conversationMeta(chat.lastTurnNo) }}</small>
+            </span>
+            <span class="conversation-arrow">→</span>
+          </button>
+          <button v-if="!agent.chats.length" type="button" class="conversation-item empty active" @click="newChat">
+            <span class="conversation-number">01</span>
+            <span class="conversation-copy">
+              <strong>{{ localeStore.ll('New conversation', '新的会话') }}</strong>
+              <small>{{ localeStore.ll('Start here', '从这里开始') }}</small>
+            </span>
+            <span class="conversation-arrow">→</span>
+          </button>
+        </div>
+
+        <div v-if="pictureId" class="context-note">
+          <div>
+            <span>{{ localeStore.ll('Reference asset', '当前参考素材') }}</span>
+            <strong>#{{ pictureId }}</strong>
+          </div>
+          <button type="button" :aria-label="localeStore.ll('Remove image context', '移除素材参考')" @click="clearContext">×</button>
+        </div>
+
+        <div class="rail-footer">
+          <span>{{ localeStore.ll('Current access', '当前权限') }}</span>
+          <small>{{ localeStore.ll('Visible assets only', '仅展示可查看素材') }}</small>
         </div>
       </aside>
 
-      <main class="agent-thread">
-        <div ref="threadScroller" class="message-scroller">
-          <div v-if="!agent.hasMessages" class="thread-empty">
-            <span class="empty-mark"><PictureOutlined /></span>
-            <span class="ty-kicker">{{ localeStore.ll('Ready when you are', '随时可以开始') }}</span>
-            <h2>{{ localeStore.ll('What are you trying to make?', '你正在准备什么？') }}</h2>
-            <p>{{ localeStore.ll('Describe a use case, attach a reference, or start from the assets already visible in the archive.', '描述用途、上传参考图，或者从当前可见的图库素材开始。') }}</p>
+      <main class="conversation-stage">
+        <header class="stage-bar">
+          <div class="stage-title">
+            <span>{{ localeStore.ll('Active conversation', '当前会话') }}</span>
+            <strong>{{ activeChatTitle }}</strong>
+          </div>
+          <div class="stage-progress">
+            <i :class="{ active: agent.running }"></i>
+            <span>{{ agent.running ? displayProgress : localeStore.ll('Ready when you are', '随时可以开始') }}</span>
+          </div>
+          <button v-if="agent.running" type="button" class="stop-button" :disabled="Boolean(agent.actionPending)" @click="agent.cancel">
+            {{ localeStore.ll('Stop', '停止') }}
+          </button>
+        </header>
+        <div ref="threadScroller" class="message-thread" @scroll="onThreadScroll">
+          <section v-if="!agent.hasMessages" class="thread-empty">
+            <div class="empty-mark" aria-hidden="true">
+              <span class="empty-orbit"></span>
+              <span class="empty-cross"></span>
+              <span class="empty-word">TY</span>
+            </div>
+            <div class="empty-copy">
+              <span class="ty-kicker">{{ localeStore.ll('Start a search', '开始查找') }}</span>
+              <h2>{{ localeStore.ll('What image do you need?', '描述你要找的图片') }}</h2>
+              <p>{{ localeStore.ll('Choose an example, or describe the subject, setting and purpose. You can also attach a reference.', '选择一个示例，或直接写下主体、场景和用途；也可以附上一张参考图。') }}</p>
+            </div>
             <div class="starter-list">
               <button v-for="(item, index) in starters" :key="item" type="button" :disabled="agent.running" @click="sendStarter(item)">
-                <span>{{ String(index + 1).padStart(2, '0') }}</span>{{ item }} <b>↗</b>
+                <span>{{ String(index + 1).padStart(2, '0') }}</span>
+                <strong>{{ item }}</strong>
+                <b>↗</b>
               </button>
             </div>
-          </div>
+          </section>
 
-          <div v-for="message in agent.messages" :key="message.key" class="message-row" :class="message.role">
-            <div v-if="message.role === 'user'" class="user-bubble">{{ message.content }}</div>
-            <div v-else class="assistant-block">
-              <div v-if="message.toolEvents?.length" class="tool-timeline">
-                <div v-for="(tool, index) in message.toolEvents" :key="`${tool.callId || index}-${index}`" class="tool-event" :class="tool.status">
-                  <span class="tool-state"><LoadingOutlined v-if="tool.status === 'running'" spin /><CheckCircleFilled v-else-if="tool.status === 'success'" /><CloseCircleFilled v-else /></span>
-                  <div class="tool-copy"><strong>{{ displayToolName(tool.displayName, tool.toolName) }}</strong><span>{{ displayToolSummary(tool.summary, tool.status) }}</span></div>
+          <article v-for="message in agent.messages" :key="message.key" class="message-row" :class="message.role">
+            <template v-if="message.role === 'user'">
+              <div class="message-label user-label">
+                <time>{{ formatMessageTime(message.createdAt) }}</time>
+                <span>{{ localeStore.ll('You', '你') }}</span>
+              </div>
+              <div class="user-message">{{ message.content }}</div>
+            </template>
+
+            <template v-else>
+              <div class="assistant-heading">
+                <span class="assistant-mark">TY</span>
+                <div>
+                  <strong>{{ localeStore.ll('Library assistant', '图库助手') }}</strong>
+                  <small>{{ formatMessageTime(message.createdAt) }}</small>
                 </div>
+                <span v-if="message.streaming" class="typing-state">
+                  <i></i><i></i><i></i>{{ localeStore.ll('Typing', '正在回复') }}
+                </span>
               </div>
-              <div v-if="message.content" class="assistant-text" :class="{ streaming: message.streaming }">{{ message.content }}</div>
-              <div v-if="message.candidates?.length" class="candidate-grid">
-                <button v-for="candidate in message.candidates" :key="candidate.itemId" type="button" class="candidate-card" :class="{ selected: candidate.selected }" :disabled="Boolean(agent.actionPending)" @click="agent.selectCandidate(candidate)">
-                  <div class="candidate-image-wrap">
-                    <img :src="candidate.picture?.thumbnailUrl || candidate.picture?.url" :alt="localeStore.entity(candidate.picture?.name) || localeStore.ll('Candidate image', '候选图片')" loading="lazy" />
-                    <span class="candidate-index">{{ String(candidate.sequenceNo).padStart(2, '0') }}</span>
-                    <span v-if="candidate.selected" class="selected-mark"><CheckOutlined /></span>
-                  </div>
-                  <div class="candidate-copy"><strong>{{ localeStore.entity(candidate.picture?.name) || localeStore.ll('Archive asset', '图库素材') }}</strong><span>{{ localeStore.entity(candidate.reason) || localeStore.ll('Archive match', '图库匹配') }}</span></div>
-                </button>
-              </div>
-              <div v-if="message.type === 'error'" class="agent-error">{{ message.content }}</div>
-              <div v-if="message.streaming" class="thinking-line"><span></span><span></span><span></span>{{ localeStore.ll('Organising the archive result', '正在整理图库结果') }}</div>
-            </div>
-          </div>
 
-          <div v-if="agent.actionError" class="agent-error">{{ agent.actionError }}</div>
-          <div v-if="agent.confirmation" class="confirmation-card">
-            <div class="confirmation-head"><SafetyCertificateOutlined /><span>{{ localeStore.ll('Confirmation required', '需要你的确认') }}</span></div>
+              <details v-if="message.toolEvents?.length" class="tool-trace" :open="hasRunningTool(message)">
+                <summary>
+                  <span class="tool-trace-mark"></span>
+                  <span>{{ toolTraceLabel(message) }}</span>
+                  <span class="tool-trace-toggle">⌄</span>
+                </summary>
+                <div class="tool-trace-list">
+                  <div v-for="(tool, index) in message.toolEvents" :key="`${tool.callId || index}-${index}`" class="tool-event" :class="tool.status">
+                    <span class="tool-index">{{ String(index + 1).padStart(2, '0') }}</span>
+                    <span class="tool-state">
+                      <LoadingOutlined v-if="tool.status === 'running'" spin />
+                      <CheckCircleFilled v-else-if="tool.status === 'success'" />
+                      <CloseCircleFilled v-else />
+                    </span>
+                    <div>
+                      <strong>{{ displayToolName(tool.displayName, tool.toolName) }}</strong>
+                      <small>{{ displayToolSummary(tool.summary, tool.status) }}</small>
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <div v-if="message.type === 'error'" class="assistant-error">
+                <p>{{ message.content }}</p>
+                <button type="button" @click="retryMessage(message)">{{ localeStore.ll('Try again', '再试一次') }} ↗</button>
+              </div>
+              <p v-else-if="message.displayContent || message.content" class="assistant-text" :class="{ streaming: message.streaming }">
+                {{ displayAssistantText(message.displayContent ?? message.content) }}<span v-if="message.streaming" class="type-caret"></span>
+              </p>
+              <div v-else-if="message.streaming" class="thinking-state">
+                <span class="thinking-symbol"><i></i><i></i><i></i></span>
+                <span>{{ displayProgress }}</span>
+              </div>
+
+              <section v-if="message.candidates?.length" class="candidate-section">
+                <div class="candidate-heading">
+                  <span>{{ localeStore.ll('Selected for this brief', '为本次需求筛选') }}</span>
+                  <strong>{{ message.candidates.length }} {{ localeStore.ll('images', '张') }}</strong>
+                </div>
+                <div class="candidate-grid">
+                  <button
+                    v-for="candidate in message.candidates"
+                    :key="candidate.itemId"
+                    type="button"
+                    class="candidate-card"
+                    :class="{ selected: candidate.selected, pending: agent.selectionPendingId === candidate.itemId }"
+                    :aria-pressed="Boolean(candidate.selected)"
+                    :disabled="agent.selectionPendingId === candidate.itemId"
+                    @click="agent.selectCandidate(candidate)"
+                  >
+                    <span class="candidate-media">
+                      <img :src="candidate.picture?.thumbnailUrl || candidate.picture?.url" :alt="localeStore.entity(candidate.picture?.name) || ''" loading="lazy" />
+                      <span class="candidate-rank">{{ String(candidate.sequenceNo).padStart(2, '0') }}</span>
+                      <span class="candidate-check"><CheckOutlined v-if="candidate.selected" /></span>
+                      <span class="candidate-open">↗</span>
+                    </span>
+                    <span class="candidate-caption">
+                      <strong>{{ localeStore.entity(candidate.picture?.name) || localeStore.ll('Archive image', '图库图片') }}</strong>
+                      <small>{{ localeStore.entity(candidate.reason) || localeStore.ll('Matching image', '匹配素材') }}</small>
+                    </span>
+                    <span class="candidate-footer">
+                      <span>{{ candidate.picture?.category ? localeStore.entity(candidate.picture.category) : localeStore.ll('Archive', '图库') }}</span>
+                      <span v-if="scoreText(candidate)">{{ scoreText(candidate) }}</span>
+                      <span>{{ candidate.selected ? localeStore.ll('Selected', '已选择') : localeStore.ll('Select', '选择') }}</span>
+                    </span>
+                  </button>
+                </div>
+              </section>
+            </template>
+          </article>
+
+          <div v-if="agent.actionError" class="inline-error">{{ agent.actionError }}</div>
+
+          <section v-if="agent.confirmation" class="confirmation-note">
+            <div class="confirmation-label"><SafetyCertificateOutlined /> {{ localeStore.ll('Confirm before continuing', '继续前请确认') }}</div>
             <strong>{{ agent.confirmation.message }}</strong>
             <p>{{ confirmationDetail }}</p>
             <div class="confirmation-actions">
               <button type="button" :disabled="Boolean(agent.actionPending)" @click="agent.confirmAction(false)">{{ localeStore.ll('Cancel', '取消') }}</button>
-              <button type="button" class="confirm-button" :disabled="Boolean(agent.actionPending)" @click="agent.confirmAction(true)">{{ localeStore.ll('Confirm action', '确认执行') }} <span>→</span></button>
+              <button type="button" class="confirm-button" :disabled="Boolean(agent.actionPending)" @click="agent.confirmAction(true)">{{ localeStore.ll('Confirm', '确认执行') }} <span>→</span></button>
             </div>
-          </div>
-          <div v-if="agent.running && !agent.confirmation" class="running-strip"><span class="pulse-dot"></span><span>{{ displayProgress }}</span><button type="button" :disabled="Boolean(agent.actionPending)" @click="agent.cancel">{{ localeStore.ll('Stop', '停止') }}</button></div>
-          <div v-if="agent.followups.length" class="followup-bar"><span>{{ localeStore.ll('Continue with', '继续追问') }}</span><button v-for="item in agent.followups" :key="item" type="button" :disabled="agent.running" @click="sendStarter(item)">{{ item }}</button></div>
+          </section>
+
+          <nav v-if="agent.followups.length" class="followup-nav" :aria-label="localeStore.ll('Suggested next steps', '下一步建议')">
+            <span>{{ localeStore.ll('Next', '下一步') }}</span>
+            <button v-for="item in agent.followups" :key="item" type="button" :disabled="agent.running" @click="sendStarter(item)">{{ item }}</button>
+          </nav>
           <div ref="threadEnd"></div>
         </div>
 
-        <div class="agent-composer">
-          <div v-if="agent.attachments.length" class="attachment-row"><a-tag v-for="file in agent.attachments" :key="file.id" closable @close="agent.removeAttachment(file.id)">{{ file.originalName }}</a-tag></div>
-          <div class="composer-box">
-            <a-textarea v-model:value="draft" :auto-size="{ minRows: 2, maxRows: 6 }" :placeholder="localeStore.ll('Describe the image, the use case, or what you want to compare…', '描述画面、用途，或者你想比较的内容…')" :disabled="agent.running" @pressEnter="handleEnter" />
-            <div class="composer-actions">
-              <button type="button" class="composer-tool" :disabled="agent.running || Boolean(agent.actionPending)" @click="pickFile"><PaperClipOutlined /> {{ localeStore.ll('Attach reference', '附加参考图') }}</button>
-              <input ref="fileInput" class="hidden-file" type="file" accept="image/*" @change="onFileChange" />
-              <button type="button" class="send-button" :disabled="!draft.trim() || agent.running" @click="sendDraft"><SendOutlined /></button>
+        <footer class="composer-area">
+          <div v-if="agent.attachments.length" class="attachment-list">
+            <div v-for="file in agent.attachments" :key="file.id">
+              <PictureOutlined />
+              <span>{{ file.originalName }}</span>
+              <button type="button" :aria-label="localeStore.ll('Remove attachment', '移除附件')" @click="agent.removeAttachment(file.id)">×</button>
             </div>
           </div>
-          <div class="composer-note"><span>{{ localeStore.ll('Enter to send · Shift + Enter for a new line', 'Enter 发送 · Shift + Enter 换行') }}</span><span>{{ localeStore.ll('Private session · local test environment', '私有会话 · 本地测试环境') }}</span></div>
-        </div>
+          <div class="composer-shell">
+            <a-textarea
+              v-model:value="draft"
+              :auto-size="{ minRows: 1, maxRows: 6 }"
+              :placeholder="localeStore.ll('Describe the subject, use case or comparison you need…', '描述主体、用途，或你想比较的内容…')"
+              @pressEnter="handleEnter"
+            />
+            <div class="composer-bottom">
+              <div class="composer-tools">
+                <button type="button" class="attach-button" :disabled="agent.running || Boolean(agent.actionPending)" @click="pickFile">
+                  <PaperClipOutlined /> {{ localeStore.ll('Add reference', '添加参考图') }}
+                </button>
+                <span v-if="draft.trim()">{{ draft.trim().length }}</span>
+              </div>
+              <button type="button" class="send-button" :disabled="!draft.trim() || agent.running" :aria-label="localeStore.ll('Send message', '发送消息')" @click="sendDraft">
+                <LoadingOutlined v-if="agent.running" spin />
+                <SendOutlined v-else />
+              </button>
+            </div>
+          </div>
+          <div class="composer-note">
+            <span>{{ localeStore.ll('Enter to send · Shift + Enter for a new line', 'Enter 发送 · Shift + Enter 换行') }}</span>
+            <span>{{ localeStore.ll('Results follow your account access', '结果按当前账号权限返回') }}</span>
+          </div>
+          <input ref="fileInput" class="hidden-file" type="file" accept="image/png,image/jpeg,image/webp" @change="onFileChange" />
+        </footer>
       </main>
-
-      <aside class="agent-inspector">
-        <div class="inspector-heading"><span class="ty-kicker">Turn inspector</span><span class="status-dot" :class="{ busy: agent.running }"></span></div>
-        <div class="inspector-state">
-          <span>{{ localeStore.ll('Current state', '当前状态') }}</span>
-          <strong>{{ sessionStatus }}</strong>
-          <p>{{ sessionStatusNote }}</p>
-        </div>
-        <div class="inspector-section">
-          <span class="rail-label">{{ localeStore.ll('Tool policy', '工具策略') }}</span>
-          <div class="policy-row"><span>R</span><div><strong>{{ localeStore.ll('Read', '读取') }}</strong><small>{{ localeStore.ll('Search and compare', '检索与比较') }}</small></div></div>
-          <div class="policy-row"><span>W</span><div><strong>{{ localeStore.ll('Write', '写入') }}</strong><small>{{ localeStore.ll('Requires confirmation', '需要确认') }}</small></div></div>
-          <div class="policy-row"><span>L</span><div><strong>{{ localeStore.ll('Local graph', '本地图谱') }}</strong><small>{{ localeStore.ll('Neo4j relationships', 'Neo4j 关系') }}</small></div></div>
-        </div>
-        <div class="inspector-section inspector-foot">
-          <span class="rail-label">{{ localeStore.ll('Session scope', '会话范围') }}</span>
-          <p>{{ localeStore.ll('Results are filtered by your current account and workspace access.', '结果会按当前账号与空间权限过滤。') }}</p>
-        </div>
-      </aside>
-    </div>
-
-
+    </section>
   </div>
 </template>
-
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { BulbOutlined, CheckCircleFilled, CheckOutlined, CloseCircleFilled, LoadingOutlined, PaperClipOutlined, PictureOutlined, SafetyCertificateOutlined, SendOutlined } from '@ant-design/icons-vue'
-import { useAgentStore } from '@/stores/useAgentStore'
+import {
+  CheckCircleFilled,
+  CheckOutlined,
+  CloseCircleFilled,
+  LoadingOutlined,
+  PaperClipOutlined,
+  PictureOutlined,
+  PlusOutlined,
+  SafetyCertificateOutlined,
+  SendOutlined,
+} from '@ant-design/icons-vue'
+import { useAgentStore, type AgentUiMessage } from '@/stores/useAgentStore'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 
 const route = useRoute()
+const router = useRouter()
 const localeStore = useLocaleStore()
 const agent = useAgentStore()
 const draft = ref('')
 const fileInput = ref<HTMLInputElement>()
 const threadScroller = ref<HTMLElement>()
 const threadEnd = ref<HTMLElement>()
-const chatOptions = computed(() => agent.chats.map((chat) => ({ label: localeStore.entity(chat.title) || localeStore.ll('Untitled conversation', '未命名对话'), value: chat.id })))
-const starters = computed(() => [
-  localeStore.ll('Find horizontal images for a welcome poster', '找几张适合迎新海报的横图'),
-  localeStore.ll('Compare the negative space in these images', '比较一下这几张图的留白'),
-  localeStore.ll('Use a reference image to find similar assets', '用参考图找相似素材'),
-])
+const shouldAutoScroll = ref(true)
+
 const pictureId = computed(() => {
   const value = Array.isArray(route.query.pictureId) ? route.query.pictureId[0] : route.query.pictureId
-  const parsed = Number(value)
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined
+  return typeof value === 'string' && /^\d+$/.test(value) ? value : undefined
 })
-const contextTitle = computed(() => {
-  if (pictureId.value) return localeStore.ll('Selected archive asset', '已选图库素材')
-  if (agent.activeChat?.contextSpaceId) return localeStore.ll('Workspace ', '空间 ') + agent.activeChat.contextSpaceId
-  return localeStore.ll('Public archive', '公共图库')
+const activeChatTitle = computed(() => localeStore.entity(agent.activeChat?.title) || localeStore.ll('New conversation', '新的会话'))
+const sessionStatus = computed(() => {
+  if (agent.running) return localeStore.ll('Working', '处理中')
+  if (agent.confirmation) return localeStore.ll('Awaiting confirmation', '等待确认')
+  return localeStore.ll('Online', '在线')
 })
-const contextHint = computed(() => pictureId.value ? localeStore.ll('The asset context will be included in this session.', '本次会话会带上当前素材上下文。') : localeStore.ll('All candidates respect your current visibility scope.', '所有候选都会遵守当前可见范围。'))
-const sessionStatus = computed(() => agent.running ? localeStore.ll('Working', '处理中') : agent.confirmation ? localeStore.ll('Awaiting confirmation', '等待确认') : localeStore.ll('Ready', '就绪'))
 const displayProgress = computed(() => {
   const progress = agent.progress
-  if (!progress || !localeStore.isEnglish || !/[\u4e00-\u9fff]/.test(progress)) return progress || localeStore.ll('Assistant working', '助手正在处理')
+  if (!progress || !localeStore.isEnglish || !/[\u4e00-\u9fff]/.test(progress)) return progress || localeStore.ll('Working through the archive', '正在查看图库')
   const labels: Record<string, string> = {
-    '正在理解图库需求': 'Understanding the archive request',
-    '正在连接图库助手': 'Connecting to the archive assistant',
-    '正在处理': 'Working through the archive',
+    '正在连接图库助手': 'Connecting to the library',
+    '正在查找合适的图片': 'Searching the library',
+    '正在整理图库结果': 'Preparing the selection',
     '等待你的确认': 'Waiting for your confirmation',
-    '连接中断，正在等待重连': 'Connection interrupted. Waiting to reconnect.',
+    '连接中断，正在等待重连': 'Reconnecting',
   }
-  return labels[progress] || localeStore.ll('Assistant working', '助手正在处理')
+  return labels[progress] || localeStore.ll('Working through the archive', '正在查看图库')
 })
-const displayToolName = (displayName?: string, toolName?: string) => {
-  const translated = localeStore.entity(displayName)
-  if (!localeStore.isEnglish || !translated || !/[\u4e00-\u9fff]/.test(translated)) return translated || toolName || localeStore.ll('Archive tool', '图库工具')
-  return (toolName || 'archive_tool').split('_').filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
-}
-const displayToolSummary = (summary: string | undefined, status: string) => {
-  if (localeStore.isEnglish && summary && /[\u4e00-\u9fff]/.test(summary)) return status === 'running' ? localeStore.ll('Running', '正在执行') : localeStore.ll('Completed', '已完成')
-  return summary || (status === 'running' ? localeStore.ll('Running…', '正在执行…') : localeStore.ll('Completed', '已完成'))
-}
-const sessionStatusNote = computed(() => agent.running ? localeStore.ll('The assistant is using a visible tool sequence.', '助手正在执行可追踪的工具步骤。') : agent.confirmation ? localeStore.ll('A write action is paused until you approve it.', '写入动作会在确认前暂停。') : localeStore.ll('No pending actions.', '当前没有待处理动作。'))
+const starters = computed(() => [
+  localeStore.ll('Find horizontal images for a website hero', '找适合官网首屏的横版图片'),
+  localeStore.ll('Find images visually similar to this one', '从当前图片找画面相近的素材'),
+  localeStore.ll('Select photographs for a welcome event', '帮我筛选适合迎新活动的照片'),
+])
 const confirmationDetail = computed(() => {
   const payload = agent.confirmation?.payload
-  if (!payload) return localeStore.ll('Confirm the object, goal and impact before continuing.', '请确认对象、目标和影响范围。')
-  return payload.message || localeStore.ll('Target: ', '操作对象：') + (payload.pictureId || payload.taskId || payload.submissionId || localeStore.ll('current candidate', '当前候选'))
+  if (!payload) return localeStore.ll('Check the target and impact before continuing.', '请先确认操作对象和影响范围。')
+  return payload.message || localeStore.ll('Target: ', '操作对象：') + (payload.pictureId || payload.taskId || payload.submissionId || localeStore.ll('selected image', '所选图片'))
 })
 
-const scrollToEnd = async () => { await nextTick(); threadScroller.value?.scrollTo({ top: threadScroller.value.scrollHeight, behavior: 'smooth' }) }
-watch(() => [agent.messages.length, agent.messages.map((item) => item.content).join('|'), agent.confirmation], scrollToEnd)
+const conversationMeta = (lastTurnNo?: number) => lastTurnNo
+  ? localeStore.ll(`${lastTurnNo} turns`, `第 ${lastTurnNo} 轮`)
+  : localeStore.ll('No messages yet', '还没有消息')
+const formatMessageTime = (value?: string) => {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return new Intl.DateTimeFormat(localeStore.isEnglish ? 'en-GB' : 'zh-CN', { hour: '2-digit', minute: '2-digit' }).format(date)
+}
+const displayToolName = (displayName?: string, toolName?: string) => {
+  const translated = localeStore.entity(displayName)
+  if (!localeStore.isEnglish || !translated || !/[\u4e00-\u9fff]/.test(translated)) return translated || toolName || localeStore.ll('Library action', '图库操作')
+  return (toolName || 'archive_action').split('_').filter(Boolean).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(' ')
+}
+const displayToolSummary = (summary: string | undefined, status: string) => {
+  if (localeStore.isEnglish && summary && /[\u4e00-\u9fff]/.test(summary)) return status === 'running' ? localeStore.ll('In progress', '进行中') : localeStore.ll('Completed', '已完成')
+  return summary || (status === 'running' ? localeStore.ll('In progress', '进行中') : localeStore.ll('Completed', '已完成'))
+}
+const displayAssistantText = (text: string) => text
+  .replace(/\*\*(.*?)\*\*/g, '$1')
+  .replace(/`([^`]+)`/g, '$1')
+  .replace(/^#{1,6}\s+/gm, '')
+  .replace(/^-\s+/gm, '· ')
+const hasRunningTool = (message: AgentUiMessage) => Boolean(message.toolEvents?.some((tool) => tool.status === 'running'))
+const toolTraceLabel = (message: AgentUiMessage) => {
+  const count = message.toolEvents?.length ?? 0
+  return hasRunningTool(message)
+    ? localeStore.ll(`Working through ${count} steps`, `正在处理 ${count} 个步骤`)
+    : localeStore.ll(`${count} steps completed`, `已完成 ${count} 个步骤`)
+}
+const scoreText = (candidate: { score?: number }) => {
+  const score = candidate.score
+  if (score === undefined || score === null || Number.isNaN(Number(score))) return ''
+  const value = Number(score)
+  const percent = value <= 1 ? value * 100 : value
+  return `${Math.round(percent)}%`
+}
 
-const changeChat = async (chatId: number) => { try { await agent.openChat(chatId); await scrollToEnd() } catch (error: any) { message.error(error?.message || localeStore.ll('Unable to load conversation', '会话加载失败')) } }
-const newChat = async () => { if (agent.running) return; try { await agent.newChat(agent.activeChat?.contextSpaceId); draft.value = ''; await scrollToEnd() } catch (error: any) { message.error(error?.message || localeStore.ll('Unable to create conversation', '创建会话失败')) } }
-const sendDraft = async () => { const value = draft.value.trim(); if (!value || agent.running) return; draft.value = ''; await agent.send(value, undefined, pictureId.value); await scrollToEnd() }
-const sendStarter = async (value: string) => { if (agent.running) return; draft.value = ''; await agent.send(value, undefined, pictureId.value); await scrollToEnd() }
-const handleEnter = (event: KeyboardEvent) => { if (!event.shiftKey) { event.preventDefault(); void sendDraft() } }
+const scrollToEnd = async (behavior: ScrollBehavior = 'smooth') => {
+  await nextTick()
+  if (!threadScroller.value) return
+  threadScroller.value.scrollTo({ top: threadScroller.value.scrollHeight, behavior })
+}
+const onThreadScroll = () => {
+  const element = threadScroller.value
+  if (!element) return
+  shouldAutoScroll.value = element.scrollHeight - element.scrollTop - element.clientHeight < 96
+}
+watch(() => agent.messages.length, () => {
+  shouldAutoScroll.value = true
+  void scrollToEnd('smooth')
+})
+watch(() => agent.messages.map((item) => item.displayContent ?? item.content).join('|'), () => {
+  if (shouldAutoScroll.value) void scrollToEnd('auto')
+})
+watch(() => agent.confirmation, () => { if (shouldAutoScroll.value) void scrollToEnd('smooth') })
+
+const changeChat = async (chatId: number) => {
+  if (agent.running) return
+  try {
+    await agent.openChat(chatId)
+    shouldAutoScroll.value = true
+    await scrollToEnd('auto')
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to load conversation', '会话加载失败'))
+  }
+}
+const newChat = async () => {
+  if (agent.running) return
+  try {
+    await agent.newChat(agent.activeChat?.contextSpaceId)
+    draft.value = ''
+    shouldAutoScroll.value = true
+    await scrollToEnd('auto')
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to create conversation', '创建会话失败'))
+  }
+}
+const sendDraft = async () => {
+  const value = draft.value.trim()
+  if (!value || agent.running) return
+  draft.value = ''
+  shouldAutoScroll.value = true
+  await agent.send(value, undefined, pictureId.value)
+  await scrollToEnd('smooth')
+}
+const sendStarter = async (value: string) => {
+  if (agent.running) return
+  draft.value = ''
+  shouldAutoScroll.value = true
+  await agent.send(value, undefined, pictureId.value)
+  await scrollToEnd('smooth')
+}
+const handleEnter = (event: KeyboardEvent) => {
+  if (event.isComposing || event.shiftKey) return
+  event.preventDefault()
+  void sendDraft()
+}
+const retryMessage = async (messageItem: AgentUiMessage) => {
+  if (agent.running) return
+  const index = agent.messages.findIndex((item) => item.key === messageItem.key)
+  const previousUser = [...agent.messages.slice(0, index)].reverse().find((item) => item.role === 'user')
+  if (previousUser?.content) await sendStarter(previousUser.content)
+}
 const pickFile = () => fileInput.value?.click()
-const onFileChange = async (event: Event) => { const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return; try { await agent.attach(file) } catch (error: any) { message.error(error?.message || localeStore.ll('Attachment upload failed', '附件上传失败')) } finally { if (fileInput.value) fileInput.value.value = '' } }
+const onFileChange = async (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  try {
+    await agent.attach(file)
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Attachment upload failed', '附件上传失败'))
+  } finally {
+    if (fileInput.value) fileInput.value.value = ''
+  }
+}
+const clearContext = () => {
+  const next: Record<string, string | string[]> = {}
+  Object.entries(route.query).forEach(([key, value]) => {
+    if (key === 'pictureId') return
+    if (typeof value === 'string') next[key] = value
+    else if (Array.isArray(value)) next[key] = value.filter((item): item is string => typeof item === 'string')
+  })
+  void router.replace({ query: next })
+}
 
 onMounted(async () => {
   window.scrollTo(0, 0)
-  try { await agent.bootstrap() } catch (error: any) { message.error(error?.message || localeStore.ll('Unable to open the curator', '策展助手打开失败')) }
-  if (pictureId.value) draft.value = localeStore.ll('Analyse this asset and suggest related or visually similar selections.', '分析当前素材，并推荐同主题或画面相似的素材。')
-  await scrollToEnd()
+  try {
+    await agent.bootstrap()
+  } catch (error: any) {
+    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to open the assistant', '图库助手打开失败'))
+  }
+  if (pictureId.value) draft.value = localeStore.ll('Analyse this image and suggest related or similar assets.', '分析这张素材，并推荐主题相关或画面相似的图片。')
+  await scrollToEnd('auto')
 })
 </script>
-
 <style scoped>
-.agent-page{padding-top:24px;padding-bottom:10px}.agent-page-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,260px);align-items:center;gap:32px;padding-bottom:18px;border-bottom:1px solid var(--ty-line-strong)}.agent-page-intro h1{margin:12px 0 10px;font-size:clamp(26px,2.5vw,34px);font-weight:450;letter-spacing:-.035em;line-height:1.1}.agent-page-intro h1 span{color:var(--ty-muted)}.agent-page-intro p{max-width:780px;margin:0;color:var(--ty-muted);font-size:12px;line-height:1.7}.agent-page-meta{display:flex;align-items:flex-end;flex-direction:column;gap:6px;color:var(--ty-muted);text-align:right}.agent-page-meta span,.rail-label,.inspector-state>span{color:var(--ty-muted-light);font-size:8px;font-weight:700;letter-spacing:.16em;text-transform:uppercase}.agent-page-meta strong{font-size:20px;font-weight:500;letter-spacing:-.03em}.agent-page-meta small{color:var(--ty-muted-light);font-size:9px}.agent-workspace{display:grid;grid-template-columns:220px minmax(0,1fr) 240px;gap:18px;height:clamp(340px,calc(100vh - 285px),720px);min-height:0;margin-top:18px}.agent-rail,.agent-thread,.agent-inspector{border-top:1px solid var(--ty-line-strong)}.agent-rail{min-height:0;overflow-y:auto;padding:16px 14px 0 0;border-right:1px solid var(--ty-line)}.rail-heading,.inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--ty-line)}.rail-heading button{border:0;background:transparent;color:var(--ty-ink);font-size:19px;cursor:pointer}.agent-chat-select{width:100%;margin-top:14px}.agent-chat-select :deep(.ant-select-selection-item){font-size:10px}.rail-new-chat{display:flex;justify-content:space-between;width:100%;padding:11px 0;color:var(--ty-ink);font-size:10px;font-weight:700;text-align:left;border:0;border-bottom:1px solid var(--ty-line);background:transparent;cursor:pointer}.rail-new-chat span{font-size:16px;font-weight:400}.rail-section{padding:22px 0;border-bottom:1px solid var(--ty-line)}.rail-label{display:block}.context-card{margin-top:12px}.context-card strong{display:block;font-size:13px;font-weight:500}.context-card p{margin:5px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.6}.rail-principles{display:flex;flex-direction:column;gap:12px}.rail-principles>div{display:grid;grid-template-columns:22px 1fr;gap:8px}.rail-principles>div>span{color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:9px;font-style:italic}.rail-principles p{margin:0;color:var(--ty-muted);font-size:10px;line-height:1.5}.agent-thread{display:flex;min-width:0;min-height:0;flex-direction:column;overflow:hidden;padding:0 18px;background:var(--ty-surface)}.thread-empty{display:flex;min-height:100%;align-items:center;justify-content:center;flex-direction:column;padding:30px 18px;text-align:center}.empty-mark{display:grid;width:56px;height:56px;margin-bottom:18px;color:var(--ty-muted);font-size:21px;border:1px solid var(--ty-line-strong);border-radius:50%;place-items:center}.thread-empty h2{margin:14px 0 8px;font-size:clamp(24px,2.4vw,32px);font-weight:500;letter-spacing:-.05em}.thread-empty p{max-width:430px;margin:0;color:var(--ty-muted);font-size:12px;line-height:1.8}.starter-list{display:flex;width:min(100%,500px);flex-direction:column;gap:7px;margin-top:26px}.starter-list button{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 13px;color:var(--ty-ink-soft);font-size:10px;text-align:left;border:1px solid var(--ty-line);background:var(--ty-paper);cursor:pointer;transition:border-color .2s ease,transform .2s ease}.starter-list button:hover{border-color:var(--ty-ink);transform:translateX(3px)}.starter-list button>span{color:var(--ty-muted-light);font-family:var(--ty-font-serif);font-size:9px;font-style:italic}.starter-list button b{font-weight:400}.message-scroller{min-height:0;flex:1;overflow-y:auto}.message-row{display:flex;padding:18px 0;border-bottom:1px solid var(--ty-line)}.message-row.user{justify-content:flex-end}.user-bubble{max-width:78%;padding:12px 14px;color:var(--ty-ink-soft);font-size:12px;line-height:1.7;background:var(--ty-paper-deep)}.assistant-block{max-width:820px;color:var(--ty-ink-soft);font-size:13px;line-height:1.8}.assistant-text{white-space:pre-wrap}.assistant-text.streaming::after{display:inline-block;width:5px;height:14px;margin-left:3px;vertical-align:-2px;content:'';background:var(--ty-ink);animation:agent-blink 1s infinite}.tool-timeline{margin:0 0 14px;border-left:1px solid var(--ty-line-strong)}.tool-event{display:flex;align-items:flex-start;gap:9px;padding:6px 0 6px 10px}.tool-state{color:var(--ty-muted);font-size:12px}.tool-event.success .tool-state{color:var(--ty-success)}.tool-event.failed .tool-state{color:var(--ty-danger)}.tool-copy{display:flex;min-width:0;flex-direction:column}.tool-copy strong{font-size:10px;font-weight:600}.tool-copy span{overflow:hidden;margin-top:2px;color:var(--ty-muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}.candidate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.candidate-card{min-width:0;padding:0;overflow:hidden;text-align:left;border:1px solid var(--ty-line);background:var(--ty-surface);cursor:pointer;transition:border-color .2s ease,transform .2s ease}.candidate-card:hover{border-color:var(--ty-ink);transform:translateY(-2px)}.candidate-card.selected{border:2px solid var(--ty-ink)}.candidate-image-wrap{position:relative;height:132px;overflow:hidden;background:var(--ty-paper-deep)}.candidate-image-wrap img{width:100%;height:100%;object-fit:cover;filter:grayscale(.12);transition:transform .4s ease}.candidate-card:hover img{transform:scale(1.035)}.candidate-index{position:absolute;top:8px;left:8px;padding:3px 6px;color:var(--ty-surface);font-size:8px;font-weight:700;background:rgba(17,17,15,.62)}.selected-mark{position:absolute;top:8px;right:8px;display:grid;width:20px;height:20px;color:var(--ty-surface);font-size:10px;background:var(--ty-ink);place-items:center}.candidate-copy{display:flex;flex-direction:column;padding:10px}.candidate-copy strong{overflow:hidden;font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.candidate-copy span{overflow:hidden;margin-top:3px;color:var(--ty-muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}.agent-error{margin-top:12px;padding:10px 12px;color:var(--ty-danger);font-size:10px;border:1px solid rgba(127,63,56,.25);background:rgba(127,63,56,.04)}.thinking-line,.running-strip{display:flex;align-items:center;gap:7px;color:var(--ty-muted);font-size:9px}.thinking-line{margin-top:10px}.thinking-line span{width:4px;height:4px;border-radius:50%;background:var(--ty-muted);animation:agent-pulse 1.2s infinite}.thinking-line span:nth-child(2){animation-delay:.15s}.thinking-line span:nth-child(3){animation-delay:.3s}.confirmation-card{margin:16px 0;padding:15px;border:1px solid rgba(120,102,75,.38);background:rgba(120,102,75,.055)}.confirmation-head{display:flex;align-items:center;gap:6px;color:var(--ty-warning);font-size:9px;font-weight:700}.confirmation-card>strong{display:block;margin-top:8px;font-size:12px}.confirmation-card>p{margin:5px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.6}.confirmation-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.confirmation-actions button{padding:8px 11px;color:var(--ty-ink);font-size:10px;font-weight:700;border:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.confirmation-actions .confirm-button{color:var(--ty-surface);border-color:var(--ty-ink);background:var(--ty-ink)}.running-strip{margin:12px 0;padding:9px 10px;border:1px solid var(--ty-line)}.running-strip button{margin-left:auto;padding:0;color:var(--ty-muted);font-size:9px;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.pulse-dot,.status-dot{width:6px;height:6px;border-radius:50%;background:var(--ty-success)}.pulse-dot{background:var(--ty-warning);animation:agent-pulse 1.2s infinite}.status-dot.busy{background:var(--ty-warning);animation:agent-pulse 1.2s infinite}.agent-inspector{min-height:0;overflow-y:auto;padding:16px 0 0 4px}.inspector-state{padding:20px 0;border-bottom:1px solid var(--ty-line)}.inspector-state strong{display:block;margin-top:9px;font-size:22px;font-weight:500;letter-spacing:-.04em}.inspector-state p{margin:6px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.6}.inspector-section{padding:20px 0;border-bottom:1px solid var(--ty-line)}.policy-row{display:grid;grid-template-columns:23px 1fr;gap:8px;margin-top:13px}.policy-row>span{display:grid;width:20px;height:20px;color:var(--ty-muted);font-family:var(--ty-font-serif);font-size:9px;font-style:italic;border:1px solid var(--ty-line);place-items:center}.policy-row div{display:flex;flex-direction:column}.policy-row strong{font-size:10px;font-weight:600}.policy-row small{margin-top:2px;color:var(--ty-muted);font-size:9px}.inspector-foot p{margin:9px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.7}.agent-composer{flex:0 0 auto;padding:12px 0 0;margin-top:12px;border-top:1px solid var(--ty-line-strong)}.composer-box{padding:10px 11px;border:1px solid var(--ty-line-strong);background:var(--ty-surface);transition:border-color .2s ease}.composer-box:focus-within{border-color:var(--ty-ink)}.composer-box :deep(.ant-input){padding:0;color:var(--ty-ink);font-size:12px;line-height:1.7;border:0;background:transparent;box-shadow:none;resize:none}.composer-actions{display:flex;align-items:center;justify-content:space-between;margin-top:8px}.composer-tool{display:inline-flex;align-items:center;gap:6px;padding:0;color:var(--ty-muted);font-size:9px;border:0;background:transparent;cursor:pointer}.composer-tool:hover{color:var(--ty-ink)}.send-button{display:grid;width:34px;height:34px;color:var(--ty-surface);font-size:14px;border:1px solid var(--ty-ink);border-radius:50%;background:var(--ty-ink);place-items:center;cursor:pointer}.send-button:disabled,.composer-tool:disabled{opacity:.35;cursor:not-allowed}.hidden-file{display:none}.composer-note,.followup-bar{display:flex;justify-content:space-between;gap:12px;color:var(--ty-muted-light);font-size:8px}.composer-note{padding:8px 0 0}.followup-bar{align-items:center;margin-top:12px;padding:10px 0;border-top:1px solid var(--ty-line)}.followup-bar>span{letter-spacing:.08em;text-transform:uppercase}.followup-bar button{padding:5px 9px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line);border-radius:999px;background:transparent;cursor:pointer}.followup-bar button:hover{color:var(--ty-ink);border-color:var(--ty-line-strong)}.attachment-row{margin-bottom:7px}@keyframes agent-blink{50%{opacity:0}}@keyframes agent-pulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}@media(max-width:1100px){.agent-workspace{grid-template-columns:180px minmax(0,1fr)}.agent-inspector{display:none}}@media(max-width:800px){.agent-page{padding-top:18px}.agent-page-head{grid-template-columns:1fr;gap:12px;padding-bottom:14px}.agent-page-meta{display:none}.agent-workspace{grid-template-columns:1fr;height:calc(100dvh - 245px);min-height:430px;margin-top:14px}.agent-rail{display:none}.agent-thread{min-height:0;padding:0}.message-row,.agent-thread .thread-empty{padding-inline:14px}.agent-composer{padding-inline:0}.agent-chat-select{max-width:280px}.candidate-grid{grid-template-columns:1fr}.agent-page-intro h1{font-size:clamp(24px,7vw,30px);line-height:1.12}.agent-page-intro p{display:none}.composer-note{flex-direction:column;gap:3px}.followup-bar{align-items:flex-start;flex-direction:column}.followup-bar>span{width:100%}}
+.agent-page {
+  position: relative;
+  display: flex;
+  height: 100dvh;
+  min-height: 680px;
+  flex-direction: column;
+  overflow: hidden;
+  padding: calc(var(--ty-header-height) + 10px) 0 14px;
+  background:
+    radial-gradient(circle at 86% 2%, rgba(255, 255, 255, 0.96) 0, rgba(255, 255, 255, 0) 30%),
+    linear-gradient(180deg, #f7f6f2 0%, #f1f0ec 100%);
+}
+.agent-atmosphere {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  left: 0;
+  width: 100%;
+  height: 520px;
+  color: var(--ty-ink);
+  pointer-events: none;
+  opacity: 0.6;
+}
+.ambient-wash {
+  position: absolute;
+  z-index: 0;
+  width: min(34vw, 420px);
+  aspect-ratio: 1 / 1;
+  background-position: center;
+  background-size: cover;
+  filter: grayscale(1) blur(18px);
+  opacity: 0;
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  pointer-events: none;
+  animation: wash-in 1.35s cubic-bezier(0.2, 0.65, 0.2, 1) forwards;
+}
+.ambient-wash-1 { top: 5%; right: 4%; background-image: url('/gallery/11.jpg'); animation-delay: 0.22s; --wash-rotate: 8deg; }
+.ambient-wash-2 { top: 18%; left: 8%; background-image: url('/gallery/06.jpg'); animation-delay: 0.62s; --wash-rotate: -9deg; }
+.ambient-wash-3 { top: 42%; right: 27%; width: min(24vw, 300px); background-image: url('/gallery/13.jpg'); animation-delay: 0.96s; --wash-rotate: 5deg; }
+.ambient-path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 620;
+  stroke-dashoffset: 620;
+  opacity: 0;
+  animation: trace-draw 1.8s cubic-bezier(0.2, 0.65, 0.2, 1) forwards;
+}
+.ambient-path-1 { animation-delay: 0.08s; opacity: 0.13; }
+.ambient-path-2 { animation-delay: 0.2s; opacity: 0.1; }
+.ambient-path-3 { animation-delay: 0.32s; opacity: 0.08; }
+.ambient-path-4 { animation-delay: 0.44s; opacity: 0.06; }
+.ambient-point {
+  fill: currentColor;
+  opacity: 0;
+  animation: point-in 0.7s ease forwards;
+}
+.ambient-point-1 { animation-delay: 0.75s; opacity: 0.28; }
+.ambient-point-2 { animation-delay: 0.95s; opacity: 0.2; }
+.ambient-point-3 { animation-delay: 1.1s; opacity: 0.3; }
+
+.agent-intro {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+  flex: 0 0 auto;
+  padding: 0 0 16px;
+}
+.intro-monogram {
+  display: flex;
+  flex-direction: column;
+  padding-top: 3px;
+  color: var(--ty-muted-light);
+  font-family: var(--ty-font-serif);
+  font-size: 10px;
+  font-style: italic;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+}
+.intro-copy {
+  max-width: 760px;
+  animation: intro-rise 0.85s cubic-bezier(0.2, 0.68, 0.2, 1) 0.06s both;
+}
+.intro-copy h1 {
+  margin: 8px 0 0;
+  color: var(--ty-ink);
+  font-family: var(--ty-font-ui);
+  font-size: clamp(26px, 2.45vw, 34px);
+  font-weight: 480;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+.intro-copy p {
+  max-width: 650px;
+  margin: 9px 0 0;
+  color: var(--ty-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.agent-page.is-zh .intro-copy h1 {
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+}
+.agent-page.is-zh .intro-copy p {
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+.intro-status {
+  display: flex;
+  min-width: 150px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding-top: 0;
+  animation: intro-rise 0.85s cubic-bezier(0.2, 0.68, 0.2, 1) 0.18s both;
+}
+.status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ty-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ty-muted-light);
+}
+.status-dot.busy {
+  background: var(--ty-ink);
+  animation: status-pulse 1.4s ease-in-out infinite;
+}
+.intro-status small {
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--ty-muted);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-workspace {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  grid-template-columns: 238px minmax(0, 1fr);
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  animation: workspace-in 0.95s cubic-bezier(0.2, 0.68, 0.2, 1) 0.18s both;
+}
+.conversation-rail {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 20px 18px 18px 0;
+  border-right: 0;
+  background: transparent;
+}
+.rail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 2px 14px;
+}
+.rail-header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rail-header span {
+  color: var(--ty-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.rail-header small {
+  color: var(--ty-muted-light);
+  font-size: 9px;
+}
+.new-chat-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--ty-ink);
+  font-size: 15px;
+  border: 1px solid var(--ty-line-strong);
+  border-radius: 50%;
+  background: transparent;
+  place-items: center;
+  cursor: pointer;
+  transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease, transform 0.25s ease;
+}
+.new-chat-button:hover:not(:disabled) {
+  color: var(--ty-surface);
+  border-color: var(--ty-ink);
+  background: var(--ty-ink);
+  transform: rotate(90deg);
+}
+.new-chat-button:disabled { opacity: 0.35; cursor: not-allowed; }
+.conversation-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+.conversation-item {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 8px;
+  text-align: left;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+.conversation-item:hover:not(:disabled) { background: rgba(255, 255, 255, 0.6); }
+.conversation-item.active {
+  background: var(--ty-surface);
+  box-shadow: inset 2px 0 0 var(--ty-ink);
+}
+.conversation-item:disabled { cursor: wait; opacity: 0.56; }
+.conversation-number {
+  align-self: start;
+  padding-top: 2px;
+  color: var(--ty-muted-light);
+  font-family: var(--ty-font-serif);
+  font-size: 9px;
+  font-style: italic;
+}
+.conversation-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.conversation-copy strong {
+  overflow: hidden;
+  color: var(--ty-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversation-copy small {
+  color: var(--ty-muted-light);
+  font-size: 9px;
+}
+.conversation-arrow {
+  color: var(--ty-muted-light);
+  font-size: 13px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.conversation-item:hover .conversation-arrow,
+.conversation-item.active .conversation-arrow {
+  opacity: 1;
+  transform: translateX(0);
+}
+.context-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 2px 0;
+  border-top: 1px solid var(--ty-line);
+}
+.context-note > div { display: flex; flex-direction: column; gap: 2px; }
+.context-note span { color: var(--ty-muted-light); font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; }
+.context-note strong { color: var(--ty-ink); font-size: 10px; font-weight: 600; }
+.context-note button { padding: 0 3px; color: var(--ty-muted); font-size: 16px; border: 0; background: transparent; cursor: pointer; }
+.rail-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 16px;
+  padding: 12px 2px 0;
+  border-top: 1px solid var(--ty-line);
+}
+.rail-footer span { color: var(--ty-muted); font-size: 9px; font-weight: 600; }
+.rail-footer small { color: var(--ty-muted-light); font-size: 8px; }
+.conversation-stage {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 18px 55px rgba(23, 22, 19, 0.045);
+}
+.stage-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 22px;
+  min-height: 52px;
+  padding: 9px 22px;
+  border-bottom: 0;
+}
+.stage-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.stage-title span {
+  color: var(--ty-muted-light);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.stage-title strong {
+  overflow: hidden;
+  color: var(--ty-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ty-muted);
+  font-size: 9px;
+}
+.stage-progress i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ty-muted-light);
+}
+.stage-progress i.active { background: var(--ty-ink); animation: status-pulse 1.4s ease-in-out infinite; }
+.stop-button {
+  padding: 3px 0;
+  color: var(--ty-muted);
+  font-size: 10px;
+  font-weight: 600;
+  border: 0;
+  border-bottom: 1px solid var(--ty-line-strong);
+  background: transparent;
+  cursor: pointer;
+}
+.stop-button:hover { color: var(--ty-ink); border-color: var(--ty-ink); }
+
+.message-thread {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  padding: 30px clamp(24px, 4vw, 62px) 26px;
+}
+.message-thread::-webkit-scrollbar,
+.conversation-list::-webkit-scrollbar { width: 5px; }
+.message-thread::-webkit-scrollbar-thumb,
+.conversation-list::-webkit-scrollbar-thumb { border-radius: 8px; background: rgba(17, 17, 15, 0.12); }
+
+.thread-empty {
+  display: flex;
+  max-width: 880px;
+  min-height: 100%;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 20px 0 40px;
+  animation: empty-in 0.9s cubic-bezier(0.2, 0.68, 0.2, 1) 0.42s both;
+}
+.empty-mark {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 22px;
+}
+.empty-orbit {
+  position: absolute;
+  inset: 8px;
+  border: 1px solid var(--ty-line-strong);
+  border-radius: 50%;
+  animation: orbit-drift 14s linear infinite;
+}
+.empty-cross::before,
+.empty-cross::after {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--ty-line);
+  content: '';
+}
+.empty-cross::after { transform: rotate(90deg); }
+.empty-word {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--ty-muted);
+  font-family: var(--ty-font-serif);
+  font-size: 18px;
+  font-style: italic;
+  letter-spacing: -0.06em;
+  transform: translate(-50%, -50%);
+}
+.empty-copy { max-width: 640px; }
+.empty-copy h2 {
+  margin: 13px 0 0;
+  color: var(--ty-ink);
+  font-size: clamp(23px, 2.6vw, 31px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+.agent-page.is-zh .empty-copy h2 { letter-spacing: -0.025em; line-height: 1.3; }
+.empty-copy p {
+  max-width: 540px;
+  margin: 12px 0 0;
+  color: var(--ty-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+.starter-list {
+  display: grid;
+  gap: 0;
+  max-width: 760px;
+  margin-top: 28px;
+  border-top: 1px solid var(--ty-line-strong);
+}
+.starter-list button {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 15px 2px;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--ty-line);
+  background: transparent;
+  cursor: pointer;
+  transition: padding 0.3s ease, background 0.3s ease;
+}
+.starter-list button:hover:not(:disabled) { padding-right: 8px; padding-left: 8px; background: rgba(255, 255, 255, 0.5); }
+.starter-list button:disabled { opacity: 0.42; cursor: wait; }
+.starter-list button > span { color: var(--ty-muted-light); font-family: var(--ty-font-serif); font-size: 10px; font-style: italic; }
+.starter-list button > strong { color: var(--ty-ink-soft); font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.starter-list button > b { color: var(--ty-muted); font-size: 17px; font-weight: 400; transition: transform 0.25s ease; }
+.starter-list button:hover > b { transform: translate(3px, -3px); }
+
+.message-row {
+  max-width: 960px;
+  margin: 0 auto 34px;
+  animation: message-in 0.55s cubic-bezier(0.2, 0.68, 0.2, 1) both;
+}
+.message-row.user {
+  width: min(64%, 620px);
+  margin-right: 0;
+  margin-left: auto;
+}
+.message-label {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-bottom: 7px;
+  color: var(--ty-muted-light);
+  font-size: 9px;
+}
+.message-label span { color: var(--ty-muted); font-weight: 600; }
+.user-message {
+  padding: 12px 16px;
+  color: var(--ty-ink);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 17px 17px 5px 17px;
+  background: #ebe8e1;
+}
+.assistant-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 13px;
+}
+.assistant-mark {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  color: var(--ty-surface);
+  font-family: var(--ty-font-serif);
+  font-size: 8px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+  border-radius: 50%;
+  background: var(--ty-ink);
+  place-items: center;
+}
+.assistant-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.assistant-heading strong { color: var(--ty-ink); font-size: 11px; font-weight: 600; }
+.assistant-heading small { color: var(--ty-muted-light); font-size: 8px; }
+.typing-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--ty-muted-light);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+.typing-state i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ty-muted);
+  animation: typing-bounce 1.1s ease-in-out infinite;
+}
+.typing-state i:nth-child(2) { animation-delay: 0.12s; }
+.typing-state i:nth-child(3) { animation-delay: 0.24s; }
+.assistant-text {
+  max-width: 860px;
+  margin: 0;
+  color: var(--ty-ink-soft);
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-text.streaming { min-height: 24px; }
+.type-caret {
+  display: inline-block;
+  width: 1px;
+  height: 1.05em;
+  margin-left: 2px;
+  background: var(--ty-ink);
+  vertical-align: -0.12em;
+  animation: caret-blink 0.75s step-end infinite;
+}
+.thinking-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ty-muted);
+  font-size: 11px;
+}
+.thinking-symbol {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.thinking-symbol i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ty-muted);
+  animation: typing-bounce 1.1s ease-in-out infinite;
+}
+.thinking-symbol i:nth-child(2) { animation-delay: 0.12s; }
+.thinking-symbol i:nth-child(3) { animation-delay: 0.24s; }
+.tool-trace {
+  max-width: 760px;
+  margin: 4px 0 15px;
+  padding-left: 2px;
+  border-left: 0;
+}
+.tool-trace summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 100%;
+  padding: 1px 0;
+  color: var(--ty-muted);
+  font-size: 9px;
+  list-style: none;
+  cursor: pointer;
+}
+.tool-trace summary::-webkit-details-marker { display: none; }
+.tool-trace-mark {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ty-muted-light);
+}
+.tool-trace-toggle { font-size: 12px; transition: transform 0.25s ease; }
+.tool-trace[open] .tool-trace-toggle { transform: rotate(180deg); }
+.tool-trace-list {
+  display: grid;
+  gap: 7px;
+  padding: 10px 0 2px;
+}
+.tool-event {
+  display: grid;
+  grid-template-columns: 22px 14px minmax(0, 1fr);
+  align-items: start;
+  gap: 7px;
+}
+.tool-index { color: var(--ty-muted-light); font-family: var(--ty-font-serif); font-size: 8px; font-style: italic; }
+.tool-state { padding-top: 1px; color: var(--ty-muted); font-size: 10px; }
+.tool-event.success .tool-state { color: var(--ty-success); }
+.tool-event.failed .tool-state { color: var(--ty-danger); }
+.tool-event strong { display: block; color: var(--ty-ink-soft); font-size: 9px; font-weight: 600; }
+.tool-event small { display: block; margin-top: 1px; color: var(--ty-muted); font-size: 8px; line-height: 1.5; }
+.assistant-error {
+  max-width: 800px;
+  padding-left: 2px;
+  border-left: 0;
+}
+.assistant-error p { margin: 0; color: var(--ty-danger); font-size: 12px; line-height: 1.75; }
+.assistant-error button {
+  margin-top: 9px;
+  padding: 0 0 2px;
+  color: var(--ty-danger);
+  font-size: 9px;
+  border: 0;
+  border-bottom: 1px solid rgba(127, 63, 56, 0.3);
+  background: transparent;
+  cursor: pointer;
+}
+
+.candidate-section {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--ty-line);
+}
+.candidate-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 13px;
+}
+.candidate-heading span { color: var(--ty-muted); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
+.candidate-heading strong { color: var(--ty-ink); font-size: 11px; font-weight: 600; }
+.candidate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 14px;
+}
+.candidate-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  animation: candidate-in 0.65s cubic-bezier(0.2, 0.68, 0.2, 1) both;
+}
+.candidate-card:nth-child(2) { animation-delay: 0.06s; }
+.candidate-card:nth-child(3) { animation-delay: 0.12s; }
+.candidate-card:nth-child(4) { animation-delay: 0.18s; }
+.candidate-card:nth-child(5) { animation-delay: 0.24s; }
+.candidate-card:nth-child(6) { animation-delay: 0.3s; }
+.candidate-card:nth-child(7) { animation-delay: 0.36s; }
+.candidate-card:nth-child(8) { animation-delay: 0.42s; }
+.candidate-card:nth-child(9) { animation-delay: 0.48s; }
+.candidate-card:nth-child(10) { animation-delay: 0.54s; }
+.candidate-card:nth-child(11) { animation-delay: 0.6s; }
+.candidate-card:nth-child(12) { animation-delay: 0.66s; }
+.candidate-card:disabled { cursor: wait; }
+.candidate-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: var(--ty-paper-deep);
+}
+.candidate-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(0.25);
+  transition: transform 0.65s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.4s ease;
+}
+.candidate-card:hover .candidate-media img,
+.candidate-card.selected .candidate-media img { transform: scale(1.025); filter: grayscale(0); }
+.candidate-card.selected .candidate-media {
+  outline: 2px solid var(--ty-ink);
+  outline-offset: 2px;
+}
+.candidate-rank {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  padding: 3px 5px;
+  color: var(--ty-surface);
+  font-family: var(--ty-font-serif);
+  font-size: 8px;
+  font-style: italic;
+  background: rgba(17, 17, 15, 0.48);
+}
+.candidate-check {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  color: var(--ty-ink);
+  font-size: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  place-items: center;
+}
+.candidate-open {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  color: white;
+  font-size: 15px;
+  opacity: 0;
+  transform: translate(-4px, 4px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.candidate-card:hover .candidate-open { opacity: 1; transform: translate(0, 0); }
+.candidate-caption {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 9px;
+}
+.candidate-caption strong {
+  overflow: hidden;
+  color: var(--ty-ink);
+  font-size: 11px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.candidate-caption small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ty-muted);
+  font-size: 9px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.candidate-footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+  color: var(--ty-muted-light);
+  font-size: 8px;
+}
+.candidate-footer span:last-child { margin-left: auto; color: var(--ty-muted); font-weight: 600; }
+.candidate-card.selected .candidate-footer span:last-child { color: var(--ty-ink); }
+
+.inline-error {
+  max-width: 900px;
+  margin: 8px auto 18px;
+  padding-left: 14px;
+  color: var(--ty-danger);
+  font-size: 11px;
+  border-left: 1px solid rgba(127, 63, 56, 0.35);
+}
+.confirmation-note {
+  max-width: 820px;
+  margin: 22px auto;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #f2eee6;
+}
+.confirmation-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ty-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.confirmation-note > strong { display: block; margin-top: 10px; color: var(--ty-ink); font-size: 13px; font-weight: 600; }
+.confirmation-note > p { margin: 5px 0 0; color: var(--ty-muted); font-size: 11px; line-height: 1.7; }
+.confirmation-actions { display: flex; justify-content: flex-end; gap: 14px; margin-top: 14px; }
+.confirmation-actions button {
+  padding: 7px 11px;
+  color: var(--ty-muted);
+  font-size: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.confirmation-actions .confirm-button { color: var(--ty-surface); background: var(--ty-ink); }
+.confirmation-actions button:disabled { opacity: 0.4; cursor: wait; }
+.followup-nav {
+  display: flex;
+  max-width: 900px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 16px;
+  margin: 18px auto 0;
+  padding-top: 13px;
+  border-top: 1px solid var(--ty-line);
+}
+.followup-nav > span { color: var(--ty-muted-light); font-size: 8px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.followup-nav button {
+  padding: 0;
+  color: var(--ty-muted);
+  font-size: 10px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+.followup-nav button::before { margin-right: 5px; color: var(--ty-muted-light); content: '·'; }
+.followup-nav button:hover { color: var(--ty-ink); }
+.composer-area {
+  flex: 0 0 auto;
+  padding: 12px clamp(22px, 4vw, 62px) 16px;
+  background: linear-gradient(180deg, rgba(247, 246, 242, 0) 0%, rgba(247, 246, 242, 0.88) 36%, rgba(247, 246, 242, 0.98) 100%);
+}
+.attachment-list { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 7px; }
+.attachment-list > div {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  color: var(--ty-muted);
+  font-size: 9px;
+  border-radius: 10px;
+  background: var(--ty-surface);
+}
+.attachment-list button { padding: 0 2px; color: var(--ty-muted); border: 0; background: transparent; cursor: pointer; }
+.composer-shell {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 13px 15px 9px;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: rgba(235, 232, 225, 0.82);
+  box-shadow: none;
+  transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.composer-shell:focus-within {
+  border-color: rgba(17, 17, 15, 0.08);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 16px 42px rgba(23, 22, 19, 0.06);
+}
+.composer-shell :deep(.ant-input) {
+  padding: 0;
+  color: var(--ty-ink);
+  font-size: 13px;
+  line-height: 1.75;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+}
+.composer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 9px;
+}
+.composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ty-muted-light);
+  font-size: 9px;
+}
+.attach-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  color: var(--ty-muted);
+  font-size: 9px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.attach-button:hover:not(:disabled) { color: var(--ty-ink); }
+.attach-button:disabled { opacity: 0.35; cursor: not-allowed; }
+.send-button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: var(--ty-surface);
+  font-size: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ty-ink);
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.send-button:hover:not(:disabled) { transform: scale(1.06); }
+.send-button:disabled { opacity: 0.24; cursor: not-allowed; }
+.composer-note {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  max-width: 980px;
+  margin: 8px auto 0;
+  padding: 0 7px;
+  color: var(--ty-muted-light);
+  font-size: 8px;
+}
+.hidden-file { display: none; }
+
+@keyframes trace-draw {
+  to { stroke-dashoffset: 0; opacity: 0.15; }
+}
+@keyframes wash-in {
+  from { opacity: 0; transform: scale(1.08) rotate(0deg); }
+  to { opacity: 0.11; transform: scale(1) rotate(var(--wash-rotate, 0deg)); }
+}
+@keyframes point-in {
+  from { opacity: 0; transform: scale(0); }
+  to { transform: scale(1); }
+}
+@keyframes intro-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes workspace-in {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes empty-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes message-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes candidate-in {
+  from { opacity: 0; transform: translateY(10px); clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; transform: translateY(0); clip-path: inset(0); }
+}
+@keyframes status-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+@keyframes typing-bounce {
+  0%, 60%, 100% { opacity: 0.28; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-2px); }
+}
+@keyframes caret-blink { 50% { opacity: 0; } }
+@keyframes orbit-drift { to { transform: rotate(360deg); } }
+
+@media (max-width: 1050px) {
+  .agent-workspace { grid-template-columns: 218px minmax(0, 1fr); }
+  .message-thread { padding-inline: 28px; }
+  .composer-area { padding-inline: 28px; }
+}
+@media (max-width: 780px) {
+  .agent-page { padding-top: calc(var(--ty-header-height) + 8px); }
+  .agent-intro { grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-bottom: 12px; }
+  .intro-status { display: none; }
+  .intro-copy h1 { font-size: clamp(25px, 6.8vw, 30px); }
+  .intro-copy p { font-size: 11px; }
+  .agent-workspace { grid-template-columns: 1fr; min-height: 0; }
+  .conversation-rail { display: none; }
+  .stage-bar { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 16px; }
+  .stage-progress { display: none; }
+  .message-thread { padding: 20px 16px 16px; }
+  .composer-area { padding: 8px 16px 10px; }
+  .candidate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .message-row.user { width: 84%; }
+}
+@media (max-width: 520px) {
+  .agent-page { min-height: 100dvh; padding-bottom: 6px; }
+  .agent-intro { grid-template-columns: 1fr; gap: 6px; padding-bottom: 9px; }
+  .intro-monogram { display: none; }
+  .intro-copy h1 { font-size: 25px; }
+  .intro-copy p { max-width: none; font-size: 11px; line-height: 1.55; }
+  .candidate-grid { grid-template-columns: 1fr; }
+  .message-row.user { width: 92%; }
+  .thread-empty { padding-top: 2px; padding-bottom: 24px; }
+  .empty-mark { width: 62px; height: 62px; margin-bottom: 10px; }
+  .empty-copy h2 { font-size: 24px; }
+  .starter-list { margin-top: 18px; }
+  .composer-note { flex-direction: column; gap: 3px; }
+  .confirmation-note { padding: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient-path,
+  .ambient-wash,
+  .ambient-point,
+  .intro-copy,
+  .intro-status,
+  .agent-workspace,
+  .thread-empty,
+  .message-row,
+  .candidate-card,
+  .status-dot.busy,
+  .typing-state i,
+  .thinking-symbol i,
+  .type-caret,
+  .empty-orbit {
+    animation: none !important;
+  }
+  .ambient-path { stroke-dashoffset: 0; opacity: 0.1; }
+  .ambient-wash { opacity: 0.08; }
+  .ambient-point { opacity: 0.2; }
+}
 </style>

@@ -116,6 +116,8 @@ public class TuyunProperties {
         private String apiKey;
         private String model = "text-embedding-v4";
         private int dimensions = 1536;
+        private String localAssetRoot = "../tuyun-think-tank-web/public";
+        private String publicAssetBaseUrl;
     }
 
 
@@ -154,6 +156,8 @@ public class TuyunProperties {
         private String apiKey;
         private String model = "qwen3-vl-embedding";
         private int dimensions = 1536;
+        private String localAssetRoot = "../tuyun-think-tank-web/public";
+        private String publicAssetBaseUrl;
     }
 
     @Data

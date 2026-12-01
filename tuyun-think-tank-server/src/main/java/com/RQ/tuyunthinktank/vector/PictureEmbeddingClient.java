@@ -19,6 +19,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Locale;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -60,7 +64,7 @@ public class PictureEmbeddingClient {
         if (StrUtil.isBlank(picture.getUrl())) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "图片地址不能为空");
         }
-        List<Double> embedding = embedMultimodalContent("image", picture.getUrl());
+        List<Double> embedding = embedMultimodalContent("image", resolvePictureInput(picture.getUrl()));
         PictureEmbeddingResult result = new PictureEmbeddingResult();
         result.setEmbedding(embedding);
         result.setSourceHash(sourceHash(picture));
@@ -137,6 +141,43 @@ public class PictureEmbeddingClient {
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "图片内容哈希计算失败");
         }
+    }
+
+    private String resolvePictureInput(String url) {
+        if (StrUtil.isBlank(url)) throw new BusinessException(ErrorCode.OPERATION_ERROR, "图片地址不能为空");
+        String normalized = url.trim();
+        if (normalized.startsWith("http://") || normalized.startsWith("https://") || normalized.startsWith("data:")) {
+            return normalized;
+        }
+        TuyunProperties.MultimodalEmbedding config = tuyunProperties.getAi().getMultimodalEmbedding();
+        String localDataUrl = loadLocalAssetAsDataUrl(normalized, config);
+        if (localDataUrl != null) return localDataUrl;
+        if (StrUtil.isNotBlank(config.getPublicAssetBaseUrl())) {
+            return StrUtil.removeSuffix(config.getPublicAssetBaseUrl().trim(), "/")
+                    + (normalized.startsWith("/") ? normalized : "/" + normalized);
+        }
+        throw new BusinessException(ErrorCode.OPERATION_ERROR, "相对图片地址无法转为模型可读取的公开地址");
+    }
+
+    private String loadLocalAssetAsDataUrl(String url, TuyunProperties.MultimodalEmbedding config) {
+        if (config == null || StrUtil.isBlank(config.getLocalAssetRoot()) || !url.startsWith("/")) return null;
+        try {
+            Path root = Paths.get(config.getLocalAssetRoot()).toAbsolutePath().normalize();
+            Path file = root.resolve(url.substring(1).split("\\?")[0]).normalize();
+            if (!file.startsWith(root) || !Files.isRegularFile(file)) return null;
+            return "data:" + imageMimeType(url) + ";base64,"
+                    + Base64.getEncoder().encodeToString(Files.readAllBytes(file));
+        } catch (Exception e) {
+            log.warn("读取本地图片用于多模态向量失败，url={}，error={}", url, e.getMessage());
+            return null;
+        }
+    }
+
+    private String imageMimeType(String url) {
+        String lower = url.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        return "image/jpeg";
     }
 
     private List<Double> embedMultimodalContent(String modality, String value) {

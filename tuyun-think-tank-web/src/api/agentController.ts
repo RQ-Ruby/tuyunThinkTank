@@ -54,7 +54,7 @@ export const startAgentTurn = (chatId: number, body: {
   message: string
   clientRequestId: string
   contextSpaceId?: number
-  pictureId?: number
+  pictureId?: string | number
   attachmentIds?: string[]
 }) => request(`/api/agent/chat/${chatId}/turn`, { method: 'POST', data: body })
 

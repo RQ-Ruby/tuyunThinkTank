@@ -29,5 +29,5 @@ const displayAside = computed(() => localeStore.entity(props.aside))
 </script>
 
 <style scoped>
-.ty-page-header{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,390px);align-items:end;gap:32px;padding-bottom:clamp(22px,3vw,34px);border-bottom:1px solid var(--ty-line-strong)}.ty-title{margin-top:12px}.description{max-width:720px;margin:14px 0 0;color:var(--ty-muted);font-size:13px;line-height:1.75}.aside{justify-self:end;color:var(--ty-muted);font-size:12px;line-height:1.7}.aside:empty{display:none}@media(max-width:900px){.ty-page-header{grid-template-columns:1fr;gap:16px;padding-bottom:20px}.aside{justify-self:start}}
+.ty-page-header{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,390px);align-items:end;gap:32px;padding-bottom:clamp(22px,3vw,34px)}.ty-title{margin-top:12px}.description{max-width:720px;margin:14px 0 0;color:var(--ty-muted);font-size:13px;line-height:1.75}.aside{justify-self:end;color:var(--ty-muted);font-size:12px;line-height:1.7}.aside:empty{display:none}@media(max-width:900px){.ty-page-header{grid-template-columns:1fr;gap:16px;padding-bottom:20px}.aside{justify-self:start}}
 </style>

@@ -22,7 +22,7 @@
       <h2>{{ mode === 'login' ? localeStore.ll('Return to your archive workspace.', '回到你的视觉工作台。') : localeStore.ll('Give every asset a working order.', '让每一份素材都有秩序。') }}</h2>
       <p class="aside-text">{{ mode === 'login' ? localeStore.ll('Search, save, collaborate and review in one clear workflow.', '检索、收藏、协作、审核与策展，都在同一个清晰的工作流里。') : localeStore.ll('Create an account to upload assets, join team spaces and use image search.', '创建账号后即可上传素材、加入团队空间，并使用图像检索能力。') }}</p>
     </div>
-    <div class="aside-foot"><span>TUYUN / VISUAL ARCHIVE STUDIO</span><span>LOCAL ENV · 2026</span></div>
+    <div class="aside-foot"><span>TUYUN / VISUAL ARCHIVE STUDIO</span><span>VISUAL ARCHIVE · 2026</span></div>
   </aside>
 </template>
 

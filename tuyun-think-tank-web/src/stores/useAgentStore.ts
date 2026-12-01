@@ -45,10 +45,12 @@ export interface AgentUiMessage {
   key: string
   role: 'user' | 'assistant' | 'system'
   content: string
+  displayContent?: string
   type?: 'text' | 'candidates' | 'error'
   candidates?: AgentCandidate[]
   toolEvents?: AgentToolEvent[]
   streaming?: boolean
+  createdAt?: string
 }
 
 interface ConfirmationState {
@@ -91,8 +93,11 @@ export const useAgentStore = defineStore('agent', () => {
   const confirmation = ref<ConfirmationState | null>(null)
   const actionPending = ref('')
   const actionError = ref('')
+  const selectionPendingId = ref<number | null>(null)
   let source: EventSource | null = null
   let lastSeq = 0
+  let typewriterTimer: number | null = null
+  let typewriterTarget: AgentUiMessage | null = null
 
   const hasMessages = computed(() => messages.value.length > 0)
 
@@ -121,6 +126,7 @@ export const useAgentStore = defineStore('agent', () => {
     const created: AgentChatVO = res.data.data
     activeChat.value = created
     chats.value = [created, ...chats.value.filter((item) => item.id !== created.id)]
+    stopTypewriter()
     messages.value = []
     followups.value = []
     confirmation.value = null
@@ -132,11 +138,14 @@ export const useAgentStore = defineStore('agent', () => {
     if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to load conversation', '加载会话失败'))
     const detail = res.data.data
     activeChat.value = detail.chat
+    stopTypewriter()
     messages.value = (detail.messages ?? []).map((item: any, index: number) => ({
       key: `history-${item.id ?? index}`,
       role: item.messageRole === 'USER' ? 'user' : 'assistant',
       content: item.content ?? '',
+      displayContent: item.content ?? '',
       type: 'text',
+      createdAt: item.createTime,
     }))
     followups.value = detail.followups?.items ?? []
     confirmation.value = null
@@ -150,23 +159,43 @@ export const useAgentStore = defineStore('agent', () => {
     } catch { }
   }
 
-  async function send(text: string, contextSpaceId?: number, pictureId?: number) {
+  function isGenericTitle(title?: string) {
+    return !title || title.includes('新的图库对话') || title.includes('New archive conversation') || title.includes('Untitled')
+  }
+
+  function friendlyError(raw?: string) {
+    const text = (raw || '').trim()
+    if (!text || /系统错误|50000|Failed to fetch|Network Error|timeout|超时/i.test(text)) return localeStore.ll('This request could not be completed. Try describing the image, space or purpose more specifically.', '这个请求暂时无法处理，请补充图片、空间或用途后重试。')
+    return text
+  }
+
+  async function send(text: string, contextSpaceId?: number, pictureId?: string | number) {
     const content = text.trim()
     if (!content || running.value) return
     if (!activeChat.value) await newChat(contextSpaceId)
     if (!activeChat.value) return
-    messages.value.push({ key: `user-${Date.now()}`, role: 'user', content, type: 'text' })
+    messages.value.push({ key: `user-${Date.now()}`, role: 'user', content, type: 'text', createdAt: new Date().toISOString() })
+    if (activeChat.value && isGenericTitle(activeChat.value.title)) {
+      const nextTitle = content.slice(0, 32)
+      activeChat.value.title = nextTitle
+      const chat = chats.value.find((item) => item.id === activeChat.value?.id)
+      if (chat) chat.title = nextTitle
+    }
     const assistant: AgentUiMessage = {
       key: `assistant-${Date.now()}`,
       role: 'assistant',
       content: '',
+      displayContent: '',
       type: 'text',
       toolEvents: [],
       streaming: true,
+      createdAt: new Date().toISOString(),
     }
     messages.value.push(assistant)
     running.value = true
     progress.value = localeStore.ll('Connecting to the archive assistant', '正在连接图库助手')
+    actionError.value = ''
+    followups.value = []
     confirmation.value = null
     try {
       const res = await startAgentTurn(activeChat.value.id, {
@@ -187,7 +216,8 @@ export const useAgentStore = defineStore('agent', () => {
       progress.value = ''
       assistant.streaming = false
       assistant.type = 'error'
-      assistant.content = e?.message || localeStore.ll('The assistant is temporarily unavailable', '助手暂时不可用')
+      assistant.content = friendlyError(e?.response?.data?.message || e?.message)
+      assistant.displayContent = assistant.content
       message.error(assistant.content)
     }
   }
@@ -209,12 +239,12 @@ export const useAgentStore = defineStore('agent', () => {
   function handleEvent(type: string, payload: any, envelope: any) {
     if (type === 'assistant.delta') {
       const assistant = currentAssistant()
-      if (assistant) { assistant.content += payload.delta ?? ''; assistant.streaming = true }
+      if (assistant) { assistant.content += payload.delta ?? ''; assistant.streaming = true; startTypewriter(assistant) }
       return
     }
     if (type === 'assistant.final') {
       const assistant = currentAssistant()
-      if (assistant) { assistant.content = payload.content ?? assistant.content; assistant.streaming = false }
+      if (assistant) { assistant.content = payload.content ?? assistant.content; assistant.streaming = true; startTypewriter(assistant) }
       return
     }
     if (type === 'tool.call.started') {
@@ -254,7 +284,8 @@ export const useAgentStore = defineStore('agent', () => {
     if (type === 'turn.completed') { finishTurn(); return }
     if (type === 'turn.failed') {
       const assistant = currentAssistant()
-      if (assistant) { assistant.streaming = false; assistant.type = 'error'; assistant.content = payload.message || localeStore.ll('This turn failed', '本轮执行失败') }
+      if (assistant) { assistant.streaming = false; assistant.type = 'error'; assistant.content = friendlyError(payload.message); assistant.displayContent = assistant.content }
+      if (assistant?.content) message.error(assistant.content)
       finishTurn(false)
       return
     }
@@ -262,24 +293,29 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function selectCandidate(candidate: AgentCandidate) {
-    if (!activeChat.value || actionPending.value) return
-    actionPending.value = 'select'
+    if (!activeChat.value || actionPending.value || selectionPendingId.value !== null) return
+    const snapshot = messages.value.flatMap((msg) => msg.candidates ?? []).map((item) => ({ item, selected: Boolean(item.selected) }))
+    const nextSelected = !candidate.selected
+    selectionPendingId.value = candidate.itemId
     actionError.value = ''
-    try {
-      const res = await selectAgentCandidate({
-        chatId: activeChat.value.id, batchId: candidate.batchId, itemId: candidate.itemId,
-        selected: !candidate.selected,
-      })
-      if (res.data.code !== 0) throw new Error(res.data.message || 'Failed to update selection')
-      candidate.selected = !candidate.selected
+    candidate.selected = nextSelected
+    if (nextSelected) {
       for (const item of messages.value.flatMap((msg) => msg.candidates ?? [])) {
         if (item !== candidate) item.selected = false
       }
+    }
+    try {
+      const res = await selectAgentCandidate({
+        chatId: activeChat.value.id, batchId: candidate.batchId, itemId: candidate.itemId,
+        selected: nextSelected,
+      })
+      if (res.data.code !== 0) throw new Error(res.data.message || 'Failed to update selection')
     } catch (error: any) {
-      actionError.value = error?.message || localeStore.ll('Failed to update selection', '选择更新失败')
+      for (const entry of snapshot) entry.item.selected = entry.selected
+      actionError.value = friendlyError(error?.response?.data?.message || error?.message)
       message.error(actionError.value)
     } finally {
-      actionPending.value = ''
+      selectionPendingId.value = null
     }
   }
 
@@ -292,7 +328,7 @@ export const useAgentStore = defineStore('agent', () => {
       if (res.data.code !== 0) throw new Error(res.data.message || 'Confirmation failed')
       confirmation.value = null
     } catch (error: any) {
-      actionError.value = error?.message || localeStore.ll('Confirmation failed', '确认失败')
+      actionError.value = friendlyError(error?.response?.data?.message || error?.message)
       message.error(actionError.value)
     } finally {
       actionPending.value = ''
@@ -307,7 +343,7 @@ export const useAgentStore = defineStore('agent', () => {
       await cancelAgentTurn(currentTurnId.value)
       finishTurn(false)
     } catch (error: any) {
-      actionError.value = error?.message || localeStore.ll('Unable to stop this turn', '无法停止本轮对话')
+      actionError.value = friendlyError(error?.response?.data?.message || error?.message)
       message.error(actionError.value)
     } finally {
       actionPending.value = ''
@@ -323,7 +359,7 @@ export const useAgentStore = defineStore('agent', () => {
       if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Attachment upload failed', '附件上传失败'))
       attachments.value.push(res.data.data)
     } catch (error: any) {
-      actionError.value = error?.message || localeStore.ll('Attachment upload failed', '附件上传失败')
+      actionError.value = friendlyError(error?.response?.data?.message || error?.message)
       throw error
     } finally {
       actionPending.value = ''
@@ -344,13 +380,42 @@ export const useAgentStore = defineStore('agent', () => {
     closeSource()
   }
   function closeSource() { if (source) { source.close(); source = null } }
+  function stopTypewriter() {
+    if (typewriterTarget) typewriterTarget.displayContent = typewriterTarget.content
+    if (typewriterTimer !== null) { window.clearTimeout(typewriterTimer); typewriterTimer = null }
+    typewriterTarget = null
+  }
+  function startTypewriter(message: AgentUiMessage) {
+    if (typewriterTarget && typewriterTarget !== message) {
+      typewriterTarget.displayContent = typewriterTarget.content
+    }
+    typewriterTarget = message
+    if (typewriterTimer !== null) return
+    const pump = () => {
+      const current = typewriterTarget
+      if (!current) { typewriterTimer = null; return }
+      const target = current.content || ''
+      const shown = current.displayContent || ''
+      if (shown.length < target.length) {
+        const remaining = target.length - shown.length
+        const step = Math.max(1, Math.min(5, Math.ceil(remaining / 5)))
+        current.displayContent = target.slice(0, shown.length + step)
+        typewriterTimer = window.setTimeout(pump, 16)
+        return
+      }
+      current.displayContent = target
+      current.streaming = false
+      typewriterTimer = null
+    }
+    typewriterTimer = window.setTimeout(pump, 12)
+  }
   function currentAssistant() { return [...messages.value].reverse().find((item) => item.role === 'assistant') }
   function parseEnvelope(raw: string) { try { return JSON.parse(raw) } catch { return null } }
   function summaryArgs(args: any) { try { return Object.keys(args || {}).map((key) => `${key}: ${String(args[key])}`).join(' · ').slice(0, 120) } catch { return localeStore.ll('Arguments submitted', '已提交参数') } }
   function makeRequestId() { return globalThis.crypto?.randomUUID?.() ?? `agent-${Date.now()}` }
 
   return {
-    isOpen, chats, activeChat, messages, followups, attachments, running, progress, confirmation, actionPending, actionError, hasMessages,
+    isOpen, chats, activeChat, messages, followups, attachments, running, progress, confirmation, actionPending, actionError, selectionPendingId, hasMessages,
     open, close, toggle, bootstrap, loadChats, newChat, openChat, send, selectCandidate, confirmAction,
     cancel, attach, removeAttachment, refreshFollowups,
   }

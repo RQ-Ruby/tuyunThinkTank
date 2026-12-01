@@ -44,6 +44,10 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class AgentReActEngine implements ReActEngine {
+    private static final String SAFE_TURN_FAILURE_MESSAGE =
+            "暂时无法处理这个请求，请补充图片、空间或用途后重试";
+    private static final String SAFE_TOOL_FAILURE_MESSAGE =
+            "暂时无法完成这项操作，请补充图片、空间或用途后重试";
 
     @Resource private AgentModelClient modelClient;
     @Resource private AgentPromptBuilder promptBuilder;
@@ -79,7 +83,7 @@ public class AgentReActEngine implements ReActEngine {
             while (modelCalls < properties.getAgent().getMaxModelCalls()
                     && steps < properties.getAgent().getMaxToolSteps()
                     && System.currentTimeMillis() < deadline) {
-                eventPublisher.publish(turn.getId(), "progress", Map.of("label", "正在理解图库需求", "phase", "MODEL"));
+                eventPublisher.publish(turn.getId(), "progress", Map.of("label", "正在查找合适的图片", "phase", "MODEL"));
                 if (isCancelled(turn.getId())) { eventPublisher.complete(turn.getId()); return; }
                 ModelResponse response = modelClient.complete(messages, tools);
                 modelCalls++;
@@ -127,7 +131,7 @@ public class AgentReActEngine implements ReActEngine {
             fail(context, "TURN_BUDGET_EXHAUSTED", "本轮工具或模型调用次数已达上限，请缩小范围后重试");
         } catch (Exception e) {
             log.warn("Agent 轮次执行失败，turnId={}", turn.getId(), e);
-            fail(context, "TURN_FAILED", e.getMessage() == null ? "Agent 执行失败" : e.getMessage());
+            fail(context, "TURN_FAILED", SAFE_TURN_FAILURE_MESSAGE);
         }
     }
 
@@ -181,7 +185,7 @@ public class AgentReActEngine implements ReActEngine {
             row.setStatus("FAILED");
         } catch (Exception e) {
             log.warn("Agent 工具执行失败，tool={}", name, e);
-            result = ToolResult.failed("工具执行失败：" + (e.getMessage() == null ? "未知错误" : e.getMessage()), "TOOL_ERROR", true);
+            result = ToolResult.failed(SAFE_TOOL_FAILURE_MESSAGE, "TOOL_ERROR", true);
             row.setStatus("FAILED");
         }
         row.setResultJson(toJson(result)); row.setSummary(trim(result.getMessage(), 512));

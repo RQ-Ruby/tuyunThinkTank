@@ -57,24 +57,117 @@
       </aside>
     </section>
 
-    <section v-if="relatedRecommendations.length" class="asset-related ty-container">
-      <div class="related-head"><div><span class="ty-kicker">Graph recommendation</span><h2>{{ localeStore.ll('Related Themes', '同主题作品') }}</h2></div><button :disabled="relatedLoading" @click="loadRecommendations">{{ relatedLoading ? localeStore.ll('Refreshing…', '刷新中…') : localeStore.ll('Refresh', '刷新') }} ↗</button></div>
-      <div class="related-grid">
-        <button v-for="item in relatedRecommendations" :key="item.picture?.id" class="related-card" :aria-label="localeStore.entity(item.picture?.name) || localeStore.ll('Open related asset', '查看相关素材')" @click="openRecommendation(item)">
-          <img :src="item.picture?.thumbnailUrl || item.picture?.url" alt="" />
-          <strong>{{ localeStore.entity(item.picture?.name) }}</strong><span>{{ getRecommendationReason(item) }}</span>
-        </button>
-      </div>
-    </section>
+    <section class="asset-discovery ty-container">
+      <header class="discovery-heading">
+        <span class="ty-kicker">{{ localeStore.ll('Explore further', '继续浏览') }}</span>
+        <h2>{{ localeStore.ll('Related works', '相关作品') }}</h2>
+      </header>
 
-    <section v-if="similarPictures.length" class="asset-related ty-container">
-      <div class="related-head"><div><span class="ty-kicker">Pixel similarity</span><h2>{{ localeStore.ll('Similar Images', '画面相似') }}</h2></div><button :disabled="similarLoading" @click="loadSimilarPictures">{{ similarLoading ? localeStore.ll('Refreshing…', '刷新中…') : localeStore.ll('Refresh', '刷新') }} ↗</button></div>
-      <div class="related-grid">
-        <button v-for="item in similarPictures" :key="item.picture?.id" class="related-card" :aria-label="localeStore.entity(item.picture?.name) || localeStore.ll('Open similar asset', '查看相似素材')" @click="openSimilarPicture(item)">
-          <img :src="item.picture?.thumbnailUrl || item.picture?.url" alt="" />
-          <strong>{{ localeStore.entity(item.picture?.name) }}</strong><span>{{ getMatchReason(item) }}</span>
-        </button>
-      </div>
+      <section class="discovery-route" aria-labelledby="visual-match-title">
+        <header class="route-head">
+          <span class="route-number" aria-hidden="true">01</span>
+          <div class="route-intro">
+            <div class="route-title-line">
+              <h3 id="visual-match-title">{{ localeStore.ll('Visual matches', '画面相似') }}</h3>
+              <span>{{ localeStore.ll('Composition · colour · mood', '构图 · 配色 · 氛围') }}</span>
+            </div>
+            <p>{{ localeStore.ll('Works with a close composition, palette and overall visual character.', '从构图、配色和整体画面感出发，为你挑选表现接近的作品。') }}</p>
+          </div>
+          <button class="route-refresh" type="button" :disabled="similarLoading" @click="loadSimilarPictures">
+            {{ similarLoading ? localeStore.ll('Loading…', '加载中…') : localeStore.ll('Refresh', '刷新') }}
+            <span aria-hidden="true">↻</span>
+          </button>
+        </header>
+
+        <div v-if="similarLoading" class="related-grid" aria-busy="true" :aria-label="localeStore.ll('Loading visual matches', '正在加载画面相似作品')">
+          <div v-for="index in 4" :key="index" class="related-skeleton" aria-hidden="true">
+            <span class="skeleton-media"></span>
+            <span class="skeleton-line skeleton-line--short"></span>
+            <span class="skeleton-line"></span>
+          </div>
+        </div>
+        <div v-else-if="similarLoadError" class="route-empty" role="status">
+          <span class="empty-mark" aria-hidden="true">!</span>
+          <div>
+            <strong>{{ localeStore.ll('Visual matches could not be loaded.', '画面相似作品暂时没有加载出来。') }}</strong>
+            <p>{{ localeStore.ll('Please try again. Your saved items and image details are unaffected.', '请重新加载。收藏和作品信息不会受到影响。') }}</p>
+          </div>
+          <button class="empty-action" type="button" @click="loadSimilarPictures">{{ localeStore.ll('Try again', '重新加载') }} →</button>
+        </div>
+        <div v-else-if="!similarPictures.length" class="route-empty" role="status">
+          <span class="empty-mark" aria-hidden="true">01</span>
+          <div>
+            <strong>{{ localeStore.ll('No close visual matches yet.', '暂时没有画面足够接近的作品。') }}</strong>
+            <p>{{ localeStore.ll('Refresh later as more work is added to the collection.', '图库持续更新后，可以再回来看看。') }}</p>
+          </div>
+        </div>
+        <div v-else class="related-grid">
+          <button v-for="item in similarPictures" :key="item.picture?.id" type="button" class="related-card" :aria-label="localeStore.entity(item.picture?.name) || localeStore.ll('View similar work', '查看相似作品')" @click="openSimilarPicture(item)">
+            <span class="related-media">
+              <img :src="item.picture?.thumbnailUrl || item.picture?.url" :alt="localeStore.entity(item.picture?.name) || ''" loading="lazy" />
+              <span class="related-open">{{ localeStore.ll('View work', '查看作品') }} <span aria-hidden="true">↗</span></span>
+            </span>
+            <span class="related-copy">
+              <span class="related-meta">{{ getCardMeta(item.picture) }}</span>
+              <strong>{{ localeStore.entity(item.picture?.name) || localeStore.ll('Untitled work', '未命名作品') }}</strong>
+              <span class="related-reason">{{ getMatchReason(item) }}</span>
+            </span>
+          </button>
+        </div>
+      </section>
+
+      <section class="discovery-route" aria-labelledby="theme-match-title">
+        <header class="route-head">
+          <span class="route-number" aria-hidden="true">02</span>
+          <div class="route-intro">
+            <div class="route-title-line">
+              <h3 id="theme-match-title">{{ localeStore.ll('Related themes', '主题相关') }}</h3>
+              <span>{{ localeStore.ll('Shared subject tags', '相同主题标签') }}</span>
+            </div>
+            <p>{{ localeStore.ll('Works connected by the same subject tags, suitable for one brief or collection.', '按相同的主题标签，找到适合放进同一项目或系列的作品。') }}</p>
+          </div>
+          <button class="route-refresh" type="button" :disabled="relatedLoading" @click="loadRecommendations">
+            {{ relatedLoading ? localeStore.ll('Loading…', '加载中…') : localeStore.ll('Refresh', '刷新') }}
+            <span aria-hidden="true">↻</span>
+          </button>
+        </header>
+
+        <div v-if="relatedLoading" class="related-grid" aria-busy="true" :aria-label="localeStore.ll('Loading related themes', '正在加载主题相关作品')">
+          <div v-for="index in 4" :key="index" class="related-skeleton" aria-hidden="true">
+            <span class="skeleton-media"></span>
+            <span class="skeleton-line skeleton-line--short"></span>
+            <span class="skeleton-line"></span>
+          </div>
+        </div>
+        <div v-else-if="relatedLoadError" class="route-empty" role="status">
+          <span class="empty-mark" aria-hidden="true">!</span>
+          <div>
+            <strong>{{ localeStore.ll('Related themes could not be loaded.', '主题相关作品暂时没有加载出来。') }}</strong>
+            <p>{{ localeStore.ll('Please try again. Your saved items and image details are unaffected.', '请重新加载。收藏和作品信息不会受到影响。') }}</p>
+          </div>
+          <button class="empty-action" type="button" @click="loadRecommendations">{{ localeStore.ll('Try again', '重新加载') }} →</button>
+        </div>
+        <div v-else-if="!relatedRecommendations.length" class="route-empty" role="status">
+          <span class="empty-mark" aria-hidden="true">02</span>
+          <div>
+            <strong>{{ localeStore.ll('No works share these theme tags yet.', '暂时没有具有相同主题标签的作品。') }}</strong>
+            <p>{{ localeStore.ll('Try another work or refresh later.', '可以浏览其他作品，或在图库更新后再来看看。') }}</p>
+          </div>
+        </div>
+        <div v-else class="related-grid">
+          <button v-for="item in relatedRecommendations" :key="item.picture?.id" type="button" class="related-card" :aria-label="localeStore.entity(item.picture?.name) || localeStore.ll('View related work', '查看主题相关作品')" @click="openRecommendation(item)">
+            <span class="related-media">
+              <img :src="item.picture?.thumbnailUrl || item.picture?.url" :alt="localeStore.entity(item.picture?.name) || ''" loading="lazy" />
+              <span class="related-open">{{ localeStore.ll('View work', '查看作品') }} <span aria-hidden="true">↗</span></span>
+            </span>
+            <span class="related-copy">
+              <span class="related-meta">{{ getCardMeta(item.picture) }}</span>
+              <strong>{{ localeStore.entity(item.picture?.name) || localeStore.ll('Untitled work', '未命名作品') }}</strong>
+              <span class="related-reason">{{ getRecommendationReason(item) }}</span>
+            </span>
+          </button>
+        </div>
+      </section>
     </section>
 
     <ShareModal ref="shareModalRef" :link="shareLink" />
@@ -108,6 +201,8 @@ const favoriteLoading = ref(false)
 const deleteLoading = ref(false)
 const relatedLoading = ref(false)
 const similarLoading = ref(false)
+const relatedLoadError = ref(false)
+const similarLoadError = ref(false)
 const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
 const authorInitial = computed(() => {
   const value = picture.value.user?.userName || picture.value.user?.userAccount || 'T'
@@ -202,11 +297,15 @@ const normalizeSimilar = (payload: any): API.PictureMatchVO[] => {
 const loadRecommendations = async () => {
   if (!picture.value.id || relatedLoading.value) return
   relatedLoading.value = true
+  relatedLoadError.value = false
   try {
     const res = await getGraphRecommendationsUsingGet({ pictureId: picture.value.id, limit: 4 })
-    relatedRecommendations.value = res.data.code === 0 ? res.data.data?.records ?? [] : []
+    const records = res.data.code === 0 ? res.data.data?.records ?? [] : []
+    relatedRecommendations.value = records.filter((item) => (item.sharedTags ?? []).some((tag) => String(tag).trim()))
+    relatedLoadError.value = res.data.code !== 0
   } catch {
     relatedRecommendations.value = []
+    relatedLoadError.value = true
   } finally {
     relatedLoading.value = false
   }
@@ -214,26 +313,35 @@ const loadRecommendations = async () => {
 const loadSimilarPictures = async () => {
   if (!picture.value.id || similarLoading.value) return
   similarLoading.value = true
+  similarLoadError.value = false
   try {
-    const res = await searchSimilarByIdUsingPost({ pictureId: picture.value.id, limit: 4 })
+    const res = await searchSimilarByIdUsingPost({ pictureId: picture.value.id, current: 1, pageSize: 4 })
     similarPictures.value = res.data.code === 0 ? normalizeSimilar(res.data.data) : []
+    similarLoadError.value = res.data.code !== 0
   } catch {
     similarPictures.value = []
+    similarLoadError.value = true
   } finally {
     similarLoading.value = false
   }
 }
 const getRecommendationReason = (item: API.GraphPictureMatchVO) => {
-  const tags = item.sharedTags ?? []
-  const categories = item.sharedCategories ?? []
-  const tagText = tags.length ? localeStore.ll('Shared tags: ', '共同标签：') + tags.map((tag) => localeStore.entity(tag)).join(localeStore.ll(', ', '、')) : ''
-  const categoryText = categories.length ? localeStore.ll('Shared category: ', '共同分类：') + categories.map((category) => localeStore.entity(category)).join(localeStore.ll(', ', '、')) : ''
-  return localeStore.entity(item.reason) || [tagText, categoryText].filter(Boolean).join(' · ') || localeStore.ll('Related theme', '主题相关')
+  const tags = (item.sharedTags ?? []).map((tag) => localeStore.entity(tag)).filter(Boolean).slice(0, 3)
+  return tags.length ? localeStore.ll('Shared themes: ', '共同主题：') + tags.join(localeStore.ll(', ', '、')) : ''
+}
+const getCardMeta = (asset?: API.PictureVO) => {
+  const category = localeStore.entity(asset?.category)
+  const format = asset?.picFormat?.toUpperCase()
+  return [category, format].filter(Boolean).join(' · ') || localeStore.ll('Visual work', '视觉作品')
 }
 const getMatchReason = (item: API.PictureMatchVO) => {
-  const score = item.score ?? item.similarity
-  const scoreText = score === undefined || score === null ? '' : localeStore.ll('Similarity ', '相似度 ') + Math.round(Number(score) <= 1 ? Number(score) * 100 : Number(score)) + '%'
-  return [scoreText, localeStore.entity(item.matchReason || item.reason || item.matchReason)].filter(Boolean).join(' · ') || localeStore.ll('Visually similar', '画面相似')
+  const rawScore = item.score ?? item.similarity
+  const score = Number(rawScore)
+  if (rawScore !== undefined && rawScore !== null && Number.isFinite(score)) {
+    const percentage = score <= 1 ? score * 100 : score
+    return localeStore.ll('Visual closeness ', '画面接近度 ') + Math.round(Math.min(100, Math.max(0, percentage))) + '%'
+  }
+  return localeStore.ll('Close composition and colour', '构图与配色接近')
 }
 const doDownload = () => downloadImage(picture.value.url)
 const doShare = () => shareModalRef.value?.openModal()
@@ -271,6 +379,8 @@ const loadPicturePage = async () => {
   isFavorite.value = false
   relatedRecommendations.value = []
   similarPictures.value = []
+  relatedLoadError.value = false
+  similarLoadError.value = false
   const loaded = await fetchPictureDetail()
   if (loaded) await Promise.allSettled([checkFavorite(), loadRecommendations(), loadSimilarPictures()])
 }
@@ -279,6 +389,710 @@ watch(() => props.id, () => void loadPicturePage(), { immediate: true })
 </script>
 
 <style scoped>
-.asset-page{padding-top:22px;padding-bottom:var(--ty-section-y)}.asset-topbar{display:flex;justify-content:space-between;gap:20px;padding:14px 0;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.asset-topbar a:hover{color:var(--ty-ink)}.asset-stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,.62fr);gap:clamp(34px,5vw,82px);align-items:start}.asset-image-panel{min-width:0}.asset-image-frame{position:relative;display:grid;min-height:62vh;background:#e5e5e5;place-items:center}.asset-image-frame :deep(.ant-image){width:100%}.asset-image-frame :deep(.ant-image-img){display:block;width:100%;max-height:78vh;object-fit:contain;background:#e5e5e5}.image-index{position:absolute;right:16px;bottom:14px;color:rgba(17,17,15,.4);font-size:8px;letter-spacing:.12em}.asset-loading-block{display:grid;min-height:62vh;background:linear-gradient(120deg,#dedad2,#f7f7f7,#dedad2);place-items:center}.asset-loading-block span{color:var(--ty-muted);font-size:9px;letter-spacing:.16em}.asset-info{position:sticky;top:calc(var(--ty-header-height) + 24px);padding-top:8px}.asset-status-row{display:flex;align-items:center;justify-content:space-between;gap:16px}.asset-state{padding:4px 8px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line)}.asset-info h1{margin:22px 0 24px;font-size:clamp(28px,2.4vw,38px);font-weight:500;letter-spacing:-.03em;line-height:1.12}.author-row{display:flex;align-items:center;gap:11px}.author-row img{width:30px;height:30px;border-radius:50%;object-fit:cover;filter:grayscale(.25)}.author-row div{display:flex;flex-direction:column}.author-row strong{font-size:11px;font-weight:600}.author-row span{color:var(--ty-muted);font-size:9px}.asset-description{max-width:420px;margin:22px 0 0;color:var(--ty-muted);font-size:13px;line-height:1.9}.asset-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}.asset-actions button{display:inline-flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;font-size:10px;font-weight:700;border:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.asset-actions .primary-action{flex:1;min-width:150px;color:var(--ty-surface);border-color:var(--ty-ink);background:var(--ty-ink)}.asset-actions .secondary-action:hover{border-color:var(--ty-ink)}.asset-actions .secondary-action.active{background:rgba(17,17,15,.04)}.asset-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:30px;border-top:1px solid var(--ty-line);border-left:1px solid var(--ty-line)}.asset-meta-grid>div{display:flex;flex-direction:column;padding:12px;border-right:1px solid var(--ty-line);border-bottom:1px solid var(--ty-line)}.asset-meta-grid span,.meta-label{color:var(--ty-muted);font-size:8px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.asset-meta-grid strong{margin-top:5px;font-size:11px;font-weight:500}.tag-block,.review-note{margin-top:24px}.tag-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tag-list button{padding:3px 8px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line);background:transparent;cursor:pointer}.tag-list button:hover{color:var(--ty-ink);border-color:var(--ty-line-strong)}.review-note p{margin:9px 0 0;color:var(--ty-muted);font-size:10px;line-height:1.7}.asset-secondary-actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:30px;padding-top:18px;border-top:1px solid var(--ty-line)}.asset-secondary-actions button,.asset-secondary-actions a{padding:0 0 3px;color:var(--ty-muted);font-size:9px;font-weight:700;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.asset-secondary-actions button:hover,.asset-secondary-actions a:hover{color:var(--ty-ink)}.asset-secondary-actions .danger-text{color:var(--ty-danger);border-color:rgba(127,63,56,.35)}.asset-related{margin-top:96px;padding-top:28px;border-top:1px solid var(--ty-line-strong)}.related-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px}.related-head h2{margin:12px 0 0;font-size:clamp(26px,2.6vw,36px);font-weight:500;letter-spacing:-.03em}.related-head button{padding:0 0 4px;color:var(--ty-muted);font-size:9px;border:0;border-bottom:1px solid var(--ty-line-strong);background:transparent;cursor:pointer}.related-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:28px}.related-card{display:flex;min-width:0;flex-direction:column;text-align:left;border:0;background:transparent;cursor:pointer}.related-card img{width:100%;aspect-ratio:4/3;object-fit:cover;filter:grayscale(.16);transition:transform .6s ease,filter .4s ease}.related-card:hover img{transform:scale(1.015);filter:grayscale(0)}.related-card strong{overflow:hidden;margin-top:9px;font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.related-card span{overflow:hidden;margin-top:3px;color:var(--ty-muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}@media(max-width:1000px){.asset-stage{grid-template-columns:1fr}.asset-info{position:static}.related-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.asset-image-frame{min-height:44vh}.asset-info h1{font-size:32px}.related-grid{grid-template-columns:1fr}.asset-related{margin-top:64px}}
-.asset-page{padding-top:12px}.asset-topbar{padding:9px 0}.author-avatar-fallback{display:grid;width:30px;height:30px;flex:none;color:var(--ty-surface);font-size:10px;font-weight:700;letter-spacing:.04em;border-radius:50%;background:var(--ty-ink);place-items:center}.asset-actions button:disabled,.related-head button:disabled,.asset-secondary-actions button:disabled{opacity:.45;cursor:wait}.asset-image-frame{overflow:hidden}.asset-image-frame :deep(.ant-image-img){transition:transform .8s cubic-bezier(.2,.7,.2,1),filter .5s ease}.asset-image-frame:hover :deep(.ant-image-img){transform:scale(1.008)}.tag-list button{transition:color .2s ease,border-color .2s ease,background .2s ease}.tag-list button:hover{background:rgba(17,17,15,.035)}.related-card{padding:0;border-radius:1px}.related-card:focus-visible{outline:1px solid var(--ty-ink);outline-offset:5px}.asset-related{margin-top:76px}@media(max-width:600px){.asset-topbar{padding-top:14px}.asset-related{margin-top:56px}}
+.asset-page {
+  padding-top: 12px;
+  padding-bottom: var(--ty-section-y);
+}
+
+.asset-topbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 9px 0;
+  color: var(--ty-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.asset-topbar a:hover {
+  color: var(--ty-ink);
+}
+
+.asset-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(340px, .62fr);
+  gap: clamp(34px, 5vw, 82px);
+  align-items: start;
+}
+
+.asset-image-panel {
+  min-width: 0;
+}
+
+.asset-image-frame {
+  position: relative;
+  display: grid;
+  min-height: 62vh;
+  overflow: hidden;
+  background: #e5e5e5;
+  place-items: center;
+}
+
+.asset-image-frame :deep(.ant-image) {
+  width: 100%;
+}
+
+.asset-image-frame :deep(.ant-image-img) {
+  display: block;
+  width: 100%;
+  max-height: 78vh;
+  object-fit: contain;
+  background: #e5e5e5;
+  transition: transform .8s cubic-bezier(.2, .7, .2, 1), filter .5s ease;
+}
+
+.asset-image-frame:hover :deep(.ant-image-img) {
+  transform: scale(1.008);
+}
+
+.image-index {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  color: rgba(17, 17, 15, .4);
+  font-size: 8px;
+  letter-spacing: .12em;
+}
+
+.asset-loading-block {
+  display: grid;
+  min-height: 62vh;
+  background: linear-gradient(120deg, #dedad2, #f7f7f7, #dedad2);
+  place-items: center;
+}
+
+.asset-loading-block span {
+  color: var(--ty-muted);
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+
+.asset-info {
+  position: sticky;
+  top: calc(var(--ty-header-height) + 24px);
+  padding-top: 8px;
+}
+
+.asset-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.asset-state {
+  padding: 4px 8px;
+  color: var(--ty-muted);
+  font-size: 9px;
+  border: 1px solid var(--ty-line);
+}
+
+.asset-info h1 {
+  margin: 22px 0 24px;
+  font-size: clamp(24px, 2vw, 32px);
+  font-weight: 500;
+  letter-spacing: -.03em;
+  line-height: 1.16;
+}
+
+.author-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.author-row img {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: grayscale(.25);
+}
+
+.author-avatar-fallback {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  color: var(--ty-surface);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  border-radius: 50%;
+  background: var(--ty-ink);
+  place-items: center;
+}
+
+.author-row div {
+  display: flex;
+  flex-direction: column;
+}
+
+.author-row strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.author-row span {
+  color: var(--ty-muted);
+  font-size: 9px;
+}
+
+.asset-description {
+  max-width: 420px;
+  margin: 22px 0 0;
+  color: var(--ty-muted);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.asset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.asset-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 10px;
+  background: #f2f2f0;
+  cursor: pointer;
+}
+
+.asset-actions .primary-action {
+  flex: 1;
+  min-width: 150px;
+  color: var(--ty-surface);
+  background: var(--ty-ink);
+}
+
+.asset-actions .secondary-action:hover {
+  background: #eaeae7;
+}
+
+.asset-actions .secondary-action.active {
+  background: rgba(17, 17, 15, .08);
+}
+
+.asset-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 30px;
+  border: 0;
+}
+
+.asset-meta-grid > div {
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #f5f5f3;
+}
+
+.asset-meta-grid span,
+.meta-label {
+  color: var(--ty-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.asset-meta-grid strong {
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tag-block,
+.review-note {
+  margin-top: 24px;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tag-list button {
+  padding: 5px 9px;
+  color: var(--ty-muted);
+  font-size: 9px;
+  border: 0;
+  border-radius: 999px;
+  background: #f2f2f0;
+  cursor: pointer;
+  transition: color .2s ease, background .2s ease;
+}
+
+.tag-list button:hover {
+  color: var(--ty-ink);
+  background: rgba(17, 17, 15, .08);
+}
+
+.review-note p {
+  margin: 9px 0 0;
+  color: var(--ty-muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.asset-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 30px;
+  padding-top: 8px;
+}
+
+.asset-secondary-actions button,
+.asset-secondary-actions a {
+  padding: 0 0 3px;
+  color: var(--ty-muted);
+  font-size: 9px;
+  font-weight: 700;
+  border: 0;
+  border-bottom: 1px solid var(--ty-line-strong);
+  background: transparent;
+  cursor: pointer;
+}
+
+.asset-secondary-actions button:hover,
+.asset-secondary-actions a:hover {
+  color: var(--ty-ink);
+}
+
+.asset-secondary-actions .danger-text {
+  color: var(--ty-danger);
+  border-color: rgba(127, 63, 56, .35);
+}
+
+.asset-actions button:disabled,
+.route-refresh:disabled,
+.asset-secondary-actions button:disabled {
+  opacity: .45;
+  cursor: wait;
+}
+
+.asset-discovery {
+  margin-top: 88px;
+  padding-top: 34px;
+  border-top: 1px solid var(--ty-line);
+}
+
+.discovery-heading h2 {
+  margin: 10px 0 0;
+  font-size: clamp(23px, 2vw, 29px);
+  font-weight: 500;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+
+.discovery-route {
+  margin-top: 38px;
+}
+
+.discovery-route + .discovery-route {
+  margin-top: 72px;
+}
+
+.route-head {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: clamp(16px, 2.4vw, 32px);
+  align-items: start;
+}
+
+.route-number {
+  padding-top: 3px;
+  color: var(--ty-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+.route-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 13px;
+}
+
+.route-title-line h3 {
+  margin: 0;
+  font-size: clamp(19px, 1.7vw, 24px);
+  font-weight: 500;
+  letter-spacing: -.025em;
+  line-height: 1.25;
+}
+
+.route-title-line span {
+  color: var(--ty-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.route-intro p {
+  max-width: 580px;
+  margin: 8px 0 0;
+  color: var(--ty-muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.route-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 0 5px 12px;
+  color: var(--ty-muted);
+  font-size: 9px;
+  font-weight: 700;
+  border: 0;
+  border-bottom: 1px solid var(--ty-line-strong);
+  background: transparent;
+  cursor: pointer;
+  transition: color .2s ease, border-color .2s ease;
+}
+
+.route-refresh span {
+  color: var(--ty-ink);
+  font-size: 14px;
+  line-height: 1;
+  transition: transform .35s ease;
+}
+
+.route-refresh:hover {
+  color: var(--ty-ink);
+  border-color: var(--ty-ink);
+}
+
+.route-refresh:hover span {
+  transform: rotate(80deg);
+}
+
+.related-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 1.8vw, 24px);
+  margin-top: 24px;
+}
+
+.related-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  color: var(--ty-ink);
+  text-align: left;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.related-card:focus-visible {
+  outline: 2px solid var(--ty-ink);
+  outline-offset: 4px;
+}
+
+.related-media {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  background: #e6e6e3;
+}
+
+.related-media::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 48%, rgba(17, 17, 15, .58));
+  content: "";
+  opacity: .48;
+  transition: opacity .35s ease;
+  pointer-events: none;
+}
+
+.related-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(.16) saturate(.82);
+  transition: transform .7s cubic-bezier(.2, .7, .2, 1), filter .45s ease;
+}
+
+.related-card:hover .related-media img,
+.related-card:focus-visible .related-media img {
+  transform: scale(1.035);
+  filter: grayscale(0) saturate(.95);
+}
+
+.related-card:hover .related-media::after,
+.related-card:focus-visible .related-media::after {
+  opacity: .82;
+}
+
+.related-open {
+  position: absolute;
+  right: 13px;
+  bottom: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.related-open > span {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .18);
+  backdrop-filter: blur(8px);
+  place-items: center;
+  transition: transform .3s ease, color .3s ease, background .3s ease;
+}
+
+.related-card:hover .related-open > span,
+.related-card:focus-visible .related-open > span {
+  color: var(--ty-ink);
+  background: rgba(255, 255, 255, .94);
+  transform: translate(2px, -2px);
+}
+
+.related-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 12px 2px 0;
+}
+
+.related-meta {
+  overflow: hidden;
+  color: var(--ty-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: .11em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.related-copy strong {
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.related-reason {
+  overflow: hidden;
+  margin-top: 5px;
+  color: var(--ty-muted);
+  font-size: 10px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.related-skeleton {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.skeleton-media,
+.skeleton-line {
+  display: block;
+  overflow: hidden;
+  background: #ecece9;
+}
+
+.skeleton-media {
+  aspect-ratio: 4 / 3;
+  border-radius: 2px;
+  animation: discovery-pulse 1.35s ease-in-out infinite alternate;
+}
+
+.skeleton-line {
+  width: 82%;
+  height: 9px;
+  margin-top: 11px;
+  border-radius: 999px;
+  animation: discovery-pulse 1.35s .08s ease-in-out infinite alternate;
+}
+
+.skeleton-line--short {
+  width: 42%;
+  margin-top: 14px;
+}
+
+.route-empty {
+  display: flex;
+  min-height: 126px;
+  align-items: center;
+  gap: 17px;
+  margin-top: 24px;
+  padding: 25px 28px;
+  border-radius: 2px;
+  background: #f4f4f2;
+}
+
+.empty-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  color: var(--ty-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  border: 1px solid rgba(17, 17, 15, .16);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.route-empty > div {
+  min-width: 0;
+}
+
+.route-empty strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.route-empty p {
+  margin: 5px 0 0;
+  color: var(--ty-muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.empty-action {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 0 4px;
+  color: var(--ty-ink);
+  font-size: 9px;
+  font-weight: 700;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: transparent;
+  cursor: pointer;
+}
+
+@keyframes discovery-pulse {
+  from { opacity: .5; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 1000px) {
+  .asset-stage {
+    grid-template-columns: 1fr;
+  }
+
+  .asset-info {
+    position: static;
+  }
+
+  .related-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .route-head {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .route-refresh {
+    grid-column: 2;
+    justify-self: start;
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .asset-topbar {
+    padding-top: 14px;
+  }
+
+  .asset-image-frame,
+  .asset-loading-block {
+    min-height: 44vh;
+  }
+
+  .asset-info h1 {
+    font-size: 28px;
+  }
+
+  .related-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .asset-discovery {
+    margin-top: 58px;
+    padding-top: 28px;
+  }
+
+  .discovery-route + .discovery-route {
+    margin-top: 54px;
+  }
+
+  .route-empty {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 22px;
+  }
+
+  .route-empty > div {
+    flex: 1 1 calc(100% - 54px);
+  }
+
+  .empty-action {
+    margin-left: 51px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .related-card,
+  .related-media img,
+  .related-media::after,
+  .related-open > span,
+  .route-refresh span {
+    transition: none;
+  }
+
+  .skeleton-media,
+  .skeleton-line {
+    animation: none;
+  }
+}
 </style>

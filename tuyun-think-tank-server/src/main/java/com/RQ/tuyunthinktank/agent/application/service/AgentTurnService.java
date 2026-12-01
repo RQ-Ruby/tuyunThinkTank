@@ -17,6 +17,8 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentToolCa
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentTurnMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.sse.AgentEventPublisher;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
+import com.RQ.tuyunthinktank.exception.BusinessException;
+import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
@@ -55,8 +57,8 @@ public class AgentTurnService {
     @Resource(name = "agentExecutor") private Executor agentExecutor;
 
     public AgentTurnStartVO start(Long chatId, AgentTurnRequest request, User user) {
-        if (request == null || StrUtil.isBlank(request.getMessage())) throw new IllegalArgumentException("消息不能为空");
-        if (request.getMessage().length() > 4000) throw new IllegalArgumentException("消息不能超过 4000 字");
+        if (request == null || StrUtil.isBlank(request.getMessage())) throw new BusinessException(ErrorCode.PARAMS_ERROR, "请输入要处理的图片需求");
+        if (request.getMessage().length() > 4000) throw new BusinessException(ErrorCode.PARAMS_ERROR, "消息不能超过 4000 字");
         AgentChat chat = chatService.getOwnedChat(chatId, user.getId());
         validatePictureContext(request.getPictureId(), user);
         List<String> attachmentIds = request.getAttachmentIds() == null ? List.of() : request.getAttachmentIds();
@@ -125,7 +127,7 @@ public class AgentTurnService {
 
     private void validatePictureContext(Long pictureId, User user) {
         if (pictureId == null) return;
-        if (pictureId <= 0) throw new IllegalArgumentException("图片编号非法");
+        if (pictureId <= 0) throw new BusinessException(ErrorCode.PARAMS_ERROR, "当前图片编号无效，请重新从图片详情进入");
         Picture picture = pictureService.getPictureByIdWithCache(pictureId);
         picturePermissionService.assertCanView(picture, user);
     }

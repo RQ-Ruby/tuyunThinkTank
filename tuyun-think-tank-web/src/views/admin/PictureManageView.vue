@@ -598,7 +598,7 @@ const syncWorkflow = async () => {
       message.error(localeStore.ll('Sync failed: ', '同步失败：') + res.data.message)
     }
   } catch {
-    message.error(localeStore.ll('Sync failed. Confirm local Flowable is running.', '同步失败，请确认本地 Docker Flowable 已启动'))
+    message.error(localeStore.ll('Approval service is unavailable. Please try again.', '审批服务暂不可用，请稍后重试'))
   } finally {
     syncingWorkflow.value = false
   }
