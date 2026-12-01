@@ -296,7 +296,9 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             } else {
                 boolean result = this.save(picture);
                 ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "图片上传失败");
-                addPictureIdToBloomFilter(picture.getId());
+                if (!addPictureIdToBloomFilter(picture.getId())) {
+                    resetPictureIdBloomFilter();
+                }
                 if (finalSpaceId != null) {
                     Space lockedSpace = spaceService.lambdaQuery()
                             .eq(Space::getId, finalSpaceId)
@@ -880,40 +882,103 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
      * 初始化 RedisBloom 图片 ID 过滤器，并用初始化锁避免多实例重复全量加载
      */
     private boolean initPictureIdBloomFilterIfNecessary() {
-        Boolean initialized = stringRedisTemplate.hasKey(PICTURE_ID_BLOOM_FILTER_INIT_KEY);
-        if (Boolean.TRUE.equals(initialized)) {
-            return true;
-        }
-        ValueOperations<String, String> valueOps = stringRedisTemplate.opsForValue();
-        Boolean locked = valueOps.setIfAbsent(PICTURE_ID_BLOOM_FILTER_INIT_LOCK_KEY, "1",
-                tuyunProperties.getCache().getBloomInitLockTtlSeconds(), TimeUnit.SECONDS);
-        if (!Boolean.TRUE.equals(locked)) {
-            return false;
-        }
         try {
-            initialized = stringRedisTemplate.hasKey(PICTURE_ID_BLOOM_FILTER_INIT_KEY);
-            if (Boolean.TRUE.equals(initialized)) {
+            if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(PICTURE_ID_BLOOM_FILTER_INIT_KEY))
+                    && isPictureIdBloomFilterReady()) {
                 return true;
             }
-            try {
-                stringRedisTemplate.execute((RedisCallback<Object>) connection -> {
-                    connection.execute("BF.RESERVE", PICTURE_ID_BLOOM_FILTER_KEY.getBytes(),
-                            String.valueOf(tuyunProperties.getCache().getBloomErrorRate()).getBytes(),
-                            String.valueOf(tuyunProperties.getCache().getBloomCapacity()).getBytes());
-                    return null;
-                });
-            } catch (Exception e) {
-                log.warn("RedisBloom 过滤器可能已存在或模块不可用，继续降级处理: {}", e.getMessage());
-            }
 
-            List<Picture> pictureList = this.lambdaQuery().select(Picture::getId).list();
-            for (Picture picture : pictureList) {
-                addPictureIdToBloomFilter(picture.getId());
+            ValueOperations<String, String> valueOps = stringRedisTemplate.opsForValue();
+            Boolean locked = valueOps.setIfAbsent(PICTURE_ID_BLOOM_FILTER_INIT_LOCK_KEY, "1",
+                    tuyunProperties.getCache().getBloomInitLockTtlSeconds(), TimeUnit.SECONDS);
+            if (!Boolean.TRUE.equals(locked)) {
+                return false;
             }
-            stringRedisTemplate.opsForValue().set(PICTURE_ID_BLOOM_FILTER_INIT_KEY, "1");
+            try {
+                if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(PICTURE_ID_BLOOM_FILTER_INIT_KEY))
+                        && isPictureIdBloomFilterReady()) {
+                    return true;
+                }
+
+                // 初始化标记和过滤器必须同时可信；任意一侧残留都视为不完整状态并重建
+                if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(PICTURE_ID_BLOOM_FILTER_INIT_KEY))
+                        || isPictureIdBloomFilterReady()) {
+                    log.warn("检测到 RedisBloom 初始化状态不完整，清理后重新构建");
+                    resetPictureIdBloomFilter();
+                }
+
+                if (!reservePictureIdBloomFilter()) {
+                    resetPictureIdBloomFilter();
+                    return false;
+                }
+                if (!isPictureIdBloomFilterReady()) {
+                    log.warn("RedisBloom BF.RESERVE 后过滤器不可用，降级为直接查询数据库");
+                    resetPictureIdBloomFilter();
+                    return false;
+                }
+
+                List<Picture> pictureList = this.lambdaQuery().select(Picture::getId).list();
+                for (Picture picture : pictureList) {
+                    if (!addPictureIdToBloomFilter(picture.getId())) {
+                        log.warn("RedisBloom 存量图片写入失败，清理不完整过滤器并降级");
+                        resetPictureIdBloomFilter();
+                        return false;
+                    }
+                }
+                if (!isPictureIdBloomFilterReady()) {
+                    log.warn("RedisBloom 存量图片写入完成后过滤器不可用，降级为直接查询数据库");
+                    resetPictureIdBloomFilter();
+                    return false;
+                }
+
+                // 只有过滤器和全部存量数据都可用时才写入初始化完成标记
+                valueOps.set(PICTURE_ID_BLOOM_FILTER_INIT_KEY, "1");
+                return true;
+            } finally {
+                stringRedisTemplate.delete(PICTURE_ID_BLOOM_FILTER_INIT_LOCK_KEY);
+            }
+        } catch (Exception e) {
+            log.warn("RedisBloom 初始化失败，降级为直接查询数据库: {}", e.getMessage());
+            resetPictureIdBloomFilter();
+            return false;
+        }
+    }
+
+    private boolean isPictureIdBloomFilterReady() {
+        try {
+            stringRedisTemplate.execute((RedisCallback<Object>) connection ->
+                    connection.execute("BF.INFO", PICTURE_ID_BLOOM_FILTER_KEY.getBytes()));
             return true;
-        } finally {
-            stringRedisTemplate.delete(PICTURE_ID_BLOOM_FILTER_INIT_LOCK_KEY);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean reservePictureIdBloomFilter() {
+        try {
+            stringRedisTemplate.execute((RedisCallback<Object>) connection -> {
+                connection.execute("BF.RESERVE", PICTURE_ID_BLOOM_FILTER_KEY.getBytes(),
+                        String.valueOf(tuyunProperties.getCache().getBloomErrorRate()).getBytes(),
+                        String.valueOf(tuyunProperties.getCache().getBloomCapacity()).getBytes());
+                return null;
+            });
+            return true;
+        } catch (Exception e) {
+            log.warn("RedisBloom BF.RESERVE 执行失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    private void resetPictureIdBloomFilter() {
+        try {
+            stringRedisTemplate.delete(PICTURE_ID_BLOOM_FILTER_INIT_KEY);
+        } catch (Exception e) {
+            log.warn("删除 RedisBloom 初始化标记失败: {}", e.getMessage());
+        }
+        try {
+            stringRedisTemplate.delete(PICTURE_ID_BLOOM_FILTER_KEY);
+        } catch (Exception e) {
+            log.warn("删除 RedisBloom 过滤器失败: {}", e.getMessage());
         }
     }
 
@@ -921,6 +986,10 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         try {
             Object result = stringRedisTemplate.execute((RedisCallback<Object>) connection ->
                     connection.execute("BF.EXISTS", PICTURE_ID_BLOOM_FILTER_KEY.getBytes(), String.valueOf(pictureId).getBytes()));
+            if (result == null) {
+                log.warn("RedisBloom BF.EXISTS 未返回有效结果，降级为允许查询数据库");
+                return true;
+            }
             return isRedisTrue(result);
         } catch (Exception e) {
             log.warn("RedisBloom BF.EXISTS 执行失败，降级为允许查询数据库: {}", e.getMessage());
@@ -928,18 +997,21 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         }
     }
 
-    private void addPictureIdToBloomFilter(Long pictureId) {
+    private boolean addPictureIdToBloomFilter(Long pictureId) {
         if (pictureId == null || pictureId <= 0) {
-            return;
+            return true;
         }
         try {
             stringRedisTemplate.execute((RedisCallback<Object>) connection ->
                     connection.execute("BF.ADD", PICTURE_ID_BLOOM_FILTER_KEY.getBytes(), String.valueOf(pictureId).getBytes()));
+            Object result = stringRedisTemplate.execute((RedisCallback<Object>) connection ->
+                    connection.execute("BF.EXISTS", PICTURE_ID_BLOOM_FILTER_KEY.getBytes(), String.valueOf(pictureId).getBytes()));
+            return result != null && isRedisTrue(result);
         } catch (Exception e) {
             log.warn("RedisBloom BF.ADD 执行失败，跳过图片 ID 写入: {}", e.getMessage());
+            return false;
         }
     }
-
     /**
      * 兼容不同 Redis 客户端对 BF.EXISTS 返回值的反序列化结果
      */

@@ -15,7 +15,7 @@
         <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
         <button v-if="searchText" @click="clearSearch">×</button>
       </div>
-      <router-link to="/">{{ localeStore.ll('Continue exploring', '继续探索图库') }} ↗</router-link>
+      <router-link to="/explore">{{ localeStore.ll('Continue exploring', '继续探索图库') }} ↗</router-link>
     </div>
 
     <PictureList :data-list="dataList" :loading="loading" compact />

@@ -26,6 +26,14 @@ public interface SpaceService extends IService<Space> {
     long addSpace(SpaceAddRequest spaceAddRequest, User loginUser);
 
     /**
+     * 删除空间及其全部图片资源
+     *
+     * @param spaceId   空间 ID
+     * @param loginUser 当前登录用户
+     */
+    void deleteSpace(Long spaceId, User loginUser);
+
+    /**
      * 校验
      *
      * @param space

@@ -12,13 +12,11 @@ import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import com.RQ.tuyunthinktank.manage.auth.SpaceUserAuthManager;
 import com.RQ.tuyunthinktank.model.dto.space.*;
 import com.RQ.tuyunthinktank.model.entity.Space;
-import com.RQ.tuyunthinktank.model.entity.SpaceUser;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.SpaceLevelEnum;
 import com.RQ.tuyunthinktank.model.enums.UserRoleEnum;
 import com.RQ.tuyunthinktank.model.vo.SpaceVO;
 import com.RQ.tuyunthinktank.service.SpaceService;
-import com.RQ.tuyunthinktank.service.SpaceUserService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.extern.slf4j.Slf4j;
@@ -44,8 +42,6 @@ public class SpaceController {
     private SpaceService spaceService;
     @Resource
     private UserService userService;
-    @Resource
-    private SpaceUserService spaceUserService;
     @Resource
     private SpaceUserAuthManager spaceUserAuthManager;
 
@@ -103,30 +99,14 @@ public class SpaceController {
      */
     @PostMapping("/delete")
     public BaseResponse<Boolean> deleteSpace(@RequestBody DeleteRequest deleteRequest,
-                                               HttpServletRequest request) {
+                                             HttpServletRequest request) {
         // 1. 参数校验（使用ThrowUtils统一校验逻辑）
         ThrowUtils.throwIf(deleteRequest == null || deleteRequest.getId() <= 0,
                 ErrorCode.PARAMS_ERROR, "请求参数非法");
         // 2. 获取登录用户（带登录态校验）
         User loginUser = userService.getLoginUser(request);
-        // 3. 校验空间存在性（使用NOT_FOUND_ERROR更准确）
-        Long id = deleteRequest.getId();
-        Space oldSpace = spaceService.getById(id);
-        ThrowUtils.throwIf(oldSpace == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
-        // 4. 权限校验（管理员或资源所有者）
-        if (!loginUser.getUserRole().equals(UserRoleEnum.ADMIN.getValue())
-                && !oldSpace.getUserId().equals(loginUser.getId())) {
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
-        }
-        // 5. 执行删除并校验结果
-        boolean result = spaceService.removeById(id);
-        ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR, "空间删除失败");
-        // 6. 级联删除空间成员记录（团队空间）
-        spaceUserService.lambdaUpdate()
-                .eq(SpaceUser::getSpaceId, id)
-                .remove();
-
-        log.info("空间删除成功 ID:{} 操作者:{}", id, loginUser.getId());
+        // 3. 服务层负责图片级联清理、成员清理、权限校验和空间删除
+        spaceService.deleteSpace(deleteRequest.getId(), loginUser);
         return ResultUtils.success(true);
     }
 

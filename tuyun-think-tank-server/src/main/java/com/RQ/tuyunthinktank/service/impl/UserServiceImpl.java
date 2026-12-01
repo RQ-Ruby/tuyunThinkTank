@@ -9,7 +9,10 @@ import com.RQ.tuyunthinktank.manage.auth.StpKit;
 import com.RQ.tuyunthinktank.mapper.SpaceMapper;
 import com.RQ.tuyunthinktank.mapper.UserMapper;
 import com.RQ.tuyunthinktank.model.dto.user.UserQueryRequest;
+import com.RQ.tuyunthinktank.model.entity.Space;
 import com.RQ.tuyunthinktank.model.entity.User;
+import com.RQ.tuyunthinktank.model.enums.SpaceLevelEnum;
+import com.RQ.tuyunthinktank.model.enums.SpaceTypeEnum;
 import com.RQ.tuyunthinktank.model.enums.UserRoleEnum;
 import com.RQ.tuyunthinktank.model.vo.LoginUserVO;
 import com.RQ.tuyunthinktank.model.vo.UserVO;
@@ -19,6 +22,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
 
 import javax.annotation.Resource;
@@ -53,6 +57,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
      * @date: 2025/5/31 下午3:41
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public long userRegister(String userAccount, String userPassword, String checkPassword) {
         // 1.校验
         if (ObjUtil.isEmpty(userAccount) || ObjUtil.isEmpty(userPassword) || ObjUtil.isEmpty(checkPassword)) {
@@ -91,6 +96,21 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         boolean saveResult = this.save(user);
         if (!saveResult) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "注册失败，数据库错误");
+        }
+
+        // 6. 新用户自动创建普通个人空间，保证登录后可以直接上传和整理素材
+        SpaceLevelEnum level = SpaceLevelEnum.COMMON;
+        Space personalSpace = new Space();
+        personalSpace.setSpaceName(userAccount + " 的个人空间");
+        personalSpace.setSpaceLevel(level.getValue());
+        personalSpace.setSpaceType(SpaceTypeEnum.PRIVATE.getValue());
+        personalSpace.setMaxCount(level.getMaxCount());
+        personalSpace.setMaxSize(level.getMaxSize());
+        personalSpace.setTotalCount(0L);
+        personalSpace.setTotalSize(0L);
+        personalSpace.setUserId(user.getId());
+        if (spaceMapper.insert(personalSpace) != 1) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "个人空间创建失败");
         }
         return user.getId();
     }

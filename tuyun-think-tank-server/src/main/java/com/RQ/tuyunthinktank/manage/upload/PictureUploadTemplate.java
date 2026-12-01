@@ -5,6 +5,7 @@ import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.core.util.StrUtil;
 import com.RQ.tuyunthinktank.config.CosClientConfig;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
@@ -16,11 +17,16 @@ import com.qcloud.cos.model.ciModel.persistence.CIObject;
 import com.qcloud.cos.model.ciModel.persistence.ImageInfo;
 import com.qcloud.cos.model.ciModel.persistence.ProcessResults;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.tika.Tika;
 
 import javax.annotation.Resource;
+import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -37,6 +43,10 @@ import java.util.regex.Pattern;
 @Slf4j
 public abstract class PictureUploadTemplate {
 
+    private static final Tika TIKA = new Tika();
+
+    private static final Pattern INVALID_FILE_NAME_CHARS = Pattern.compile("[<>:\"/\\\\|?*]");
+
     @Resource
     protected SaveManage cosManager;  // 对象存储管理组件
 
@@ -51,42 +61,28 @@ public abstract class PictureUploadTemplate {
      * @return 标准化的上传结果
      * @throws BusinessException 上传失败时抛出业务异常
      */
-    // 定义 Windows 系统不允许的特殊字符正则表达式
-    private static final Pattern INVALID_FILE_NAME_CHARS = Pattern.compile("[<>:\"/\\\\|?*]");
-
-    /**
-     * 过滤文件名中的非法字符
-     *
-     * @param filename 原始文件名
-     * @return 过滤后的文件名
-     */
-    private String sanitizeFilename(String filename) {
-        return INVALID_FILE_NAME_CHARS.matcher(filename).replaceAll("");
-    }
-
-    public final UploadPictureResult uploadPicture(Object inputSource, String uploadPathPrefix
-    ) {
-        //  校验图片有效性（抽象方法）
+    public final UploadPictureResult uploadPicture(Object inputSource, String uploadPathPrefix) {
+        // 校验图片有效性（抽象方法）
         validPicture(inputSource);
 
-        //  生成唯一文件名：日期_uuid.后缀
-        String uuid = RandomUtil.randomString(16);
-        String originFilename = getOriginFilename(inputSource);
-        // 过滤原始文件名中的非法字符
-        originFilename = sanitizeFilename(originFilename);
-        String uploadFilename = String.format("%s_%s.%s",
-                DateUtil.formatDate(new Date()),
-                uuid,
-                FileUtil.getSuffix(originFilename));
-        String uploadPath = String.format("/%s/%s", uploadPathPrefix, uploadFilename);
-
+        String originFilename = sanitizeFilename(getOriginFilename(inputSource));
+        String originalExtension = normalizeExtension(FileUtil.getSuffix(originFilename));
         File tempFile = null;
+        String uploadPath = null;
         try {
-            //  创建临时文件（用于中转）
-            tempFile = File.createTempFile(uploadPath, null);
+            // 创建与业务目录解耦的系统临时文件，避免把存储路径作为文件名前缀
+            tempFile = File.createTempFile("tuyun-picture-", ".upload");
 
-            //  处理输入源→写入临时文件（抽象方法）
+            // 处理输入源并写入临时文件（抽象方法）
             processFile(inputSource, tempFile);
+
+            // 真实内容类型在下载或落盘完成后统一校验，URL 下载同样经过该流程
+            String detectedExtension = detectPictureExtension(tempFile, originalExtension);
+            String uploadFilename = String.format("%s_%s.%s",
+                    DateUtil.formatDate(new Date()),
+                    RandomUtil.randomString(16),
+                    detectedExtension);
+            uploadPath = String.format("/%s/%s", uploadPathPrefix, uploadFilename);
 
             CIUploadResult ciUploadResult;
             if (tempFile.length() > cosClientConfig.getMultipartUploadThreshold()) {
@@ -97,7 +93,7 @@ public abstract class PictureUploadTemplate {
                 ciUploadResult = putObjectResult.getCiUploadResult();
             }
             ImageInfo imageInfo = ciUploadResult.getOriginalInfo().getImageInfo();
-            //获得处理后的图片信息
+            // 获得处理后的图片信息
             ProcessResults processResults = ciUploadResult.getProcessResults();
             List<CIObject> objectList = processResults.getObjectList();
             if (CollUtil.isNotEmpty(objectList)) {
@@ -105,22 +101,85 @@ public abstract class PictureUploadTemplate {
                 CIObject thumbnailCiObject = compressedCiObject;
                 if (objectList.size() > 1) {
                     thumbnailCiObject = objectList.get(1);
-
                 }
                 return buildResult(originFilename, compressedCiObject, thumbnailCiObject);
             }
 
-            // 6. 构建标准化返回结果
+            // 构建标准化返回结果
             return buildResult(originFilename, tempFile, uploadPath, imageInfo);
+        } catch (BusinessException e) {
+            log.warn("图片上传校验失败 | filename={} | path={} | error={}",
+                    originFilename, uploadPath, e.getMessage());
+            throw e;
         } catch (Exception e) {
-            log.error("图片上传失败 | path={} | error={}", uploadPath, e.getMessage());
+            log.error("图片上传失败 | path={}", uploadPath, e);
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "上传服务异常");
         } finally {
-            // 7. 清理临时文件（确保资源释放）
+            // 清理临时文件（确保资源释放）
             deleteTempFile(tempFile);
         }
     }
 
+    /**
+     * 过滤文件名中的非法字符
+     *
+     * @param filename 原始文件名
+     * @return 过滤后的文件名
+     */
+    private String sanitizeFilename(String filename) {
+        String safeFilename = INVALID_FILE_NAME_CHARS.matcher(StrUtil.blankToDefault(filename, "image"))
+                .replaceAll("");
+        return StrUtil.isBlank(safeFilename) ? "image" : safeFilename;
+    }
+
+    /**
+     * 按文件内容识别真实图片类型，并校验原始扩展名是否与真实类型一致
+     */
+    String detectPictureExtension(File tempFile, String originalExtension) throws Exception {
+        String mediaType;
+        try (InputStream inputStream = new BufferedInputStream(Files.newInputStream(tempFile.toPath()))) {
+            mediaType = TIKA.detect(inputStream);
+        }
+        mediaType = StrUtil.blankToDefault(mediaType, "application/octet-stream")
+                .split(";", 2)[0]
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        String detectedExtension = resolvePictureExtension(mediaType);
+        if (detectedExtension == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,
+                    "文件真实类型不是受支持的图片：" + mediaType);
+        }
+        if (StrUtil.isNotBlank(originalExtension) && !originalExtension.equals(detectedExtension)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR,
+                    "图片扩展名与实际内容不一致，扩展名=" + originalExtension
+                            + "，真实类型=" + mediaType);
+        }
+        return detectedExtension;
+    }
+
+    private String resolvePictureExtension(String mediaType) {
+        if ("image/jpeg".equals(mediaType)
+                || "image/jpg".equals(mediaType)
+                || "image/pjpeg".equals(mediaType)) {
+            return "jpg";
+        }
+        if ("image/png".equals(mediaType)) {
+            return "png";
+        }
+        if ("image/webp".equals(mediaType) || "image/x-webp".equals(mediaType)) {
+            return "webp";
+        }
+        return null;
+    }
+
+    private String normalizeExtension(String extension) {
+        String normalized = StrUtil.blankToDefault(extension, "").toLowerCase(Locale.ROOT);
+        if ("jpeg".equals(normalized)) {
+            return "jpg";
+        }
+        return normalized;
+    }
 
     /**
      * 校验图片有效性（抽象方法）
@@ -133,6 +192,7 @@ public abstract class PictureUploadTemplate {
 
     /**
      * 获取原始文件名（抽象方法）
+     * 子类需实现具体校验逻辑：格式、大小、内容等
      *
      * @param inputSource 图片来源
      * @return 原始文件名（含后缀）
@@ -149,8 +209,8 @@ public abstract class PictureUploadTemplate {
      */
     protected abstract void processFile(Object inputSource, File tempFile) throws Exception;
 
-    private UploadPictureResult buildResult(String originFilename, CIObject compressedCiObject
-            , CIObject thumbnailCiObject) {
+    private UploadPictureResult buildResult(String originFilename, CIObject compressedCiObject,
+                                            CIObject thumbnailCiObject) {
         UploadPictureResult result = new UploadPictureResult();
         // 提取图片元信息
         int width = compressedCiObject.getWidth();
@@ -169,7 +229,6 @@ public abstract class PictureUploadTemplate {
         result.setThumbnailUrl(cosClientConfig.getHost() + "/" + thumbnailCiObject.getKey());
         return result;
     }
-
 
     /**
      * 构建标准化返回结果
@@ -197,7 +256,6 @@ public abstract class PictureUploadTemplate {
         result.setPicSize(FileUtil.size(file));
         result.setUrl(cosClientConfig.getHost() + "/" + uploadPath);  // 完整访问URL
 
-
         return result;
     }
 
@@ -207,7 +265,9 @@ public abstract class PictureUploadTemplate {
      * @param file 待删除的临时文件
      */
     public void deleteTempFile(File file) {
-        if (file == null) return;
+        if (file == null) {
+            return;
+        }
 
         if (!file.delete()) {  // 删除失败时记录告警
             log.warn("临时文件删除失败 | path={}", file.getAbsolutePath());

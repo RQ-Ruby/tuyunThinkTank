@@ -30,7 +30,7 @@ public class EditImagePreviewTool implements AgentTool {
                         "width", AgentSchema.property("integer", "裁剪宽度"),
                         "height", AgentSchema.property("integer", "裁剪高度"),
                         "prompt", AgentSchema.property("string", "扩图提示词")), "pictureId", "operation"))
-                .readOnly(false).requiresConfirmation(false).timeoutMs(60000).sortOrder(180).build();
+                .readOnly(false).requiresConfirmation(true).timeoutMs(60000).sortOrder(180).build();
     }
 
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) throws Exception {

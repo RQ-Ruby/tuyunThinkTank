@@ -18,6 +18,7 @@
     "@ant-design/icons-vue": "^7.0.1",
     "ant-design-vue": "^4.2.6",
     "axios": "^1.9.0",
+    "dayjs": "^1.11.13",
     "file-saver": "^2.0.5",
     "pinia": "^2.2.6",
     "tslib": "^2.8.1",

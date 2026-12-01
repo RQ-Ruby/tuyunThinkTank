@@ -19,6 +19,7 @@ public class AgentTurnContext {
     private AgentChat chat;
     private AgentTurn turn;
     private String userMessage;
+    private Long pictureId;
     private List<AgentAttachment> attachments;
     private List<AgentTool> tools;
     private AgentEventPublisher eventPublisher;

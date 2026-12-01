@@ -33,15 +33,15 @@ public class RateLimiterAspect {
     @Around("@annotation(rateLimiter)")
     public Object doInterceptor(ProceedingJoinPoint joinPoint, RateLimiter rateLimiter) throws Throwable {
         String key = rateLimiter.key();
-        int time = tuyunProperties.getRateLimit().getWindowSeconds();
-        int count = tuyunProperties.getRateLimit().getCount();
+        int time = rateLimiter.time() > 0 ? rateLimiter.time() : tuyunProperties.getRateLimit().getWindowSeconds();
+        int count = rateLimiter.count() > 0 ? rateLimiter.count() : tuyunProperties.getRateLimit().getCount();
 
         // 获取当前请求
         RequestAttributes requestAttributes = RequestContextHolder.currentRequestAttributes();
         HttpServletRequest request = ((ServletRequestAttributes) requestAttributes).getRequest();
         
-        // 获取 IP 地址
-        String ipAddr = getIpAddress(request);
+        // 直接使用传输层来源地址，避免客户端伪造转发头绕过限流
+        String ipAddr = request.getRemoteAddr();
         
         // 组合 Key: rate_limit:key:ip
         String redisKey = "rate_limit:" + key + ":" + ipAddr;
@@ -62,20 +62,5 @@ public class RateLimiterAspect {
         return joinPoint.proceed();
     }
     
-    /**
-     * 获取 IP 地址
-     */
-    private String getIpAddress(HttpServletRequest request) {
-        String ip = request.getHeader("x-forwarded-for");
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
-        }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ip == null || ip.length() == 0 || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
-        return ip;
-    }
+
 }

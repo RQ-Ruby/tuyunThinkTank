@@ -98,7 +98,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { PictureOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   listPictureTagCategoryUsingGet,
   searchKeywordUsingPost,
@@ -110,26 +110,38 @@ import { useLocaleStore } from '@/stores/useLocaleStore'
 
 type SearchMode = 'keyword' | 'semantic' | 'similar'
 
+interface ExplorerRouteState {
+  mode: SearchMode
+  q: string
+  category: string
+  tags: string[]
+  page: number
+}
+
 const route = useRoute()
+const router = useRouter()
 const localeStore = useLocaleStore()
 const categoryList = ref<string[]>([])
 const tagList = ref<string[]>([])
-const selectedCategory = ref('all')
-const selectedTags = ref<string[]>([])
+
+const initialQuery = readExplorerQuery(route.query)
+const searchMode = ref<SearchMode>(initialQuery.mode)
+const semanticQuery = ref(initialQuery.mode === 'semantic' ? initialQuery.q : '')
+const referenceFile = ref<File>()
+const referenceFileInput = ref<HTMLInputElement>()
+const selectedCategory = ref(initialQuery.mode === 'keyword' ? initialQuery.category : 'all')
+const selectedTags = ref(initialQuery.mode === 'keyword' ? initialQuery.tags : [])
 const dataList = ref<API.PictureVO[]>([])
 const matchMap = ref<Record<string, API.PictureMatchVO>>({})
 const total = ref(0)
 const loading = ref(true)
-const searchMode = ref<SearchMode>(normaliseMode(route.query.mode))
-const semanticQuery = ref('')
-const referenceFile = ref<File>()
-const referenceFileInput = ref<HTMLInputElement>()
 
 const searchParams = reactive<API.PictureQueryRequest>({
-  current: 1,
+  current: initialQuery.page,
   pageSize: 18,
   sortField: 'createTime',
   sortOrder: 'descend',
+  searchText: initialQuery.mode === 'keyword' ? initialQuery.q : undefined,
 })
 
 const modes = computed(() => [
@@ -155,8 +167,94 @@ const resultNote = computed(() => {
   return localeStore.ll('IMAGE SIMILARITY / ONE-TIME REFERENCE', '画面相似 / 一次性参考')
 })
 
+function readQueryString(value: unknown): string {
+  const raw = Array.isArray(value) ? value.find((item) => typeof item === 'string') : value
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+
+function readQueryTags(value: unknown): string[] {
+  const values = Array.isArray(value) ? value : value == null ? [] : [value]
+  const tags = values.flatMap((item) => typeof item === 'string' ? item.split(',') : [])
+  return Array.from(new Set(tags.map((tag) => tag.trim()).filter(Boolean)))
+}
+
 function normaliseMode(value: unknown): SearchMode {
   return value === 'semantic' || value === 'similar' ? value : 'keyword'
+}
+
+function normalisePage(value: unknown): number {
+  const parsed = Number.parseInt(readQueryString(value), 10)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+}
+
+function readExplorerQuery(query: typeof route.query): ExplorerRouteState {
+  return {
+    mode: normaliseMode(query.mode),
+    q: readQueryString(query.q),
+    category: readQueryString(query.category) || 'all',
+    tags: readQueryTags(query.tags),
+    page: normalisePage(query.page),
+  }
+}
+
+function currentSearchText(): string {
+  if (searchMode.value === 'keyword') return searchParams.searchText?.trim() ?? ''
+  if (searchMode.value === 'semantic') return semanticQuery.value.trim()
+  return ''
+}
+
+function sameTags(left: string[], right: string[]): boolean {
+  return left.length === right.length && left.every((tag, index) => tag === right[index])
+}
+
+function routeStateMatches(next: ExplorerRouteState): boolean {
+  if (next.mode !== searchMode.value || next.page !== (searchParams.current ?? 1)) return false
+  if (next.mode === 'keyword') {
+    return next.q === currentSearchText()
+      && next.category === selectedCategory.value
+      && sameTags(next.tags, selectedTags.value)
+  }
+  if (next.mode === 'semantic') return next.q === semanticQuery.value.trim()
+  return true
+}
+
+function applyRouteState(next: ExplorerRouteState) {
+  searchMode.value = next.mode
+  searchParams.current = next.page
+  if (next.mode === 'keyword') {
+    searchParams.searchText = next.q
+    selectedCategory.value = next.category
+    selectedTags.value = next.tags
+    return
+  }
+  selectedCategory.value = 'all'
+  selectedTags.value = []
+  if (next.mode === 'semantic') semanticQuery.value = next.q
+}
+
+function buildRouteQuery(): Record<string, string | string[]> {
+  const query: Record<string, string | string[]> = {
+    mode: searchMode.value,
+    page: String(searchParams.current ?? 1),
+  }
+  const q = currentSearchText()
+  if (q) query.q = q
+  if (searchMode.value === 'keyword') {
+    if (selectedCategory.value !== 'all') query.category = selectedCategory.value
+    if (selectedTags.value.length) query.tags = [...selectedTags.value]
+  }
+  return query
+}
+
+function syncRouteQuery() {
+  void router.replace({ query: buildRouteQuery() })
+}
+
+function clearResults() {
+  dataList.value = []
+  matchMap.value = {}
+  total.value = 0
+  loading.value = false
 }
 
 const normaliseMatchRecords = (payload: any) => {
@@ -207,17 +305,13 @@ const fetchData = async () => {
     let res: any
     if (searchMode.value === 'semantic') {
       if (!semanticQuery.value.trim()) {
-        dataList.value = []
-        matchMap.value = {}
-        total.value = 0
+        clearResults()
         return
       }
       res = await searchSemanticUsingPost({ query: semanticQuery.value.trim(), current, pageSize })
     } else if (searchMode.value === 'similar') {
       if (!referenceFile.value) {
-        dataList.value = []
-        matchMap.value = {}
-        total.value = 0
+        clearResults()
         return
       }
       res = await searchSimilarUsingPost(referenceFile.value, { current, pageSize, limit: pageSize })
@@ -242,6 +336,22 @@ const fetchData = async () => {
   }
 }
 
+const refreshForCurrentMode = () => {
+  if (searchMode.value === 'keyword') {
+    void fetchData()
+    return
+  }
+  if (searchMode.value === 'semantic' && semanticQuery.value.trim()) {
+    void fetchData()
+    return
+  }
+  if (searchMode.value === 'similar' && referenceFile.value) {
+    void fetchData()
+    return
+  }
+  clearResults()
+}
+
 const doSearch = () => {
   if (searchMode.value === 'semantic' && !semanticQuery.value.trim()) {
     message.warning(localeStore.ll('Describe the image you need', '请先描述想找的画面'))
@@ -252,6 +362,7 @@ const doSearch = () => {
     return
   }
   searchParams.current = 1
+  syncRouteQuery()
   void fetchData()
 }
 
@@ -261,15 +372,8 @@ const switchMode = (mode: SearchMode) => {
   searchParams.current = 1
   selectedCategory.value = 'all'
   selectedTags.value = []
-  if (mode === 'keyword') void fetchData()
-  else if (mode === 'semantic' && semanticQuery.value.trim()) void fetchData()
-  else if (mode === 'similar' && referenceFile.value) void fetchData()
-  else {
-    dataList.value = []
-    matchMap.value = {}
-    total.value = 0
-    loading.value = false
-  }
+  syncRouteQuery()
+  refreshForCurrentMode()
 }
 
 const selectCategory = (category: string) => {
@@ -304,18 +408,22 @@ const resetFilters = () => {
 
 const onPageChange = (page: number) => {
   searchParams.current = page
+  syncRouteQuery()
   void fetchData()
 }
 
 watch(
-  () => route.query.mode,
-  (value) => {
-    const nextMode = normaliseMode(value)
-    if (nextMode !== searchMode.value) switchMode(nextMode)
+  () => route.fullPath,
+  () => {
+    const next = readExplorerQuery(route.query)
+    if (routeStateMatches(next)) return
+    applyRouteState(next)
+    refreshForCurrentMode()
   },
 )
 
 onMounted(async () => {
+  syncRouteQuery()
   await Promise.all([getTagCategoryOptions(), fetchData()])
 })
 </script>

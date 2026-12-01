@@ -35,7 +35,7 @@ public class ImportToLibraryTool implements AgentTool {
                         "targetSpaceId", AgentSchema.property("integer", "目标空间编号"),
                         "submit", AgentSchema.property("boolean", "是否立即提交审核"),
                         "requestId", AgentSchema.property("string", "请求幂等编号，可不填")
-                ), "sourcePictureId", "targetSpaceId")).readOnly(false).requiresConfirmation(false).timeoutMs(30000).sortOrder(60).build();
+                ), "sourcePictureId", "targetSpaceId")).readOnly(false).requiresConfirmation(true).timeoutMs(30000).sortOrder(60).build();
     }
 
     @Override @Transactional(rollbackFor = Exception.class)

@@ -4,25 +4,21 @@ import com.RQ.tuyunthinktank.event.PictureIndexRequestedEvent;
 import com.RQ.tuyunthinktank.mapper.PictureIndexSyncMapper;
 import com.RQ.tuyunthinktank.model.entity.PictureIndexSync;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import javax.annotation.Resource;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
  * 维护图片索引同步任务，并把外部索引刷新推迟到 MySQL 事务提交之后。
  */
-@Slf4j
 @Service
 public class PictureIndexSyncService {
 
@@ -47,6 +43,9 @@ public class PictureIndexSyncService {
             return;
         }
         final List<String> normalizedTargets = normalizeTargets(targets);
+        if (normalizedTargets.isEmpty()) {
+            return;
+        }
         for (String target : normalizedTargets) {
             pictureIndexSyncMapper.upsertPending(pictureId, target, revision == null ? 0 : revision);
         }
@@ -106,15 +105,27 @@ public class PictureIndexSyncService {
         return updated > 0;
     }
 
-    public void markProcessing(Long id) {
-        pictureIndexSyncMapper.markProcessing(id);
+    public boolean markProcessing(Long id, Integer revision) {
+        if (id == null || revision == null) {
+            return false;
+        }
+        return pictureIndexSyncMapper.markProcessing(id, revision) > 0;
     }
 
-    public void markSuccess(Long id) {
-        pictureIndexSyncMapper.markSuccess(id);
+    public boolean markSuccess(Long id, Integer revision) {
+        if (id == null || revision == null) {
+            return false;
+        }
+        if (pictureIndexSyncMapper.markSuccess(id, revision) > 0) {
+            return true;
+        }
+        return pictureIndexSyncMapper.releaseStaleProcessing(id, revision) > 0;
     }
 
-    public void markFailure(Long id, Throwable throwable) {
+    public boolean markFailure(Long id, Integer revision, Throwable throwable) {
+        if (id == null || revision == null) {
+            return false;
+        }
         String message = throwable == null ? "未知错误" : throwable.getMessage();
         if (message == null) {
             message = throwable.getClass().getSimpleName();
@@ -122,7 +133,28 @@ public class PictureIndexSyncService {
         if (message.length() > 1000) {
             message = message.substring(0, 1000);
         }
-        pictureIndexSyncMapper.markFailure(id, message);
+        if (pictureIndexSyncMapper.markFailure(id, revision, message) > 0) {
+            return true;
+        }
+        return pictureIndexSyncMapper.releaseStaleProcessing(id, revision) > 0;
+    }
+
+    /**
+     * 旧任务结束前若已有新修订号到达，重新发布一次当前期望版本。
+     */
+    public boolean requeueIfPending(Long pictureId, String targetType) {
+        PictureIndexSync sync = getByPictureAndTarget(pictureId, targetType);
+        if (sync == null || !STATUS_PENDING.equals(sync.getStatus())) {
+            return false;
+        }
+        int desiredRevision = sync.getDesiredRevision() == null ? 0 : sync.getDesiredRevision();
+        int processedRevision = sync.getProcessedRevision() == null ? -1 : sync.getProcessedRevision();
+        if (processedRevision >= desiredRevision) {
+            return false;
+        }
+        applicationEventPublisher.publishEvent(new PictureIndexRequestedEvent(
+                pictureId, desiredRevision, Collections.singletonList(targetType)));
+        return true;
     }
 
     private List<String> normalizeTargets(Collection<String> targets) {

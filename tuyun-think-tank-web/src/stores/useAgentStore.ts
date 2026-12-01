@@ -150,7 +150,7 @@ export const useAgentStore = defineStore('agent', () => {
     } catch { }
   }
 
-  async function send(text: string, contextSpaceId?: number) {
+  async function send(text: string, contextSpaceId?: number, pictureId?: number) {
     const content = text.trim()
     if (!content || running.value) return
     if (!activeChat.value) await newChat(contextSpaceId)
@@ -173,6 +173,7 @@ export const useAgentStore = defineStore('agent', () => {
         message: content,
         clientRequestId: makeRequestId(),
         contextSpaceId: contextSpaceId ?? activeChat.value.contextSpaceId,
+        pictureId,
         attachmentIds: attachments.value.map((item) => item.id),
       })
       if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to start the conversation', '启动对话失败'))

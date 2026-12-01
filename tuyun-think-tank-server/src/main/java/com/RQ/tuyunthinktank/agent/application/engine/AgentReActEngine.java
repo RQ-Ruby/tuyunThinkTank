@@ -67,7 +67,8 @@ public class AgentReActEngine implements ReActEngine {
         List<AgentTool> tools = context.getTools() == null ? registry.enabledTools(context.getActor()) : context.getTools();
         List<Map<String, Object>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", promptBuilder.build(context.getActor(), context.getChat(),
-                context.getUserMessage(), context.getSelections(), context.getLastBatchSummary(), tools)));
+                context.getUserMessage(), context.getSelections(), context.getLastBatchSummary(),
+                context.getPictureId(), tools)));
         messages.addAll(chatService.modelHistory(context.getChat().getId(), properties.getAgent().getMaxHistoryMessages()));
         boolean followupsWritten = false;
         int modelCalls = 0;
@@ -95,7 +96,7 @@ public class AgentReActEngine implements ReActEngine {
                         steps++;
                         ToolCallOutcome outcome = executeToolCall(context, call, steps, tools);
                         messages.add(toolMessage(call.getId(), outcome.result));
-                        if (AgentResultStatus.OK.equals(outcome.result.getStatus())
+                        if (AgentResultStatus.isSuccess(outcome.result.getStatus())
                                 && "set_followups".equals(call.getName())) followupsWritten = true;
                         if (outcome.waitingConfirmation) {
                             turn.setStatus(AgentTurnStatus.WAITING_CONFIRMATION);
@@ -174,7 +175,7 @@ public class AgentReActEngine implements ReActEngine {
         ToolResult result;
         try {
             result = runWithTimeout(tool, toolContext, args, descriptor.getTimeoutMs());
-            row.setStatus(AgentResultStatus.OK.equals(result.getStatus()) ? "SUCCEEDED" : "FAILED");
+            row.setStatus(AgentResultStatus.isSuccess(result.getStatus()) ? "SUCCEEDED" : "FAILED");
         } catch (TimeoutException e) {
             result = ToolResult.failed("工具执行超时，请稍后重试", "TOOL_TIMEOUT", true);
             row.setStatus("FAILED");
@@ -184,7 +185,7 @@ public class AgentReActEngine implements ReActEngine {
             row.setStatus("FAILED");
         }
         row.setResultJson(toJson(result)); row.setSummary(trim(result.getMessage(), 512));
-        row.setErrorCode(result.getErrorCode()); row.setErrorMessage(AgentResultStatus.OK.equals(result.getStatus()) ? null : trim(result.getMessage(), 1024));
+        row.setErrorCode(result.getErrorCode()); row.setErrorMessage(AgentResultStatus.isSuccess(result.getStatus()) ? null : trim(result.getMessage(), 1024));
         row.setBusinessResultId(result.getBusinessResultId()); row.setFinishedAt(new Date());
         if (result.isConfirmationRequired()) {
             row.setStatus("WAITING_CONFIRMATION"); row.setConfirmationToken(java.util.UUID.randomUUID().toString());
@@ -197,7 +198,7 @@ public class AgentReActEngine implements ReActEngine {
             return new ToolCallOutcome(result, true);
         }
         toolCallMapper.updateById(row);
-        String eventType = AgentResultStatus.OK.equals(result.getStatus()) ? "tool.call.completed" : "tool.call.failed";
+        String eventType = AgentResultStatus.isSuccess(result.getStatus()) ? "tool.call.completed" : "tool.call.failed";
         eventPublisher.publish(context.getTurn().getId(), eventType, Map.of(
                 "toolCallId", row.getId(), "callId", row.getCallId(), "toolName", name,
                 "displayName", descriptor.getDisplayName(), "status", result.getStatus(),

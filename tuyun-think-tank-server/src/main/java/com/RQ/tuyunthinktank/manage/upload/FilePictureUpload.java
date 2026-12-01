@@ -1,6 +1,7 @@
 package com.RQ.tuyunthinktank.manage.upload;
 
 import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.StrUtil;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
@@ -9,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import java.io.File;
+import java.util.Locale;
 
 /**
  * @author RQ
@@ -35,7 +37,8 @@ public class FilePictureUpload extends PictureUploadTemplate {
 
         // 3. 文件格式校验
         String originalFilename = multipartFile.getOriginalFilename();
-        String fileExtension = FileUtil.getSuffix(originalFilename).toLowerCase();
+        String fileExtension = StrUtil.blankToDefault(FileUtil.getSuffix(originalFilename), "")
+                .toLowerCase(Locale.ROOT);
         ThrowUtils.throwIf(!tuyunProperties.getUpload().getAllowedExtensions().contains(fileExtension),
                 ErrorCode.PARAMS_ERROR, "仅支持JPG/PNG/WEBP格式");
     }

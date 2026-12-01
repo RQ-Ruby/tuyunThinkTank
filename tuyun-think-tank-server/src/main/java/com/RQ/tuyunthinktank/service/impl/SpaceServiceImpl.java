@@ -12,6 +12,7 @@ import com.RQ.tuyunthinktank.manage.sharding.DynamicShardingManager;
 import com.RQ.tuyunthinktank.model.dto.space.SpaceAddRequest;
 import com.RQ.tuyunthinktank.model.dto.space.SpaceQueryRequest;
 import com.RQ.tuyunthinktank.model.entity.Space;
+import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.SpaceLevelEnum;
 import com.RQ.tuyunthinktank.model.enums.SpaceTypeEnum;
@@ -20,10 +21,13 @@ import com.RQ.tuyunthinktank.model.vo.SpaceRoleEnum;
 import com.RQ.tuyunthinktank.service.SpaceUserService;
 import com.RQ.tuyunthinktank.model.vo.SpaceVO;
 import com.RQ.tuyunthinktank.service.SpaceService;
+import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -42,6 +46,7 @@ import java.util.stream.Collectors;
  * @description 针对表【space(空间)】的数据库操作Service实现
  * @createDate 2025-08-04 18:17:26
  */
+@Slf4j
 @Service
 public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         implements SpaceService {
@@ -54,6 +59,10 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     private DynamicShardingManager dynamicShardingManager;
     @Resource
     private SpaceUserService spaceUserService;
+
+    @Lazy
+    @Resource
+    private PictureService pictureService;
 
     /**
      * @description 添加空间
@@ -84,7 +93,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
         space.setUserId(userId);  // 设置空间所属用户ID
 
         // 权限校验：非管理员用户尝试创建非普通空间时抛出异常
-        if (SpaceLevelEnum.COMMON.getValue() != spaceAddRequest.getSpaceLevel() && !userService.isAdmin(loginUser)) {
+        if (SpaceLevelEnum.COMMON.getValue() != space.getSpaceLevel() && !userService.isAdmin(loginUser)) {
             throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限创建指定级别的空间");
         }
 
@@ -129,6 +138,67 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
 //            }
             return spaceId;
         }
+    }
+
+    /**
+     * 删除空间前先逐张清理空间图片，避免逻辑删除空间后留下图片、对象存储和索引孤儿资源。
+     */
+    @Override
+    public void deleteSpace(Long spaceId, User loginUser) {
+        ThrowUtils.throwIf(spaceId == null || spaceId <= 0, ErrorCode.PARAMS_ERROR, "空间 ID 非法");
+        ThrowUtils.throwIf(loginUser == null || loginUser.getId() == null, ErrorCode.NOT_LOGIN_ERROR, "用户未登录");
+
+        Space oldSpace = this.getById(spaceId);
+        ThrowUtils.throwIf(oldSpace == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
+        if (!userService.isAdmin(loginUser) && !oldSpace.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR);
+        }
+
+        int deletedPictureCount = 0;
+        try {
+            while (true) {
+                List<Picture> pictureBatch = pictureService.lambdaQuery()
+                        .select(Picture::getId)
+                        .eq(Picture::getSpaceId, spaceId)
+                        .orderByAsc(Picture::getId)
+                        .last("LIMIT 200")
+                        .list();
+                if (CollUtil.isEmpty(pictureBatch)) {
+                    break;
+                }
+                for (Picture picture : pictureBatch) {
+                    pictureService.deletePicture(picture.getId(), loginUser);
+                    deletedPictureCount++;
+                }
+            }
+        } catch (RuntimeException e) {
+            log.error("空间图片清理中断，空间保留待重试，spaceId={}，已删除图片数={}，操作者={}",
+                    spaceId, deletedPictureCount, loginUser.getId(), e);
+            throw e;
+        }
+
+        // 图片清空后再锁定空间并检查一次，防止并发上传把新图片留在已删除空间下
+        transactionTemplate.execute(status -> {
+            Space lockedSpace = this.lambdaQuery()
+                    .eq(Space::getId, spaceId)
+                    .last("FOR UPDATE")
+                    .one();
+            ThrowUtils.throwIf(lockedSpace == null, ErrorCode.NOT_FOUND_ERROR, "空间不存在");
+            boolean hasPicture = pictureService.lambdaQuery()
+                    .eq(Picture::getSpaceId, spaceId)
+                    .exists();
+            ThrowUtils.throwIf(hasPicture, ErrorCode.OPERATION_ERROR, "空间仍有图片，已中止删除，请重试");
+
+            spaceUserService.lambdaUpdate()
+                    .eq(SpaceUser::getSpaceId, spaceId)
+                    .remove();
+            boolean removed = this.removeById(spaceId);
+            ThrowUtils.throwIf(!removed, ErrorCode.OPERATION_ERROR, "空间删除失败");
+            return true;
+        });
+
+        log.info("空间删除成功，spaceId={}，已删除图片数={}，操作者={}",
+                spaceId, deletedPictureCount, loginUser.getId());
     }
 
     /**

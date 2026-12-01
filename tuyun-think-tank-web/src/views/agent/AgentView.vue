@@ -158,12 +158,17 @@ const starters = computed(() => [
   localeStore.ll('Compare the negative space in these images', '比较一下这几张图的留白'),
   localeStore.ll('Use a reference image to find similar assets', '用参考图找相似素材'),
 ])
+const pictureId = computed(() => {
+  const value = Array.isArray(route.query.pictureId) ? route.query.pictureId[0] : route.query.pictureId
+  const parsed = Number(value)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined
+})
 const contextTitle = computed(() => {
-  if (route.query.pictureId) return localeStore.ll('Selected archive asset', '已选图库素材')
+  if (pictureId.value) return localeStore.ll('Selected archive asset', '已选图库素材')
   if (agent.activeChat?.contextSpaceId) return localeStore.ll('Workspace ', '空间 ') + agent.activeChat.contextSpaceId
   return localeStore.ll('Public archive', '公共图库')
 })
-const contextHint = computed(() => route.query.pictureId ? localeStore.ll('The asset context will be included in this session.', '本次会话会带上当前素材上下文。') : localeStore.ll('All candidates respect your current visibility scope.', '所有候选都会遵守当前可见范围。'))
+const contextHint = computed(() => pictureId.value ? localeStore.ll('The asset context will be included in this session.', '本次会话会带上当前素材上下文。') : localeStore.ll('All candidates respect your current visibility scope.', '所有候选都会遵守当前可见范围。'))
 const sessionStatus = computed(() => agent.running ? localeStore.ll('Working', '处理中') : agent.confirmation ? localeStore.ll('Awaiting confirmation', '等待确认') : localeStore.ll('Ready', '就绪'))
 const displayProgress = computed(() => {
   const progress = agent.progress
@@ -198,8 +203,8 @@ watch(() => [agent.messages.length, agent.messages.map((item) => item.content).j
 
 const changeChat = async (chatId: number) => { try { await agent.openChat(chatId); await scrollToEnd() } catch (error: any) { message.error(error?.message || localeStore.ll('Unable to load conversation', '会话加载失败')) } }
 const newChat = async () => { if (agent.running) return; try { await agent.newChat(agent.activeChat?.contextSpaceId); draft.value = ''; await scrollToEnd() } catch (error: any) { message.error(error?.message || localeStore.ll('Unable to create conversation', '创建会话失败')) } }
-const sendDraft = async () => { const value = draft.value.trim(); if (!value || agent.running) return; draft.value = ''; await agent.send(value); await scrollToEnd() }
-const sendStarter = async (value: string) => { if (agent.running) return; draft.value = ''; await agent.send(value); await scrollToEnd() }
+const sendDraft = async () => { const value = draft.value.trim(); if (!value || agent.running) return; draft.value = ''; await agent.send(value, undefined, pictureId.value); await scrollToEnd() }
+const sendStarter = async (value: string) => { if (agent.running) return; draft.value = ''; await agent.send(value, undefined, pictureId.value); await scrollToEnd() }
 const handleEnter = (event: KeyboardEvent) => { if (!event.shiftKey) { event.preventDefault(); void sendDraft() } }
 const pickFile = () => fileInput.value?.click()
 const onFileChange = async (event: Event) => { const file = (event.target as HTMLInputElement).files?.[0]; if (!file) return; try { await agent.attach(file) } catch (error: any) { message.error(error?.message || localeStore.ll('Attachment upload failed', '附件上传失败')) } finally { if (fileInput.value) fileInput.value.value = '' } }
@@ -207,7 +212,7 @@ const onFileChange = async (event: Event) => { const file = (event.target as HTM
 onMounted(async () => {
   window.scrollTo(0, 0)
   try { await agent.bootstrap() } catch (error: any) { message.error(error?.message || localeStore.ll('Unable to open the curator', '策展助手打开失败')) }
-  if (route.query.pictureId) draft.value = localeStore.ll('Analyse this asset and suggest related or visually similar selections.', '分析当前素材，并推荐同主题或画面相似的素材。')
+  if (pictureId.value) draft.value = localeStore.ll('Analyse this asset and suggest related or visually similar selections.', '分析当前素材，并推荐同主题或画面相似的素材。')
   await scrollToEnd()
 })
 </script>

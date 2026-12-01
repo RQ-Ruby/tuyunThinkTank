@@ -53,7 +53,8 @@ const router = useRouter()
 const loginUserStore = useLoginUserStore()
 const localeStore = useLocaleStore()
 const loading = ref(false)
-const formState = reactive<API.UserLoginRequest>({ userAccount: '', userPassword: '' })
+const initialAccount = typeof route.query.account === 'string' ? route.query.account : ''
+const formState = reactive<API.UserLoginRequest>({ userAccount: initialAccount, userPassword: '' })
 const handleSubmit = async (values: API.UserLoginRequest) => {
   loading.value = true
   try {

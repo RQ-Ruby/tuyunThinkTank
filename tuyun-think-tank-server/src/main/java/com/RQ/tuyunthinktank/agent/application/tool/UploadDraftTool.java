@@ -32,7 +32,7 @@ public class UploadDraftTool implements AgentTool {
                         "url", AgentSchema.property("string", "可访问的图片链接"),
                         "targetSpaceId", AgentSchema.property("integer", "目标空间编号"),
                         "name", AgentSchema.property("string", "图片名称")), "targetSpaceId"))
-                .readOnly(false).requiresConfirmation(false).timeoutMs(30000).sortOrder(140).build();
+                .readOnly(false).requiresConfirmation(true).timeoutMs(30000).sortOrder(140).build();
     }
 
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) throws Exception {
