@@ -958,9 +958,6 @@ input:-webkit-autofill:focus,
   opacity: 0;
   transform: translateY(-8px);
 }
-.ty-page.flow-page > * {
-  animation: none;
-}
 .ty-page > * {
   animation: ty-page-reveal 0.72s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
