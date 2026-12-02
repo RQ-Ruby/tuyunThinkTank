@@ -38,6 +38,7 @@ export interface AgentToolEvent {
   displayName?: string
   status: 'running' | 'success' | 'failed' | 'cancelled'
   summary?: string
+  data?: Record<string, any>
   timestamp: string
 }
 
@@ -273,7 +274,7 @@ export const useAgentStore = defineStore('agent', () => {
     if (type === 'tool.call.completed' || type === 'tool.call.failed' || type === 'tool.call.cancelled') {
       const assistant = currentAssistant()
       const item = assistant?.toolEvents?.find((tool) => tool.callId === payload.callId || tool.toolCallId === payload.toolCallId)
-      if (item) { item.status = type === 'tool.call.completed' ? 'success' : type === 'tool.call.cancelled' ? 'cancelled' : 'failed'; item.summary = payload.summary || item.summary }
+      if (item) { item.status = type === 'tool.call.completed' ? 'success' : type === 'tool.call.cancelled' ? 'cancelled' : 'failed'; item.summary = payload.summary || item.summary; item.data = payload.data || item.data }
       progress.value = payload.summary || (type === 'tool.call.completed' ? localeStore.ll('Tool completed', '工具已完成') : localeStore.ll('Tool call failed', '工具调用失败'))
       return
     }

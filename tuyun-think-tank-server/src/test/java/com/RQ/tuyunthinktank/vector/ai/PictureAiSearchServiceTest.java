@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -51,7 +52,7 @@ class PictureAiSearchServiceTest {
     @InjectMocks private PictureAiSearchService pictureAiSearchService;
 
     @Test
-    void aiSearchFiltersLowVisionScoresAndKeepsVisualRelevanceOrder() {
+    void aiSearchUsesIndependentRoutesAndVisionScoreOrder() {
         PictureQueryPlan plan = new PictureQueryPlan();
         plan.setOriginalQuery("蓝色");
         plan.setColorTone("蓝色");
@@ -81,7 +82,7 @@ class PictureAiSearchServiceTest {
             vo.setThumbnailUrl("/gallery/22.jpg");
             return vo;
         });
-        when(pictureVisionReranker.score(eq("蓝色"), eq(plan.getStructuredText()), anyList(), anyInt()))
+        when(pictureVisionReranker.score(eq("蓝色"), eq(plan.getStructuredText()), anyList(), anyMap(), anyInt()))
                 .thenReturn(Map.of(1L, 95D, 2L, 20D));
         SemanticSearchRequest request = new SemanticSearchRequest();
         request.setQuery("蓝色");
@@ -91,10 +92,11 @@ class PictureAiSearchServiceTest {
 
         Page<PictureMatchVO> result = pictureAiSearchService.search(request, null);
 
-        assertEquals(1, result.getTotal());
+        assertEquals(2, result.getTotal());
         assertEquals(1L, result.getRecords().get(0).getPicture().getId());
         assertEquals(0.95D, result.getRecords().get(0).getScore(), 0.0001D);
-        assertEquals("AI 视觉复核", result.getRecords().get(0).getMatchReason());
+        assertEquals(0.20D, result.getRecords().get(1).getScore(), 0.0001D);
+        assertEquals(true, result.getRecords().get(0).getMatchReason().startsWith("AI 视觉排序"));
     }
 
     private Picture picture(Long id, String name, String tags) {

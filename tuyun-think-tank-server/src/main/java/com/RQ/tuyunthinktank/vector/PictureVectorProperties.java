@@ -69,10 +69,6 @@ public class PictureVectorProperties {
      */
     private int aiRerankLimit = 16;
 
-    /**
-     * AI 综合检索保留候选的最低视觉匹配分，范围 0 到 100。
-     */
-    private int aiRerankMinScore = 55;
 
     /**
      * AI 视觉复核请求超时时间，单位毫秒。

@@ -152,6 +152,19 @@
                 </div>
               </details>
 
+              <section v-if="editPreviewEvents(message).length" class="edit-preview-section">
+                <div v-for="preview in editPreviewEvents(message)" :key="`${preview.callId}-${preview.data?.taskId}`" class="edit-preview-card">
+                  <a-image class="edit-preview-image" :src="preview.data?.previewUrl" :preview="true" :alt="`AI edit preview ${preview.data?.taskId}`" />
+                  <div class="edit-preview-meta">
+                    <span>EDIT PREVIEW</span>
+                    <strong>{{ localeStore.ll('Generated preview', '已生成预览') }}{{ preview.data?.ratio ? ` · ${preview.data.ratio}` : '' }}</strong>
+                    <small v-if="preview.data?.savedToDraft">{{ localeStore.ll('Saved to drafts automatically', '已自动保存为草稿') }} · #{{ preview.data?.draftPictureId }}</small>
+                    <small v-else-if="preview.data?.autoSaveError" class="edit-preview-warning">{{ localeStore.ll('Preview generated; draft save failed', '预览已生成，草稿保存失败') }}</small>
+                    <router-link v-if="preview.data?.draftDetailUrl" :to="preview.data?.draftDetailUrl">{{ localeStore.ll('Open draft', '查看草稿') }} ↗</router-link>
+                  </div>
+                </div>
+              </section>
+
               <div v-if="message.type === 'error'" class="assistant-error">
                 <p>{{ message.content }}</p>
                 <button type="button" @click="retryMessage(message)">{{ localeStore.ll('Try again', '再试一次') }} ↗</button>
@@ -353,6 +366,7 @@ const displayToolSummary = (summary: string | undefined, status: string) => {
   return summary || (status === 'running' ? localeStore.ll('In progress', '进行中') : status === 'cancelled' ? localeStore.ll('Cancelled', '已取消') : status === 'failed' ? localeStore.ll('Failed', '失败') : localeStore.ll('Completed', '已完成'))
 }
 
+const editPreviewEvents = (message: AgentUiMessage) => message.toolEvents?.filter((tool) => tool.data?.kind === 'image_preview' && tool.data?.previewUrl && !(message.displayContent ?? message.content ?? '').includes(String(tool.data.previewUrl))) ?? []
 const hasRunningTool = (message: AgentUiMessage) => Boolean(message.toolEvents?.some((tool) => tool.status === 'running'))
 const toolTraceLabel = (message: AgentUiMessage) => {
   const count = message.toolEvents?.length ?? 0
@@ -1011,6 +1025,15 @@ onMounted(async () => {
   line-height: 1.75;
   overflow-wrap: anywhere;
 }
+.assistant-text :deep(img) {
+  display: block;
+  width: min(100%, 860px);
+  max-height: 260px;
+  margin: 14px 0;
+  border-radius: 10px;
+  object-fit: contain;
+  background: #f3f2ef;
+}
 .assistant-text.streaming { min-height: 24px; }
 .type-caret {
   display: inline-block;
@@ -1103,6 +1126,76 @@ onMounted(async () => {
   cursor: pointer;
 }
 
+.edit-preview-section {
+  display: grid;
+  max-width: 900px;
+  gap: 12px;
+  margin: 10px 0 20px;
+}
+
+.edit-preview-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px;
+  overflow: hidden;
+  border: 1px solid rgba(17, 17, 15, 0.1);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.edit-preview-image,
+.edit-preview-image :deep(.ant-image-img) {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  max-height: 220px;
+  object-fit: contain;
+  background: #f3f2ef;
+}
+
+.edit-preview-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px;
+  border-left: 1px solid rgba(17, 17, 15, 0.08);
+}
+
+.edit-preview-meta > span {
+  color: var(--ty-muted-light);
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+}
+
+.edit-preview-meta strong {
+  color: var(--ty-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.edit-preview-meta small {
+  color: var(--ty-muted);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.edit-preview-warning { color: var(--ty-danger) !important; }
+
+.edit-preview-meta a {
+  width: max-content;
+  margin-top: 4px;
+  color: var(--ty-ink);
+  border-bottom: 1px solid currentColor;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .edit-preview-card { grid-template-columns: 1fr; }
+  .edit-preview-meta { border-top: 1px solid rgba(17, 17, 15, 0.08); border-left: 0; }
+}
 .candidate-section {
   margin-top: 22px;
   padding-top: 14px;

@@ -24,6 +24,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -65,6 +66,25 @@ public class PictureVisionReranker {
      */
     public Map<Long, Double> score(String query, String structuredQuery,
                                    List<PictureVO> pictures, int timeoutMs) {
+        return score(query, structuredQuery, pictures, Collections.emptyMap(), timeoutMs);
+    }
+
+    /**
+     * name: 视觉复核候选图片
+     * description: 把各检索路线的独立候选和图片像素一起交给视觉模型，由模型自行判断并排序
+     *
+     * @author richdu
+     * @date 2026/12/2 18:10
+     * @param query 用户原始检索意图
+     * @param structuredQuery 结构化画面描述
+     * @param pictures 候选图片
+     * @param routeMembership 每张图片来自哪些独立检索路线
+     * @param timeoutMs 请求超时时间
+     * @return 图片编号到匹配分的映射
+     */
+    public Map<Long, Double> score(String query, String structuredQuery,
+                                   List<PictureVO> pictures, Map<Long, List<String>> routeMembership,
+                                   int timeoutMs) {
         if (CollUtil.isEmpty(pictures)) {
             return new LinkedHashMap<>();
         }
@@ -75,8 +95,10 @@ public class PictureVisionReranker {
             try {
                 String imageInput = resolveImageInput(picture);
                 includedPictures.add(picture);
-                imageContents.add(textContent("候选 " + includedPictures.size() + "："
-                        + StrUtil.blankToDefault(picture.getName(), "")));
+                List<String> routes = picture.getId() == null || routeMembership == null ? null : routeMembership.get(picture.getId());
+                String routeText = CollUtil.isEmpty(routes) ? "候选工具" : String.join("、", routes);
+                imageContents.add(textContent("候选 " + includedPictures.size() + "｜来源路线：" + routeText
+                        + "｜名称：" + StrUtil.blankToDefault(picture.getName(), "")));
                 imageContents.add(imageContent(imageInput));
             } catch (Exception e) {
                 log.warn("AI 视觉复核跳过无法读取的候选图片，pictureId={}，error={}",
@@ -112,11 +134,11 @@ public class PictureVisionReranker {
                         "AI 视觉复核服务返回 HTTP " + response.getStatus());
             }
             String result = readMessageContent(response.body());
-            Map<Long, Double> scores = parseScores(result, includedPictures);
-            if (scores.isEmpty()) {
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核未返回有效评分");
+            JSONArray scoreArray = parseArray(result);
+            if (scoreArray == null) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核未返回有效 JSON 数组");
             }
-            return scores;
+            return parseScores(scoreArray, includedPictures);
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -137,10 +159,10 @@ public class PictureVisionReranker {
     private String buildPrompt(String query, String structuredQuery, int count) {
         return "你是图库检索视觉裁判。用户输入：" + query + "\n"
                 + "结构化检索意图：" + StrUtil.blankToDefault(structuredQuery, query) + "\n"
-                + "请逐张判断候选图片是否符合用户要求。颜色查询优先判断主色调和颜色占比；"
-                + "主体查询优先判断主体是否清楚出现；组合查询需要同时满足。颜色或主体明显不符合时必须给低分，不要因为场景相似或图片好看而提高分数。\n"
+                + "候选图片来自多条独立检索路线。来源路线只代表召回依据，不代表优先级，也不代表图片质量。\n"
+                + "请亲自查看每张图片，逐项核对用户明确提出的主体、场景、色调、构图、风格和排除条件，再自行决定最终排序。\n"
                 + "候选图片共 " + count + " 张，编号从 1 到 " + count + "。\n"
-                + "只输出 JSON 数组，每项包含 index 和 score。score 范围 0 到 100，"
+                + "只输出视觉上能支持用户需求的候选。优先保留明确匹配；没有足够精确匹配时，可以保留同主题且不违反用户明确条件的候选，并按你自己的相关性从高到低排列。用户明确指定任一有区分度的主体、色调、场景、构图或风格时，明显违反该条件的候选必须省略；明显冲突或无关的候选完全省略，不要为了凑数量输出；没有候选时必须输出空数组 []。每项包含 index 和 score，score 范围 0 到 100，"
                 + "0 表示完全不符合，100 表示完全符合。不要输出解释、Markdown 或额外文字。";
     }
 
@@ -244,8 +266,7 @@ public class PictureVisionReranker {
         return content;
     }
 
-    private Map<Long, Double> parseScores(String content, List<PictureVO> pictures) {
-        JSONArray array = parseArray(content);
+    private Map<Long, Double> parseScores(JSONArray array, List<PictureVO> pictures) {
         Map<Long, Double> scores = new LinkedHashMap<>();
         if (array == null) {
             return scores;
@@ -290,6 +311,10 @@ public class PictureVisionReranker {
                 return null;
             }
         }
+        if ("无".equals(value) || value.contains("没有符合") || value.contains("未找到") || value.contains("没有找到")) {
+            return new JSONArray();
+        }
+        log.warn("AI 视觉复核返回内容不是 JSON 数组: {}", value.length() <= 300 ? value : value.substring(0, 300));
         return null;
     }
 

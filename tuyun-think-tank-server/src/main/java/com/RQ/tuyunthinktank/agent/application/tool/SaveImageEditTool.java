@@ -54,7 +54,7 @@ public class SaveImageEditTool implements AgentTool {
             Long pictureId = AgentToolArguments.longValue(args, "pictureId");
             Picture original = support.editablePicture(pictureId, context.getActor().getUser());
             request.setId(pictureId); request.setSpaceId(original.getSpaceId()); request.setPicName(original.getName());
-        } else if (targetSpace == null || !support.canUpload(targetSpace, context.getActor().getUser())) {
+        } else if (!support.canUpload(targetSpace, context.getActor().getUser())) {
             return ToolResult.denied("另存目标空间没有上传权限");
         }
         Object upload;
@@ -68,6 +68,9 @@ public class SaveImageEditTool implements AgentTool {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("pictureId", result.getId()); data.put("saveMode", saveMode);
         data.put("status", "replace".equalsIgnoreCase(saveMode) ? "REPLACED" : "DRAFT_CREATED");
+        data.put("previewUrl", task.getPreviewUrl());
+        data.put("detailUrl", "/picture/" + result.getId());
+        data.put("spaceId", result.getSpaceId());
         return ToolResult.ok("replace".equalsIgnoreCase(saveMode) ? "原图已替换，已进入新的版本流程" : "已另存为草稿", data);
     }
 }

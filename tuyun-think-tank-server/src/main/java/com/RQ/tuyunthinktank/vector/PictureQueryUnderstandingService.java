@@ -156,10 +156,10 @@ public class PictureQueryUnderstandingService {
                 + "要求：\n"
                 + "1. 只提炼画面中可见的主体、环境、光线、色调、构图和画幅，不补写品牌、人物身份或不可见信息。\n"
                 + "2. 保留用户明确给出的数量、方向、材质、天气、空间关系和排除条件。\n"
-                + "3. keywords 是用于名称、简介和标签召回的关键词，最多 8 个。必须保留用户原词，并补充帮助找到同类画面的同义词。例如“蓝色”补充“深蓝、海水、天空”，“山峰”补充“山脉、雪山、山脊”，“城市”补充“建筑、街道、公共空间”。\n"
-                + "4. visualQueries 生成 1 到 3 条用于图片向量召回的短描述，每条都必须是可直接出现在画面中的视觉内容；颜色查询要写出具体载体，例如红色写成“红色岩石与红色落日”，蓝色写成“蓝色海水与蓝色天空”；主体查询要写清主体，例如“高耸的雪山和清晰的山脊”。\n"
+                + "3. keywords 用于名称、简介和标签召回，最多 8 个。必须保留用户原词，只补充与用户描述直接相关的同义词或视觉属性，不添加用户没有表达的对象、颜色或场景。\n"
+                + "4. visualQueries 生成 1 到 3 条用于图片向量召回的短描述。每条都完整表达同一个检索需求，不新增约束，不使用固定对象或颜色模板。\n"
                 + "5. mustInclude 只填写用户明确要求必须出现的视觉条件；avoid 只填写用户明确排斥的条件。没有时都使用空数组。\n"
-                + "6. 颜色查询要把颜色写入 colorTone；主体查询要把主体写入 subject；组合查询需要同时填写对应字段。\n"
+                + "6. 用户描述了哪类视觉属性，就填写对应字段。组合条件同时填写多个字段，各字段保持同等忠实，不自行增加优先级。\n"
                 + "7. 每个文字字段简洁具体；没有信息时使用空字符串。\n"
                 + "8. 不要输出标签堆砌，不要写审核、入库、搜索实现或技术说明。\n"
                 + "用户描述：" + query;
@@ -212,8 +212,11 @@ public class PictureQueryUnderstandingService {
         appendField(description, "色调", plan.getColorTone());
         appendField(description, "构图", plan.getComposition());
         appendField(description, "画幅", plan.getAspectRatio());
-        List<String> exclusions = plan.getExclusions();
+        appendField(description, "必含", plan.getMustInclude().isEmpty() ? null : String.join("、", plan.getMustInclude()));
+        LinkedHashSet<String> exclusions = new LinkedHashSet<>(plan.getExclusions());
+        exclusions.addAll(plan.getAvoid());
         appendField(description, "排除项", exclusions.isEmpty() ? "无" : String.join("、", exclusions));
+
         return description.toString().trim();
     }
 

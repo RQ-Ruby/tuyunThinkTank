@@ -2,12 +2,16 @@ package com.RQ.tuyunthinktank.agent.application.service;
 
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentEditTask;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentEditTaskMapper;
+import com.RQ.tuyunthinktank.agent.infrastructure.storage.AgentLocalMultipartFile;
 import com.RQ.tuyunthinktank.api.aliyunai.AliYunAiApi;
 import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskRequest;
 import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskResponse;
 import com.RQ.tuyunthinktank.common.LocalGalleryAssetResolver;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.model.entity.Picture;
+import com.RQ.tuyunthinktank.model.dto.picture.PictureUploadRequest;
+import com.RQ.tuyunthinktank.model.entity.User;
+import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -94,6 +98,31 @@ public class AgentImageEditService {
         } catch (Exception e) {
             throw new IllegalArgumentException("预览文件不存在");
         }
+    }
+
+    /**
+     * 把已生成的预览自动保存为草稿，目标空间为空时使用当前用户的个人上传目录。
+     */
+    public PictureVO saveDraft(User user, Long taskId, Long targetSpaceId) throws Exception {
+        AgentEditTask task = getOwned(taskId, user.getId());
+        if (!"SUCCEEDED".equals(task.getStatus())) {
+            throw new IllegalArgumentException("预览尚未完成");
+        }
+        Picture source = pictureService.getById(task.getSourcePictureId());
+        PictureUploadRequest request = new PictureUploadRequest();
+        request.setSpaceId(targetSpaceId);
+        request.setPicName(buildDraftName(source, task));
+        Path preview = previewPath(task);
+        AgentLocalMultipartFile file = new AgentLocalMultipartFile("file", preview.getFileName().toString(),
+                "image/png", Files.readAllBytes(preview));
+        return pictureService.uploadPicture(file, request, user);
+    }
+
+    private String buildDraftName(Picture source, AgentEditTask task) {
+        String sourceName = source == null || source.getName() == null ? "图片" : source.getName();
+        String operation = "crop".equalsIgnoreCase(task.getOperation()) ? "裁切"
+                : "rotate".equalsIgnoreCase(task.getOperation()) ? "旋转" : "编辑";
+        return sourceName + " · " + operation + "草稿";
     }
 
     private BufferedImage readImage(String url) throws Exception {

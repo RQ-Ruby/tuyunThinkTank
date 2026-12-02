@@ -40,7 +40,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * description: 大模型综合图片检索服务，负责检索计划、多路召回、视觉复核和统一排序
+ * description: AI 综合图片检索服务，分别执行多条检索路线，再把独立结果交给视觉模型自行识图排序
  *
  * @author richdu
  * @date 2026/12/2 18:10
@@ -49,11 +49,8 @@ import java.util.Set;
 @Service
 public class PictureAiSearchService {
 
-    private static final double VECTOR_ROUTE_WEIGHT = 1.0D;
-    private static final double KEYWORD_ROUTE_WEIGHT = 0.72D;
-    private static final double GRAPH_ROUTE_WEIGHT = 0.58D;
-    private static final int RRF_BASE = 60;
     private static final int MAX_KEYWORD_CANDIDATES = 200;
+    private static final int MAX_GRAPH_QUERIES = 6;
 
     @Resource
     private PictureQueryUnderstandingService queryUnderstandingService;
@@ -81,7 +78,7 @@ public class PictureAiSearchService {
 
     /**
      * name: AI 综合图片检索
-     * description: 大模型理解查询后合并画面向量、标题简介标签和图谱召回，再交给视觉模型复核排序
+     * description: 各检索路线独立召回，不计算固定路线权重，统一候选交给视觉模型自行判断和排序
      *
      * @author richdu
      * @date 2026/12/2 18:10
@@ -106,70 +103,77 @@ public class PictureAiSearchService {
         }
 
         PictureQueryPlan plan = queryUnderstandingService.understandPlan(query);
-        int desiredResults = Math.max(12, request.getCurrent() * request.getPageSize());
+        int desiredResults = Math.max(16, request.getCurrent() * request.getPageSize());
         int rerankLimit = Math.min(Math.max(12, vectorProperties.getAiRerankLimit()), desiredResults);
         int recallLimit = Math.max(36, rerankLimit * 3);
         Map<Long, RecallCandidate> candidates = new LinkedHashMap<>();
+        List<RouteRecall> routes = new ArrayList<>();
 
-        recallByVector(plan, recallLimit, candidates);
-        recallByMetadata(plan, spaceId, recallLimit, candidates);
-        recallByGraph(plan, spaceId, rerankLimit, loginUser, candidates);
+        recallByVector(plan, recallLimit, candidates, routes);
+        recallByMetadata(plan, spaceId, recallLimit, candidates, routes);
+        recallByGraph(plan, spaceId, rerankLimit, loginUser, candidates, routes);
 
         List<Picture> visiblePictures = loadVisiblePictures(candidates.keySet(), spaceId, loginUser);
         Map<Long, Picture> pictureMap = new LinkedHashMap<>();
         for (Picture picture : visiblePictures) {
             pictureMap.put(picture.getId(), picture);
         }
-        List<RecallCandidate> ranked = new ArrayList<>();
-        for (RecallCandidate candidate : candidates.values()) {
-            Picture picture = pictureMap.get(candidate.getPictureId());
-            if (picture != null) {
-                candidate.setPicture(picture);
-                ranked.add(candidate);
-            }
-        }
-        ranked.sort(Comparator.comparingDouble(RecallCandidate::getFusionScore).reversed()
-                .thenComparing(RecallCandidate::getPictureId, Comparator.reverseOrder()));
-        if (ranked.isEmpty()) {
+        List<RecallCandidate> orderedCandidates = interleaveVisibleCandidates(routes, candidates, pictureMap, rerankLimit);
+        if (orderedCandidates.isEmpty()) {
             return emptyPage(request.getCurrent(), request.getPageSize());
         }
 
-        List<RecallCandidate> rerankCandidates = new ArrayList<>(ranked.subList(0, Math.min(rerankLimit, ranked.size())));
-        List<PictureVO> previews = new ArrayList<>(rerankCandidates.size());
-        for (RecallCandidate candidate : rerankCandidates) {
+        List<PictureVO> previews = new ArrayList<>(orderedCandidates.size());
+        Map<Long, List<String>> routeMembership = new LinkedHashMap<>();
+        for (RecallCandidate candidate : orderedCandidates) {
             PictureVO preview = pictureService.getPictureVO(candidate.getPicture(), null);
             candidate.setPictureVO(preview);
             previews.add(preview);
+            routeMembership.put(candidate.getPictureId(), new ArrayList<>(candidate.getRoutes()));
         }
 
         Map<Long, Double> aiScores = Collections.emptyMap();
+        boolean aiEvaluated = false;
         try {
-            aiScores = pictureVisionReranker.score(query, plan == null ? query : plan.getStructuredText(),
-                    previews, vectorProperties.getAiRerankTimeoutMs());
+            aiScores = pictureVisionReranker.score(query,
+                    plan == null ? query : plan.getStructuredText(), previews, routeMembership,
+                    vectorProperties.getAiRerankTimeoutMs());
+            aiEvaluated = true;
         } catch (Exception e) {
-            log.warn("AI 视觉复核失败，使用多路融合结果降级返回: {}", safeMessage(e));
+            log.warn("AI 视觉排序失败，按各路线独立召回顺序降级返回: {}", safeMessage(e));
         }
 
-        List<PictureMatchVO> matches = buildMatches(rerankCandidates, aiScores);
+        List<PictureMatchVO> matches = buildMatches(orderedCandidates, aiScores, aiEvaluated);
         return toPage(matches, request.getCurrent(), request.getPageSize());
     }
 
-    private void recallByVector(PictureQueryPlan plan, int limit, Map<Long, RecallCandidate> candidates) {
+    private void recallByVector(PictureQueryPlan plan, int limit,
+                                Map<Long, RecallCandidate> candidates, List<RouteRecall> routes) {
         List<String> queries = buildVectorQueries(plan);
+        if (queries.isEmpty()) {
+            return;
+        }
+        RouteRecall route = new RouteRecall("文字语义");
         for (String query : queries) {
             try {
                 List<PictureVectorCandidate> vectorCandidates = pictureVectorService.searchByText(
-                        query, limit, "AI画面语义召回");
-                addVectorCandidates(vectorCandidates, candidates);
+                        query, limit, "文字语义独立召回");
+                addVectorCandidates(vectorCandidates, route, candidates);
             } catch (Exception e) {
-                log.warn("AI 检索的画面向量召回失败: {}", safeMessage(e));
+                log.warn("AI 检索的文字语义路线失败: {}", safeMessage(e));
             }
+        }
+        if (!route.pictureIds.isEmpty()) {
+            routes.add(route);
         }
     }
 
     private List<String> buildVectorQueries(PictureQueryPlan plan) {
         LinkedHashSet<String> queries = new LinkedHashSet<>();
-        if (plan != null && CollUtil.isNotEmpty(plan.getVisualQueries())) {
+        if (plan == null) {
+            return new ArrayList<>();
+        }
+        if (CollUtil.isNotEmpty(plan.getVisualQueries())) {
             for (String visualQuery : plan.getVisualQueries()) {
                 if (StrUtil.isNotBlank(visualQuery)) {
                     queries.add(visualQuery.trim());
@@ -179,36 +183,30 @@ public class PictureAiSearchService {
                 }
             }
         }
-        if (queries.isEmpty() && plan != null) {
-            if (StrUtil.isNotBlank(plan.getStructuredText())) {
-                queries.add(plan.getStructuredText());
-            } else if (StrUtil.isNotBlank(plan.getOriginalQuery())) {
-                queries.add(plan.getOriginalQuery());
-            }
+        if (queries.isEmpty() && StrUtil.isNotBlank(plan.getStructuredText())) {
+            queries.add(plan.getStructuredText());
+        }
+        if (queries.isEmpty() && StrUtil.isNotBlank(plan.getOriginalQuery())) {
+            queries.add(plan.getOriginalQuery());
         }
         return new ArrayList<>(queries);
     }
 
     private void addVectorCandidates(List<PictureVectorCandidate> vectorCandidates,
-                                     Map<Long, RecallCandidate> candidates) {
+                                     RouteRecall route, Map<Long, RecallCandidate> candidates) {
         if (CollUtil.isEmpty(vectorCandidates)) {
             return;
         }
-        int rank = 0;
         for (PictureVectorCandidate vectorCandidate : vectorCandidates) {
             if (vectorCandidate == null || vectorCandidate.getPictureId() == null) {
                 continue;
             }
-            rank++;
-            RecallCandidate candidate = candidates.computeIfAbsent(vectorCandidate.getPictureId(),
-                    RecallCandidate::new);
-            candidate.addRouteScore(VECTOR_ROUTE_WEIGHT * reciprocalRank(rank), "画面语义");
-            candidate.setVectorScore(vectorCandidate.getScore());
+            addRouteCandidate(route, vectorCandidate.getPictureId(), candidates);
         }
     }
 
     private void recallByMetadata(PictureQueryPlan plan, Long spaceId, int limit,
-                                  Map<Long, RecallCandidate> candidates) {
+                                  Map<Long, RecallCandidate> candidates, List<RouteRecall> routes) {
         List<String> terms = collectTerms(plan);
         if (terms.isEmpty()) {
             return;
@@ -220,32 +218,34 @@ public class PictureAiSearchService {
         try {
             pictures = pictureService.list(wrapper);
         } catch (Exception e) {
-            log.warn("AI 检索的关键词召回失败: {}", safeMessage(e));
+            log.warn("AI 检索的关键词路线失败: {}", safeMessage(e));
             return;
         }
         pictures.sort(Comparator.comparingInt((Picture picture) -> keywordHits(picture, terms)).reversed()
                 .thenComparing(Picture::getUpdateTime, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(Picture::getId, Comparator.nullsLast(Comparator.reverseOrder())));
-        int rank = 0;
+        RouteRecall route = new RouteRecall("关键词");
         for (Picture picture : pictures) {
-            if (rank >= limit) {
+            if (route.pictureIds.size() >= limit) {
                 break;
             }
-            rank++;
-            RecallCandidate candidate = candidates.computeIfAbsent(picture.getId(), RecallCandidate::new);
-            candidate.addRouteScore(KEYWORD_ROUTE_WEIGHT * reciprocalRank(rank), "标题标签");
+            addRouteCandidate(route, picture.getId(), candidates);
+        }
+        if (!route.pictureIds.isEmpty()) {
+            routes.add(route);
         }
     }
 
     private void recallByGraph(PictureQueryPlan plan, Long spaceId, int limit, User loginUser,
-                               Map<Long, RecallCandidate> candidates) {
+                               Map<Long, RecallCandidate> candidates, List<RouteRecall> routes) {
         List<String> terms = collectTerms(plan);
         if (terms.isEmpty()) {
             return;
         }
+        RouteRecall route = new RouteRecall("图谱关系");
         int queryCount = 0;
         for (String term : terms) {
-            if (queryCount >= 6) {
+            if (queryCount >= MAX_GRAPH_QUERIES) {
                 break;
             }
             queryCount++;
@@ -259,20 +259,29 @@ public class PictureAiSearchService {
                 if (result == null || CollUtil.isEmpty(result.getRecords())) {
                     continue;
                 }
-                int rank = 0;
                 for (GraphPictureMatchVO record : result.getRecords()) {
                     if (record == null || record.getPicture() == null || record.getPicture().getId() == null) {
                         continue;
                     }
-                    rank++;
-                    RecallCandidate candidate = candidates.computeIfAbsent(record.getPicture().getId(),
-                            RecallCandidate::new);
-                    candidate.addRouteScore(GRAPH_ROUTE_WEIGHT * reciprocalRank(rank), "图谱关系");
+                    addRouteCandidate(route, record.getPicture().getId(), candidates);
                 }
             } catch (Exception e) {
-                log.warn("AI 检索的图谱召回失败，term={}: {}", term, safeMessage(e));
+                log.warn("AI 检索的图谱路线失败，term={}: {}", term, safeMessage(e));
             }
         }
+        if (!route.pictureIds.isEmpty()) {
+            routes.add(route);
+        }
+    }
+
+    private void addRouteCandidate(RouteRecall route, Long pictureId,
+                                   Map<Long, RecallCandidate> candidates) {
+        if (pictureId == null || route.pictureIds.contains(pictureId)) {
+            return;
+        }
+        route.pictureIds.add(pictureId);
+        RecallCandidate candidate = candidates.computeIfAbsent(pictureId, RecallCandidate::new);
+        candidate.getRoutes().add(route.name);
     }
 
     private List<Picture> loadVisiblePictures(Set<Long> ids, Long spaceId, User loginUser) {
@@ -289,36 +298,59 @@ public class PictureAiSearchService {
         return picturePermissionService.filterViewable(published, loginUser);
     }
 
-    private List<PictureMatchVO> buildMatches(List<RecallCandidate> candidates, Map<Long, Double> aiScores) {
+    private List<RecallCandidate> interleaveVisibleCandidates(List<RouteRecall> routes,
+                                                               Map<Long, RecallCandidate> candidates,
+                                                               Map<Long, Picture> pictureMap,
+                                                               int limit) {
+        List<RecallCandidate> result = new ArrayList<>();
+        Set<Long> added = new LinkedHashSet<>();
+        int depth = 0;
+        boolean found = true;
+        while (result.size() < limit && found) {
+            found = false;
+            for (RouteRecall route : routes) {
+                if (depth >= route.pictureIds.size()) {
+                    continue;
+                }
+                Long pictureId = route.pictureIds.get(depth);
+                RecallCandidate candidate = candidates.get(pictureId);
+                Picture picture = pictureMap.get(pictureId);
+                if (candidate == null || picture == null || !added.add(pictureId)) {
+                    continue;
+                }
+                candidate.setPicture(picture);
+                result.add(candidate);
+                found = true;
+                if (result.size() >= limit) {
+                    break;
+                }
+            }
+            depth++;
+        }
+        return result;
+    }
+
+    private List<PictureMatchVO> buildMatches(List<RecallCandidate> candidates, Map<Long, Double> aiScores,
+                                               boolean aiEvaluated) {
         List<PictureMatchVO> matches = new ArrayList<>();
-        boolean aiReranked = aiScores != null && !aiScores.isEmpty();
-        int minimumScore = Math.max(0, Math.min(100, vectorProperties.getAiRerankMinScore()));
+        boolean aiRanked = aiEvaluated;
         for (RecallCandidate candidate : candidates) {
             Double score = aiScores == null ? null : aiScores.get(candidate.getPictureId());
-            if (aiReranked && (score == null || score < minimumScore)) {
+            if (aiRanked && score == null) {
                 continue;
             }
             PictureMatchVO match = new PictureMatchVO();
             match.setPicture(candidate.getPictureVO());
-            if (score != null) {
-                match.setScore(Math.max(0D, Math.min(1D, score / 100D)));
-                match.setMatchReason("AI 视觉复核");
-            } else {
-                match.setScore(candidate.getVectorScore() == null ? 0.5D : candidate.getVectorScore());
-                match.setMatchReason(candidate.buildReason());
-            }
+            match.setScore(score == null ? null : Math.max(0D, Math.min(1D, score / 100D)));
+            String routeText = String.join("、", candidate.getRoutes());
+            match.setMatchReason(aiRanked
+                    ? "AI 视觉排序 · 独立来源：" + routeText
+                    : "独立检索候选 · 来源：" + routeText);
             matches.add(match);
         }
-        if (aiReranked) {
-            matches.sort(Comparator.comparing(PictureMatchVO::getScore, Comparator.nullsLast(Double::compareTo)).reversed()
-                    .thenComparing(match -> match.getPicture().getId(), Comparator.reverseOrder()));
-        } else {
-            Map<Long, Double> fusion = new LinkedHashMap<>();
-            for (RecallCandidate candidate : candidates) {
-                fusion.put(candidate.getPictureId(), candidate.getFusionScore());
-            }
-            matches.sort(Comparator.comparingDouble((PictureMatchVO match) ->
-                    fusion.getOrDefault(match.getPicture().getId(), 0D)).reversed());
+        if (aiRanked) {
+            matches.sort(Comparator.comparing((PictureMatchVO match) -> aiScores.get(match.getPicture().getId()),
+                            Comparator.nullsLast(Double::compareTo)).reversed());
         }
         return matches;
     }
@@ -350,9 +382,10 @@ public class PictureAiSearchService {
     private List<String> collectTerms(PictureQueryPlan plan) {
         LinkedHashSet<String> terms = new LinkedHashSet<>();
         if (plan != null) {
+            addTerm(terms, plan.getOriginalQuery());
             addTerm(terms, plan.getSubject());
-            addTerm(terms, plan.getColorTone());
             addTerm(terms, plan.getScene());
+            addTerm(terms, plan.getColorTone());
             if (CollUtil.isNotEmpty(plan.getKeywords())) {
                 for (String keyword : plan.getKeywords()) {
                     addTerm(terms, keyword);
@@ -426,10 +459,6 @@ public class PictureAiSearchService {
         }
     }
 
-    private double reciprocalRank(int rank) {
-        return 1D / (RRF_BASE + Math.max(1, rank));
-    }
-
     private String firstNotBlank(String first, String second) {
         return StrUtil.isNotBlank(first) ? first : second;
     }
@@ -442,11 +471,18 @@ public class PictureAiSearchService {
         return message.length() <= 160 ? message : message.substring(0, 160);
     }
 
+    private static class RouteRecall {
+        private final String name;
+        private final List<Long> pictureIds = new ArrayList<>();
+
+        private RouteRecall(String name) {
+            this.name = name;
+        }
+    }
+
     private static class RecallCandidate {
         private final Long pictureId;
-        private final List<String> routes = new ArrayList<>();
-        private double fusionScore;
-        private Double vectorScore;
+        private final Set<String> routes = new LinkedHashSet<>();
         private Picture picture;
         private PictureVO pictureVO;
 
@@ -454,27 +490,12 @@ public class PictureAiSearchService {
             this.pictureId = pictureId;
         }
 
-        private void addRouteScore(double score, String route) {
-            fusionScore += score;
-            if (!routes.contains(route)) {
-                routes.add(route);
-            }
-        }
-
         private Long getPictureId() {
             return pictureId;
         }
 
-        private double getFusionScore() {
-            return fusionScore;
-        }
-
-        private Double getVectorScore() {
-            return vectorScore;
-        }
-
-        private void setVectorScore(Double vectorScore) {
-            this.vectorScore = vectorScore;
+        private Set<String> getRoutes() {
+            return routes;
         }
 
         private Picture getPicture() {
@@ -491,10 +512,6 @@ public class PictureAiSearchService {
 
         private void setPictureVO(PictureVO pictureVO) {
             this.pictureVO = pictureVO;
-        }
-
-        private String buildReason() {
-            return routes.isEmpty() ? "多路综合匹配" : String.join("、", routes);
         }
     }
 }
