@@ -556,6 +556,14 @@ const scrollToEnd = async (force = true) => {
     lastThreadScrollTop = element.scrollTop
   })
 }
+const scrollThreadToTop = async () => {
+  await nextTick()
+  const element = threadScroller.value
+  if (!element) return
+  element.scrollTop = 0
+  lastThreadScrollTop = 0
+  shouldAutoScroll.value = false
+}
 const onThreadScroll = () => {
   const element = threadScroller.value
   if (!element) return
@@ -593,7 +601,8 @@ const changeChat = async (chatId: number) => {
   try {
     await agent.openChat(chatId)
     shouldAutoScroll.value = true
-    await scrollToEnd()
+    if (agent.hasMessages) await scrollToEnd()
+    else await scrollThreadToTop()
   } catch (error: unknown) {
     message.error(errorText(error, localeStore.ll('Unable to load conversation', '会话加载失败')))
   }
@@ -602,8 +611,8 @@ const newChat = async () => {
   try {
     await agent.newChat(agent.activeChat?.contextSpaceId)
     draft.value = ''
-    shouldAutoScroll.value = true
-    await scrollToEnd()
+    shouldAutoScroll.value = false
+    await scrollThreadToTop()
   } catch (error: unknown) {
     message.error(errorText(error, localeStore.ll('Unable to create conversation', '创建会话失败')))
   }
@@ -679,7 +688,8 @@ onMounted(async () => {
     message.error(errorText(error, localeStore.ll('Unable to open the assistant', '图库助手打开失败')))
   }
   if (pictureId.value) draft.value = localeStore.ll('Analyse this image and suggest related or similar assets.', '分析这张素材，并推荐主题相关或画面相似的图片。')
-  await scrollToEnd()
+  if (agent.hasMessages) await scrollToEnd()
+  else await scrollThreadToTop()
 })
 </script>
 <style scoped>
@@ -1075,16 +1085,16 @@ onMounted(async () => {
   max-width: 880px;
   min-height: 100%;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   margin: 0 auto;
-  padding: 20px 0 40px;
+  padding: 12px 0 28px;
   animation: empty-in 0.9s cubic-bezier(0.2, 0.68, 0.2, 1) 0.42s both;
 }
 .empty-mark {
   position: relative;
-  width: 96px;
-  height: 96px;
-  margin-bottom: 22px;
+  width: 66px;
+  height: 66px;
+  margin-bottom: 12px;
 }
 .empty-orbit {
   position: absolute;
@@ -1110,7 +1120,7 @@ onMounted(async () => {
   left: 50%;
   color: var(--ty-muted);
   font-family: var(--ty-font-serif);
-  font-size: 18px;
+  font-size: 15px;
   font-style: italic;
   letter-spacing: -0.06em;
   transform: translate(-50%, -50%);
