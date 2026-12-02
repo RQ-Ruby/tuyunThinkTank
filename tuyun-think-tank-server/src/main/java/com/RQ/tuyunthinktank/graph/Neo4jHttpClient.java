@@ -148,7 +148,7 @@ public class Neo4jHttpClient {
                     + (StringUtils.hasText(detail) ? "：" + detail : ""), e);
         } catch (RestClientException e) {
             log.warn("Neo4j HTTP 调用异常，database={}", properties.getDatabase(), e);
-            throw new PictureGraphException("Neo4j 连接失败，请检查本地 Docker 服务和连接配置", e);
+            throw new PictureGraphException("Neo4j 连接失败，请检查云端 Neo4j 服务和 Nacos graph 配置", e);
         } catch (RuntimeException e) {
             throw new PictureGraphException("Neo4j 响应处理失败", e);
         }

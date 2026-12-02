@@ -67,7 +67,7 @@ public class PictureReviewWorkflowCoordinator {
             flowableRestClient.ensureProcessDefinition();
             log.info("Flowable 审批流程已就绪，baseUrl={}", flowable.getBaseUrl());
         } catch (Exception e) {
-            log.warn("Flowable 审批流程初始化失败，后端仍会启动；启动本地 Docker 后可调用同步接口重试：{}",
+            log.warn("Flowable 审批流程初始化失败，后端仍会启动；云端 Flowable 或 Nacos 配置恢复后可调用同步接口重试：{}",
                     e.getMessage());
         }
     }

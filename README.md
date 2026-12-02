@@ -29,23 +29,9 @@ src/
 
 ## 本地启动
 
-1. 加载私有环境变量：
+本地只启动前端和后端，不需要 Docker Desktop、本地 Neo4j、本地 Flowable 或 SSH 隧道。运行配置从远程 Nacos 配置中心读取。
 
-```powershell
-. C:\Users\DRC99\.codex\secrets\tuyun-think-tank\env.ps1
-```
-
-2. 启动本地 Docker Desktop，并按需启动 Neo4j 与 Flowable：
-
-```powershell
-cd D:\project\tuyunThinkTank\.local\neo4j
-docker compose up -d
-
-cd D:\project\tuyunThinkTank\.local\flowable
-docker compose up -d
-```
-
-3. 启动后端：
+启动后端：
 
 ```powershell
 $env:JAVA_HOME = "C:\Users\DRC99\.jdks\ms-21.0.12.1"
@@ -56,7 +42,7 @@ D:\software\develop\IntelliJ IDEA 2026.2.3\plugins\maven-plugin\lib\maven3\bin\m
 
 后端：`http://127.0.0.1:8123/api`
 
-4. 启动前端：
+启动前端：
 
 ```powershell
 cd D:\project\tuyunThinkTank\tuyun-think-tank-web
@@ -64,19 +50,19 @@ npm ci
 npm run dev
 ```
 
-默认前端：`http://localhost:5173`。若 5173 已被其他项目占用，使用：
+默认前端：`http://localhost:5173`。若 5173 已被其他项目占用：
 
 ```powershell
 npx vite --host=127.0.0.1 --port=5174 --strictPort
 ```
 
-前端：`http://127.0.0.1:5174`
+资源分配与迁移记录见 [云依赖迁移与资源分配方案](docs-public/云依赖迁移与资源分配方案.md)。
 
 ## 数据与素材
 
 - 业务数据保存在远程 MySQL `tuyun_think_tank`。
-- 展示图片保存在 `tuyun-think-tank-web/public/gallery/`，数据库 URL 使用 `/gallery/NN.jpg`，不依赖已欠费的 COS。
-- 像素向量使用云端 pgvector，图谱使用本地 Neo4j，审批事实数据使用本地 Flowable PostgreSQL。
+- 展示图片保存在 `tuyun-think-tank-web/public/gallery/`，数据库 URL 使用 `/gallery/NN.jpg`；COS 可用时由云端对象存储提供上传与展示。
+- 像素向量使用云端 pgvector，图谱使用云端 Neo4j，审批事实数据使用云端 Flowable PostgreSQL。
 - 本项目为个人测试环境，允许按需增删改查；变更前保留可恢复备份。
 
 ## 验证

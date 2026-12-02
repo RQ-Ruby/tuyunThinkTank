@@ -86,7 +86,7 @@
 
 ## 四期：Neo4j 知识图谱专项
 
-本期使用本地 Docker 中的 Neo4j 5.26（`tuyun-think-tank-neo4j`，Browser `http://localhost:7474`，Bolt `neo4j://localhost:7687`），安排三件事：**详情页主题推荐、标签关联探索、给助手按属性找图**。首页输入作品名仍走 11 的关键词搜索；拿照片找类似画面仍走 10 的 pgvector（图片向量检索）。下面几个入口共用同一批图片、标签和分类。
+本期使用云端 Docker 中的 Neo4j 5.26（`tuyun-think-tank-neo4j`，HTTP 直连 `http://192.144.141.149:7474`，Bolt 只保留云端本机 `neo4j://127.0.0.1:7687`），安排三件事：**详情页主题推荐、标签关联探索、给助手按属性找图**。首页输入作品名仍走 11 的关键词搜索；拿照片找类似画面仍走 10 的 pgvector（图片向量检索）。下面几个入口共用同一批图片、标签和分类。
 
 - [x] **12　把图片、标签、分类连起来，并随入库更新（接 04、09.2）**
   **业务：** 一张校门照片属于“校园摄影”分类，带“东门”“夜景”两个标签。另一张摄影展海报也带“东门”时，系统就能沿这个标签找到它们。  
@@ -211,10 +211,10 @@
 
 ## 六期实现说明
 
-六期采用本地 Docker `flowable/flowable-rest:6.8.0` + PostgreSQL。业务库只新增 `picture_review_workflow` 投影表，Flowable 的 `ACT_*` 表留在本地 `flowable` 数据库。
+六期采用云端 Docker `flowable/flowable-rest:6.8.0` + PostgreSQL。业务库只新增 `picture_review_workflow` 投影表，Flowable 的 `ACT_*` 表留在云端 `flowable` 数据库。
 
 - BPMN：`tuyun-think-tank-server/src/main/resources/processes/picture-approval.bpmn20.xml`，包含顺序、排他网关条件分支、人工任务、作者补交循环和补交次数上限。
 - 后端：`com.RQ.tuyunthinktank.review`，提交和审核事务提交后同步 Flowable，失败可在前端重新同步。
 - 前端：管理员在图片管理页查看流程概览和审批抽屉；作者在我的上传页查看每轮提交、退回、重提和 Flowable 节点历史。
-- 启动与连接：`.agents/skills/tuyun-server-ops/references/flowable.md`，启动前先开 Docker Desktop，再执行 `.local/flowable/docker compose up -d`。
+- 启动与连接：`.agents/skills/tuyun-server-ops/references/flowable.md`；后端从远程 Nacos 读取 `tuyun.flowable.base-url`，直接访问 `http://192.144.141.149:18080/flowable-rest/service`，不需要启动 Docker Desktop 或 SSH 隧道。
 - 备份：`scripts/flowable-backup.ps1`；恢复：`scripts/flowable-restore.ps1`。

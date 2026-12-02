@@ -167,7 +167,7 @@ private boolean deployedDefinitionMatchesCurrent(Object definition) {
         } catch (HttpStatusCodeException e) {
             throw translate(e, "审批流程启动失败");
         } catch (RestClientException e) {
-            throw new FlowableRestException("审批流程服务暂不可用，请确认本地 Docker 已启动", e);
+            throw new FlowableRestException("审批流程服务暂不可用，请确认云端 Flowable 服务和 Nacos flowable 配置", e);
         }
     }
 
@@ -212,7 +212,7 @@ private boolean deployedDefinitionMatchesCurrent(Object definition) {
             }
             throw translate(e, "审批任务提交失败");
         } catch (RestClientException e) {
-            throw new FlowableRestException("审批流程服务暂不可用，请确认本地 Docker 已启动", e);
+            throw new FlowableRestException("审批流程服务暂不可用，请确认云端 Flowable 服务和 Nacos flowable 配置", e);
         }
     }
 
@@ -233,7 +233,7 @@ private boolean deployedDefinitionMatchesCurrent(Object definition) {
             }
             throw translate(e, "审批流程实例查询失败");
         } catch (RestClientException e) {
-            throw new FlowableRestException("审批流程服务暂不可用，请确认本地 Docker 已启动", e);
+            throw new FlowableRestException("审批流程服务暂不可用，请确认云端 Flowable 服务和 Nacos flowable 配置", e);
         }
     }
 
@@ -254,7 +254,7 @@ private boolean deployedDefinitionMatchesCurrent(Object definition) {
             }
             throw translate(e, "审批流程历史查询失败");
         } catch (RestClientException e) {
-            throw new FlowableRestException("审批流程服务暂不可用，请确认本地 Docker 已启动", e);
+            throw new FlowableRestException("审批流程服务暂不可用，请确认云端 Flowable 服务和 Nacos flowable 配置", e);
         }
     }
 
@@ -345,7 +345,7 @@ private boolean deployedDefinitionMatchesCurrent(Object definition) {
         } catch (HttpStatusCodeException e) {
             throw translate(e, "BPMN 流程定义部署失败");
         } catch (RestClientException e) {
-            throw new FlowableRestException("审批流程服务暂不可用，请确认本地 Docker 已启动", e);
+            throw new FlowableRestException("审批流程服务暂不可用，请确认云端 Flowable 服务和 Nacos flowable 配置", e);
         }
     }
 
@@ -356,7 +356,7 @@ private boolean deployedDefinitionMatchesCurrent(Object definition) {
         } catch (HttpStatusCodeException e) {
             throw translate(e, "Flowable 查询失败");
         } catch (RestClientException e) {
-            throw new FlowableRestException("审批流程服务暂不可用，请确认本地 Docker 已启动", e);
+            throw new FlowableRestException("审批流程服务暂不可用，请确认云端 Flowable 服务和 Nacos flowable 配置", e);
         }
     }
 
