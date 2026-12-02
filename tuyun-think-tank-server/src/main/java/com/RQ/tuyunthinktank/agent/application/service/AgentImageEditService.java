@@ -5,6 +5,7 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentEditTa
 import com.RQ.tuyunthinktank.api.aliyunai.AliYunAiApi;
 import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskRequest;
 import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskResponse;
+import com.RQ.tuyunthinktank.common.LocalGalleryAssetResolver;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
@@ -35,6 +36,7 @@ public class AgentImageEditService {
     @Resource private TuyunProperties properties;
     @Resource private ObjectMapper objectMapper;
     @Resource private com.RQ.tuyunthinktank.config.CosClientConfig cosClientConfig;
+    @Resource private LocalGalleryAssetResolver localGalleryAssetResolver;
 
     public AgentEditTask create(com.RQ.tuyunthinktank.model.entity.User user, Long pictureId, String operation, Map<String, Object> args) throws Exception {
         Picture picture = pictureService.getById(pictureId);
@@ -96,12 +98,9 @@ public class AgentImageEditService {
 
     private BufferedImage readImage(String url) throws Exception {
         if (url != null && url.startsWith("/gallery/")) {
-            Path uploadRoot = Paths.get(properties.getUpload().getLocalStorageRoot()).toAbsolutePath().normalize();
-            Path galleryRoot = uploadRoot.getParent();
-            if (galleryRoot == null) throw new IllegalArgumentException("本地图库目录未配置");
-            Path file = galleryRoot.resolve(url.substring("/gallery/".length())).normalize();
-            if (!file.startsWith(galleryRoot) || !Files.isRegularFile(file)) {
-                throw new IllegalArgumentException("图片文件不存在");
+            Path file = localGalleryAssetResolver.resolve(url);
+            if (file == null) {
+                throw new IllegalArgumentException("源图文件不存在，请确认图库素材已同步到本地");
             }
             BufferedImage image = javax.imageio.ImageIO.read(file.toFile());
             if (image == null) throw new IllegalArgumentException("图片文件无法读取");

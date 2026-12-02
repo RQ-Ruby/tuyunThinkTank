@@ -169,6 +169,13 @@
                   <span>{{ localeStore.ll('Selected for this brief', '为本次需求筛选') }}</span>
                   <strong>{{ message.candidates.length }} {{ localeStore.ll('images', '张') }}</strong>
                 </div>
+                <div class="candidate-guidance">
+                  <span><b>01</b>{{ localeStore.ll('Select the images you need', '勾选需要的图片') }}</span>
+                  <i aria-hidden="true"></i>
+                  <span><b>02</b>{{ localeStore.ll('Describe the use below', '在下方补充用途') }}</span>
+                  <strong>{{ selectedCandidateCount }} {{ localeStore.ll('selected', '张已选') }}</strong>
+                </div>
+                <p class="candidate-score-note">{{ localeStore.ll('The percentage shows visual match for this request, not image quality.', '百分比表示与本次需求的画面匹配度，不代表图片质量评分。') }}</p>
                 <div class="candidate-grid">
                   <button
                     v-for="candidate in message.candidates"
@@ -353,13 +360,20 @@ const toolTraceLabel = (message: AgentUiMessage) => {
     ? localeStore.ll(`Working through ${count} steps`, `正在处理 ${count} 个步骤`)
     : localeStore.ll(`${count} steps completed`, `已完成 ${count} 个步骤`)
 }
-const scoreText = (candidate: { score?: number }) => {
+const scoreText = (candidate: { score?: number; reason?: string }) => {
+  const reason = candidate.reason || ''
+  const isVisualMatch = /画面|相似|semantic|visual/i.test(reason)
+  if (!isVisualMatch) return ''
   const score = candidate.score
   if (score === undefined || score === null || Number.isNaN(Number(score))) return ''
   const value = Number(score)
   const percent = value <= 1 ? value * 100 : value
-  return `${Math.round(percent)}%`
+  return localeStore.ll(`Match ${Math.round(percent)}%`, `匹配度 ${Math.round(percent)}%`)
 }
+const selectedCandidateCount = computed(() => agent.messages.reduce(
+  (count, message) => count + (message.candidates?.filter((candidate) => candidate.selected).length ?? 0),
+  0,
+))
 
 const scrollToEnd = async (behavior: ScrollBehavior = 'smooth') => {
   await nextTick()
@@ -466,11 +480,11 @@ onMounted(async () => {
 .agent-page {
   position: relative;
   display: flex;
-  height: calc(100dvh - var(--ty-header-height));
-  min-height: 0;
+  height: auto;
+  min-height: calc(100dvh - var(--ty-header-height));
   flex-direction: column;
-  overflow: hidden;
-  padding: clamp(22px, 2.4vw, 34px) 0 12px;
+  overflow: visible;
+  padding: clamp(22px, 2.4vw, 34px) 0 28px;
   background: #f5f5f5;
 }
 .agent-backdrop {
@@ -593,8 +607,9 @@ onMounted(async () => {
   position: relative;
   z-index: 1;
   display: grid;
-  min-height: 0;
-  flex: 1 1 auto;
+  height: clamp(760px, calc(100dvh - var(--ty-header-height) + 120px), 920px);
+  min-height: 760px;
+  flex: 0 0 auto;
   grid-template-columns: 226px minmax(0, 1fr);
   overflow: hidden;
   border: 0;
@@ -1102,6 +1117,47 @@ onMounted(async () => {
 }
 .candidate-heading span { color: var(--ty-muted); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; }
 .candidate-heading strong { color: var(--ty-ink); font-size: 11px; font-weight: 600; }
+.candidate-guidance {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+  padding: 9px 0;
+  color: var(--ty-muted);
+  font-size: 9px;
+  border-top: 1px solid var(--ty-line-soft);
+  border-bottom: 1px solid var(--ty-line-soft);
+}
+.candidate-guidance span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.candidate-guidance b {
+  color: var(--ty-muted-light);
+  font-family: var(--ty-font-serif);
+  font-size: 9px;
+  font-weight: 400;
+}
+.candidate-guidance i {
+  width: 20px;
+  height: 1px;
+  background: var(--ty-line-strong);
+}
+.candidate-guidance strong {
+  margin-left: auto;
+  color: var(--ty-ink);
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.candidate-score-note {
+  margin: 0 0 14px;
+  color: var(--ty-muted-light);
+  font-size: 9px;
+  line-height: 1.55;
+}
 .candidate-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1528,7 +1584,8 @@ onMounted(async () => {
   .composer-area { padding-inline: 28px; }
 }
 @media (max-width: 780px) {
-  .agent-page { padding-top: calc(var(--ty-header-height) + 8px); }
+  .agent-page { padding-top: calc(var(--ty-header-height) + 8px); height: auto; min-height: calc(100dvh - var(--ty-header-height)); overflow: visible; }
+  .agent-workspace { height: clamp(680px, calc(100dvh - var(--ty-header-height) + 80px), 820px); min-height: 680px; }
   .stage-title > span,
   .stage-title > strong { display: none; }
   .mobile-chat-actions { display: flex; align-items: center; gap: 8px; }\n  .mobile-conversation-select { display: block; width: 100%; padding: 4px 0; color: var(--ty-ink); font-size: 12px; font-weight: 600; border: 0; border-bottom: 1px solid var(--ty-line-strong); border-radius: 0; background: transparent; }\n  .mobile-new-chat { display: grid; width: 30px; height: 30px; flex: none; padding: 0; color: var(--ty-ink); font-size: 13px; border: 1px solid #dddddd; border-radius: 50%; background: #ffffff; place-items: center; cursor: pointer; }
@@ -1546,7 +1603,10 @@ onMounted(async () => {
   .message-row.user { width: 84%; }
 }
 @media (max-width: 520px) {
-  .agent-page { min-height: 100dvh; padding-bottom: 6px; }
+  .candidate-guidance { flex-wrap: wrap; gap: 7px 10px; }
+  .candidate-guidance strong { margin-left: 0; }
+  .candidate-guidance i { display: none; }
+  .agent-page { min-height: 100dvh; height: auto; overflow: visible; padding-bottom: 18px; }
   .agent-intro { grid-template-columns: 1fr; gap: 6px; padding-bottom: 9px; }
   .intro-monogram { display: none; }
   .intro-copy h1 { font-size: 24px; }

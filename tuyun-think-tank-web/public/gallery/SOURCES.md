@@ -14,3 +14,7 @@ Files `25.jpg` through `44.jpg` were also downloaded from Lorem Picsum for the p
 35=1036  36=1039  37=1040  38=1041  39=1042
 40=1043  41=1044  42=1047  43=1048  44=1049
 ```
+
+## QA theme replacements
+
+The qa-themes files are curated copies of the real gallery photographs above, used to test color, subject, graph and duplicate-result behavior. Each theme group contains visually different images; the original synthetic placeholder files were removed.

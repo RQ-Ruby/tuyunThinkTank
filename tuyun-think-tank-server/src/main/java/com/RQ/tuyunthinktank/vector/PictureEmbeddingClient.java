@@ -9,6 +9,7 @@ import cn.hutool.http.HttpResponse;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.RQ.tuyunthinktank.common.LocalGalleryAssetResolver;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
@@ -50,6 +51,9 @@ public class PictureEmbeddingClient {
 
     @Resource
     private PictureVectorProperties vectorProperties;
+
+    @Resource
+    private LocalGalleryAssetResolver localGalleryAssetResolver;
 
     /**
      * 将图片像素编码为当前模型版本的向量。
@@ -150,7 +154,7 @@ public class PictureEmbeddingClient {
             return normalized;
         }
         TuyunProperties.MultimodalEmbedding config = tuyunProperties.getAi().getMultimodalEmbedding();
-        String localDataUrl = loadLocalAssetAsDataUrl(normalized, config);
+        String localDataUrl = loadLocalAssetAsDataUrl(normalized);
         if (localDataUrl != null) return localDataUrl;
         if (StrUtil.isNotBlank(config.getPublicAssetBaseUrl())) {
             return StrUtil.removeSuffix(config.getPublicAssetBaseUrl().trim(), "/")
@@ -159,12 +163,11 @@ public class PictureEmbeddingClient {
         throw new BusinessException(ErrorCode.OPERATION_ERROR, "相对图片地址无法转为模型可读取的公开地址");
     }
 
-    private String loadLocalAssetAsDataUrl(String url, TuyunProperties.MultimodalEmbedding config) {
-        if (config == null || StrUtil.isBlank(config.getLocalAssetRoot()) || !url.startsWith("/")) return null;
+    private String loadLocalAssetAsDataUrl(String url) {
+        if (StrUtil.isBlank(url) || !url.startsWith("/")) return null;
         try {
-            Path root = Paths.get(config.getLocalAssetRoot()).toAbsolutePath().normalize();
-            Path file = root.resolve(url.substring(1).split("\\?")[0]).normalize();
-            if (!file.startsWith(root) || !Files.isRegularFile(file)) return null;
+            Path file = localGalleryAssetResolver.resolve(url);
+            if (file == null) return null;
             return "data:" + imageMimeType(url) + ";base64,"
                     + Base64.getEncoder().encodeToString(Files.readAllBytes(file));
         } catch (Exception e) {
