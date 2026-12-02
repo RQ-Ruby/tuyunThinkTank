@@ -88,7 +88,8 @@
             {{ localeStore.ll('Stop', '停止') }}
           </button>
         </header>
-        <div ref="threadScroller" class="message-thread" @scroll="onThreadScroll">
+        <div ref="threadScroller" class="message-thread" @scroll="onThreadScroll" @wheel="onThreadWheel" @touchstart="onThreadTouchStart" @touchmove="onThreadTouchMove">
+          <div ref="threadContent" class="thread-content">
           <section v-if="!agent.hasMessages" class="thread-empty">
             <div class="empty-mark" aria-hidden="true">
               <span class="empty-orbit"></span>
@@ -100,12 +101,36 @@
               <h2>{{ localeStore.ll('What image do you need?', '描述你要找的图片') }}</h2>
               <p>{{ localeStore.ll('Choose an example, or describe the subject, setting and purpose. You can also attach a reference.', '选择一个示例，或直接写下主体、场景和用途；也可以附上一张参考图。') }}</p>
             </div>
-            <div class="starter-list">
-              <button v-for="(item, index) in starters" :key="item" type="button" @click="fillStarter(item)">
-                <span>{{ String(index + 1).padStart(2, '0') }}</span>
-                <strong>{{ item }}</strong>
-                <b>↗</b>
-              </button>
+            <div class="starter-shell">
+              <div class="starter-toolbar">
+                <div>
+                  <span>{{ localeStore.ll('Capability prompts', '能力推荐') }}</span>
+                  <small>{{ localeStore.ll('Click to load a prompt before sending.', '点击只填入输入框，确认后再发送。') }}</small>
+                </div>
+                <div class="starter-nav">
+                  <button type="button" :aria-label="localeStore.ll('Previous prompts', '上一组推荐')" @click="scrollStarters(-1)">←</button>
+                  <button type="button" :aria-label="localeStore.ll('More prompts', '更多推荐')" @click="scrollStarters(1)">→</button>
+                </div>
+              </div>
+              <div ref="starterScroller" class="starter-carousel" @wheel="onStarterWheel">
+                <button
+                  v-for="(item, index) in visibleStarterPrompts"
+                  :key="item.id"
+                  type="button"
+                  class="starter-card"
+                  :class="item.risk"
+                  @click="fillStarter(item.prompt)"
+                >
+                  <div class="starter-card-top">
+                    <span>{{ String(index + 1).padStart(2, '0') }}</span>
+                    <em v-if="item.risk">{{ item.riskLabel }}</em>
+                  </div>
+                  <strong>{{ item.title }}</strong>
+                  <p>{{ item.description }}</p>
+                  <small>{{ item.coverage }}</small>
+                  <b>{{ localeStore.ll('Load into composer', '填入输入框') }} ↗</b>
+                </button>
+              </div>
             </div>
           </section>
 
@@ -130,7 +155,7 @@
                 </span>
               </div>
 
-              <details v-if="message.toolEvents?.length" class="tool-trace" :open="hasRunningTool(message)">
+              <details v-if="message.toolEvents?.length" class="tool-trace">
                 <summary>
                   <span class="tool-trace-mark"></span>
                   <span>{{ toolTraceLabel(message) }}</span>
@@ -170,7 +195,8 @@
                 <button type="button" @click="retryMessage(message)">{{ localeStore.ll('Try again', '再试一次') }} ↗</button>
               </div>
               <div v-else-if="message.displayContent || message.content" class="assistant-text markdown-body" :class="{ streaming: message.streaming }">
-                <div v-html="renderMarkdown(message.displayContent ?? message.content)"></div><span v-if="message.streaming" class="type-caret"></span>
+                <div v-if="message.streaming" class="streaming-copy">{{ message.displayContent ?? message.content }}</div>
+                <div v-else v-html="renderMarkdown(message.displayContent ?? message.content)"></div><span v-if="message.streaming" class="type-caret"></span>
               </div>
               <div v-else-if="message.streaming" class="thinking-state">
                 <span class="thinking-symbol"><i></i><i></i><i></i></span>
@@ -223,13 +249,15 @@
 
           <div v-if="agent.actionError" class="inline-error">{{ agent.actionError }}</div>
 
-
           <nav v-if="agent.followups.length" class="followup-nav" :aria-label="localeStore.ll('Suggested next steps', '下一步建议')">
             <span>{{ localeStore.ll('Next', '下一步') }}</span>
             <button v-for="item in agent.followups" :key="item" type="button" @click="fillStarter(item)">{{ item }}</button>
           </nav>
-          <div ref="threadEnd"></div>
         </div>
+        <button v-if="agent.hasMessages && !shouldAutoScroll" type="button" class="jump-to-latest" @click="jumpToLatest">
+          {{ localeStore.ll('Back to latest', '回到最新') }} ↓
+        </button>
+      </div>
 
         <footer class="composer-area">
           <div v-if="agent.attachments.length" class="attachment-list">
@@ -275,7 +303,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -294,16 +322,24 @@ import PageFlowBackground from '@/components/common/PageFlowBackground.vue'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import { useAgentStore, type AgentUiMessage } from '@/stores/useAgentStore'
 import { useLocaleStore } from '@/stores/useLocaleStore'
+import { useLoginUserStore } from '@/stores/useLoginUserStore'
 
 const route = useRoute()
 const router = useRouter()
 const localeStore = useLocaleStore()
+const loginUserStore = useLoginUserStore()
 const agent = useAgentStore()
+const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
 const draft = ref('')
-const composerInput = ref<any>()
+const composerInput = ref<{ focus?: () => void }>()
+const errorText = (error: unknown, fallback: string) => {
+  const value = error as { response?: { data?: { message?: string } }; message?: string }
+  return value?.response?.data?.message || value?.message || fallback
+}
 const fileInput = ref<HTMLInputElement>()
 const threadScroller = ref<HTMLElement>()
-const threadEnd = ref<HTMLElement>()
+const threadContent = ref<HTMLElement>()
+const starterScroller = ref<HTMLElement>()
 const shouldAutoScroll = ref(true)
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: true })
 markdown.renderer.rules.link_open = (tokens, index, options, _env, self) => {
@@ -332,16 +368,100 @@ const displayProgress = computed(() => {
   }
   return labels[progress] || localeStore.ll('Working through the archive', '正在查看图库')
 })
-const starters = computed(() => {
-  const items = [
-    localeStore.ll('Find horizontal images for a website hero', '找适合官网首屏的横版图片'),
-    localeStore.ll('Select photographs for a welcome event', '帮我筛选适合迎新活动的照片'),
-  ]
-  if (pictureId.value) {
-    items.splice(1, 0, localeStore.ll('Find images visually similar to this one', '从当前图片找画面相近的素材'))
-  }
-  return items
-})
+interface StarterPrompt {
+  id: string
+  title: string
+  description: string
+  prompt: string
+  coverage: string
+  risk: '' | 'write' | 'danger' | 'admin'
+  riskLabel: string
+  adminOnly?: boolean
+}
+
+const starterPrompts = computed<StarterPrompt[]>(() => [
+  {
+    id: 'multi-route-search',
+    title: localeStore.ll('Multi-route search', '多路检索与视觉排序'),
+    description: localeStore.ll('Run every retrieval route, inspect the shortlist visually and return the strongest images.', '同时跑完各条检索路线，亲自查看候选图，再返回最符合需求的图片。'),
+    prompt: localeStore.ll('First list my recent pictures. Run keyword search, text-semantic search, attribute search and tag exploration as separate routes. Read the candidates visually and rank them with the original request. Return the best three with detail links and explain each choice.', '先列出我的最近图片，再分别执行关键词检索、文字语义检索、属性检索和标签探索；亲自查看候选图片，按我的原始需求排序，返回最合适的三张并给出详情链接和选择理由。'),
+    coverage: localeStore.ll('My uploads · Keyword · Semantics · Attributes · Tags · Visual ranking · Links', '我的图片 · 关键词检索 · 文字语义 · 属性筛选 · 标签探索 · 看图排序 · 图片链接'),
+    risk: '', riskLabel: '',
+  },
+  {
+    id: 'image-to-image',
+    title: localeStore.ll('Find visual matches', '以图找同款'),
+    description: localeStore.ll('Start from one upload, compare image similarity and explore related themes without mixing the routes.', '从一张上传图出发，分别检查画面相似和主题关系，不把两种结果混在一起。'),
+    prompt: localeStore.ll('List my recent uploads and choose one landscape image. Run image-to-image search first, then run related-theme recommendations independently. Read the visual candidates, rank only the images that genuinely match, and return three close matches with links.', '列出我最近上传的图片并选一张山水素材，先独立执行以图找图，再独立执行主题相关推荐；查看候选图片后只保留真正相近的三张，完成排序并给出详情链接。'),
+    coverage: localeStore.ll('My uploads · Image similarity · Related themes · Visual inspection · Ranking · Links', '我的图片 · 以图找图 · 主题推荐 · 查看图片 · 看图排序 · 图片链接'),
+    risk: '', riskLabel: '',
+  },
+  {
+    id: 'crop-and-save',
+    title: localeStore.ll('Crop and save a draft', '裁切并自动存草稿'),
+    description: localeStore.ll('Create a 1:8 preview, show the result in the conversation and save it as a draft.', '生成 1:8 预览，在对话里展示结果，并自动保存为草稿。'),
+    prompt: localeStore.ll('Find a landscape image suitable for a long banner. Crop it to 1:8, generate a preview in the conversation, save it as a new draft automatically, then query the edit result and return the draft ID and detail link.', '找一张适合长横幅的山水图，裁成 1:8，在对话里生成预览并自动另存为草稿；随后查询编辑结果，返回草稿编号和详情链接，并明确告诉我应该在哪里验收。'),
+    coverage: localeStore.ll('Search · Edit preview · Auto draft · Edit result · Detail link', '检索 · 编辑预览 · 自动草稿 · 编辑结果 · 详情链接'),
+    risk: 'write', riskLabel: localeStore.ll('Creates data', '会创建数据'),
+  },
+  {
+    id: 'metadata-favorite',
+    title: localeStore.ll('Complete metadata', '补全资料并收藏'),
+    description: localeStore.ll('Find an incomplete upload, generate metadata, save it and add the image to favourites.', '找一张资料不完整的上传图，生成资料并保存，再加入收藏。'),
+    prompt: localeStore.ll('Review my three most recent uploads, choose the image with the least complete metadata, read its current details, generate a name, introduction, tags and category, save the suggestions, add the image to favourites and return its detail link.', '查看我最近上传的三张图片，挑出资料最不完整的一张，读取当前详情；生成名称、简介、标签和分类并保存，再加入收藏，最后返回详情链接。'),
+    coverage: localeStore.ll('My uploads · Read · Suggest metadata · Edit · Favourite · Link', '我的图片 · 查看图片 · 资料建议 · 编辑资料 · 收藏 · 详情链接'),
+    risk: 'write', riskLabel: localeStore.ll('Changes data', '会修改数据'),
+  },
+  {
+    id: 'submit-review',
+    title: localeStore.ll('Submit and track', '提交审核并跟踪'),
+    description: localeStore.ll('Submit a complete draft and read back the application number and review status.', '提交一张完整草稿，再读回申请编号和审核状态。'),
+    prompt: localeStore.ll('Check my recent drafts, choose one with a complete name and tags, submit it for review, then query the review status and explain the latest application number, decision and current image state.', '检查我最近上传的草稿，选一张名称和标签完整的提交审核；随后查询审核状态，说明最新申请编号、审核意见和图片当前状态，并给出详情链接。'),
+    coverage: localeStore.ll('My uploads · Read · Submit · Review status · Link', '我的图片 · 查看图片 · 提交入库 · 审核状态 · 详情链接'),
+    risk: 'write', riskLabel: localeStore.ll('Changes data', '会修改数据'),
+  },
+  {
+    id: 'space-import',
+    title: localeStore.ll('Import to spaces', '空间导入与回执'),
+    description: localeStore.ll('Check upload permissions, import drafts and return a receipt for every image.', '检查上传权限，将草稿导入空间并逐张返回回执。'),
+    prompt: localeStore.ll('List the spaces where I can upload, then import two recent drafts into suitable spaces. Use single import for one image and batch import for the other, and return every permission check, receipt and detail link.', '列出我有上传权限的空间，把最近两张草稿导入合适空间；一张走单张导入，另一张必须走批量导入，并返回每一张的权限检查、导入回执和详情链接。'),
+    coverage: localeStore.ll('Spaces · My uploads · Single import · Batch import · Links', '空间列表 · 我的图片 · 单张导入 · 批量导入 · 详情链接'),
+    risk: 'write', riskLabel: localeStore.ll('Changes data', '会修改数据'),
+  },
+  {
+    id: 'upload-organize',
+    title: localeStore.ll('Upload and organize', '上传、识别并整理'),
+    description: localeStore.ll('Attach one image first. The assistant will save it as a draft, enrich metadata and import it.', '先附上一张图片，助手会保存草稿、补全资料并导入空间。'),
+    prompt: localeStore.ll('I will attach one image. Save it as a draft, generate its name, introduction, tags and category, apply the metadata, crop it to 1:8 and save a preview as another draft, query the edit result, then import the original draft into a space where I can upload and return all receipts.', '我会先附上一张图片。请把它保存为草稿，生成名称、简介、标签和分类并补全资料；再裁成 1:8 生成预览并另存一份草稿，查询编辑结果后把原始草稿导入我有权限的空间，返回每一步的回执和链接。'),
+    coverage: localeStore.ll('Upload draft · Suggest metadata · Edit · Preview draft · Result · Space import', '上传草稿 · 资料建议 · 编辑资料 · 编辑预览 · 编辑结果 · 空间导入'),
+    risk: 'write', riskLabel: localeStore.ll('Needs attachment', '需要附件'),
+  },
+  {
+    id: 'admin-review',
+    title: localeStore.ll('Admin review drill', '管理员审核演练'),
+    description: localeStore.ll('Read a pending item, inspect the image and record a review decision. Administrator only.', '读取待审核条目、查看图片并记录审核决定，仅管理员可用。'),
+    prompt: localeStore.ll('As an administrator, list current review tasks, choose one pending submission, inspect its image, application status and metadata, then record a review decision with a short reason and return the final receipt.', '以管理员身份查看当前待审核任务，选择一条待审申请，检查图片、申请状态和资料后，记录审核决定并附简短理由，最后返回完整回执。'),
+    coverage: localeStore.ll('Review tasks · Image inspection · Review status · Review decision · Receipt', '审核待办 · 查看图片 · 审核状态 · 审核决定 · 审核回执'),
+    risk: 'admin', riskLabel: localeStore.ll('Admin / changes data', '管理员 / 会改状态'), adminOnly: true,
+  },
+  {
+    id: 'delete-draft',
+    title: localeStore.ll('Clean up a draft', '清理测试草稿'),
+    description: localeStore.ll('Find a draft whose name contains a test marker and delete exactly one image with a receipt.', '找一张名称含测试标记的草稿，只删除这一张并返回回执。'),
+    prompt: localeStore.ll('List my recent drafts, find one whose name contains the word test, delete exactly one image and return the deleted object, permission check and receipt. If none exists, stop and tell me without deleting anything.', '列出我最近上传的草稿，找出名称中含“测试”的一张，只删除这一张，并返回删除对象、权限检查和回执；如果找不到就停止并告诉我，不要删除任何图片。'),
+    coverage: localeStore.ll('My uploads · Permission check · Delete · Receipt', '我的图片 · 权限检查 · 删除图片 · 删除回执'),
+    risk: 'danger', riskLabel: localeStore.ll('Deletes data', '高风险 / 会删除'),
+  },
+  {
+    id: 'next-steps',
+    title: localeStore.ll('Plan next steps', '整理下一步建议'),
+    description: localeStore.ll('Use archive signals to suggest the next useful actions and save them as clickable follow-ups.', '结合图库信号给出真正有用的下一步，并保存成可点击的追问。'),
+    prompt: localeStore.ll('Review my recent pictures and the tags around the current conversation. Explore related tags and theme recommendations, propose up to four useful next actions, and save them as clickable follow-ups so I can continue testing from the chat.', '查看我最近的图片以及当前会话相关的标签，探索关联标签和主题推荐，给出最多四条有用的下一步操作，并保存成可点击的追问，方便我继续测试。'),
+    coverage: localeStore.ll('My uploads · Tag exploration · Related themes · Follow-ups', '我的图片 · 标签探索 · 主题推荐 · 对话追问'),
+    risk: '', riskLabel: '',
+  },
+])
+const visibleStarterPrompts = computed(() => starterPrompts.value.filter((item) => !item.adminOnly || isAdmin.value))
 
 const conversationMeta = (lastTurnNo?: number) => lastTurnNo
   ? localeStore.ll(`${lastTurnNo} turns`, `第 ${lastTurnNo} 轮`)
@@ -369,10 +489,14 @@ const displayToolSummary = (summary: string | undefined, status: string) => {
 const editPreviewEvents = (message: AgentUiMessage) => message.toolEvents?.filter((tool) => tool.data?.kind === 'image_preview' && tool.data?.previewUrl && !(message.displayContent ?? message.content ?? '').includes(String(tool.data.previewUrl))) ?? []
 const hasRunningTool = (message: AgentUiMessage) => Boolean(message.toolEvents?.some((tool) => tool.status === 'running'))
 const toolTraceLabel = (message: AgentUiMessage) => {
-  const count = message.toolEvents?.length ?? 0
+  const events = message.toolEvents ?? []
+  const count = events.length
+  const latest = events[count - 1]
+  const latestName = latest ? displayToolName(latest.displayName, latest.toolName) : ''
+  const suffix = latestName ? ` · ${latestName}` : ''
   return hasRunningTool(message)
-    ? localeStore.ll(`Working through ${count} steps`, `正在处理 ${count} 个步骤`)
-    : localeStore.ll(`${count} steps completed`, `已完成 ${count} 个步骤`)
+    ? localeStore.ll(`Working through ${count} steps${suffix}`, `正在处理 ${count} 个步骤${suffix}`)
+    : localeStore.ll(`${count} steps completed${suffix}`, `已完成 ${count} 个步骤${suffix}`)
 }
 const scoreText = (candidate: { score?: number; reason?: string }) => {
   const reason = candidate.reason || ''
@@ -389,32 +513,55 @@ const selectedCandidateCount = computed(() => agent.messages.reduce(
   0,
 ))
 
-const scrollToEnd = async (behavior: ScrollBehavior = 'smooth') => {
+let scrollFrame = 0
+let lastThreadScrollTop = 0
+let lastTouchY = 0
+const scrollToEnd = async (force = true) => {
+  if (!force && !shouldAutoScroll.value) return
   await nextTick()
-  if (!threadScroller.value) return
-  threadScroller.value.scrollTo({ top: threadScroller.value.scrollHeight, behavior })
+  const element = threadScroller.value
+  if (!element) return
+  if (scrollFrame) cancelAnimationFrame(scrollFrame)
+  scrollFrame = requestAnimationFrame(() => {
+    if (!force && !shouldAutoScroll.value) return
+    element.scrollTop = element.scrollHeight
+    lastThreadScrollTop = element.scrollTop
+  })
 }
 const onThreadScroll = () => {
   const element = threadScroller.value
   if (!element) return
-  shouldAutoScroll.value = element.scrollHeight - element.scrollTop - element.clientHeight < 96
+  const currentTop = element.scrollTop
+  const distance = element.scrollHeight - element.clientHeight - currentTop
+  if (distance <= 28) shouldAutoScroll.value = true
+  else if (currentTop < lastThreadScrollTop - 1) shouldAutoScroll.value = false
+  lastThreadScrollTop = currentTop
+}
+const onThreadWheel = (event: WheelEvent) => {
+  if (event.deltaY < 0) shouldAutoScroll.value = false
+}
+const onThreadTouchStart = (event: TouchEvent) => {
+  lastTouchY = event.touches[0]?.clientY ?? 0
+}
+const onThreadTouchMove = (event: TouchEvent) => {
+  const nextY = event.touches[0]?.clientY ?? lastTouchY
+  if (nextY > lastTouchY + 1) shouldAutoScroll.value = false
+  lastTouchY = nextY
+}
+const jumpToLatest = () => {
+  shouldAutoScroll.value = true
+  void scrollToEnd(true)
 }
 watch(() => agent.messages.length, () => {
-  shouldAutoScroll.value = true
-  void scrollToEnd('smooth')
-})
-watch(() => agent.messages.map((item) => item.displayContent ?? item.content).join('|'), () => {
-  if (shouldAutoScroll.value) void scrollToEnd('auto')
-})
-
-
+  if (shouldAutoScroll.value) void scrollToEnd(false)
+}, { flush: 'post' })
 const changeChat = async (chatId: number) => {
   try {
     await agent.openChat(chatId)
     shouldAutoScroll.value = true
-    await scrollToEnd('auto')
-  } catch (error: any) {
-    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to load conversation', '会话加载失败'))
+    await scrollToEnd()
+  } catch (error: unknown) {
+    message.error(errorText(error, localeStore.ll('Unable to load conversation', '会话加载失败')))
   }
 }
 const newChat = async () => {
@@ -422,16 +569,18 @@ const newChat = async () => {
     await agent.newChat(agent.activeChat?.contextSpaceId)
     draft.value = ''
     shouldAutoScroll.value = true
-    await scrollToEnd('auto')
-  } catch (error: any) {
-    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to create conversation', '创建会话失败'))
+    await nextTick()
+    starterScroller.value?.scrollTo({ left: 0, behavior: 'auto' })
+    await scrollToEnd()
+  } catch (error: unknown) {
+    message.error(errorText(error, localeStore.ll('Unable to create conversation', '创建会话失败')))
   }
 }
 const submitMessage = async (value: string) => {
   if (!value.trim() || agent.running) return
   shouldAutoScroll.value = true
   await agent.send(value.trim(), undefined, pictureId.value)
-  await scrollToEnd('smooth')
+  await scrollToEnd()
 }
 const sendDraft = async () => {
   const value = draft.value.trim()
@@ -439,12 +588,27 @@ const sendDraft = async () => {
   draft.value = ''
   await submitMessage(value)
 }
+const scrollStarters = (direction: number) => {
+  const element = starterScroller.value
+  if (!element) return
+  const distance = Math.max(280, element.clientWidth * 0.72)
+  const maxLeft = Math.max(0, element.scrollWidth - element.clientWidth)
+  element.scrollLeft = Math.max(0, Math.min(maxLeft, element.scrollLeft + direction * distance))
+}
+const onStarterWheel = (event: WheelEvent) => {
+  const element = starterScroller.value
+  if (!element || element.scrollWidth <= element.clientWidth) return
+  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+  event.preventDefault()
+  element.scrollLeft += event.deltaY
+}
+
 const fillStarter = async (value: string) => {
   draft.value = value
   shouldAutoScroll.value = true
   await nextTick()
   composerInput.value?.focus?.()
-  await scrollToEnd('smooth')
+  await scrollToEnd()
 }
 const handleEnter = (event: KeyboardEvent) => {
   if (event.isComposing || event.shiftKey) return
@@ -463,12 +627,14 @@ const onFileChange = async (event: Event) => {
   if (!file) return
   try {
     await agent.attach(file)
-  } catch (error: any) {
-    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Attachment upload failed', '附件上传失败'))
+  } catch (error: unknown) {
+    message.error(errorText(error, localeStore.ll('Attachment upload failed', '附件上传失败')))
   } finally {
     if (fileInput.value) fileInput.value.value = ''
   }
 }
+let threadResizeObserver: ResizeObserver | null = null
+
 const clearContext = () => {
   const next: Record<string, string | string[]> = {}
   Object.entries(route.query).forEach(([key, value]) => {
@@ -479,26 +645,35 @@ const clearContext = () => {
   void router.replace({ query: next })
 }
 
+onBeforeUnmount(() => {
+  threadResizeObserver?.disconnect()
+  if (scrollFrame) cancelAnimationFrame(scrollFrame)
+})
+
 onMounted(async () => {
+  threadResizeObserver = new ResizeObserver(() => {
+    if (shouldAutoScroll.value) void scrollToEnd(false)
+  })
+  if (threadContent.value) threadResizeObserver.observe(threadContent.value)
   window.scrollTo(0, 0)
   try {
     await agent.bootstrap()
-  } catch (error: any) {
-    message.error(error?.response?.data?.message || error?.message || localeStore.ll('Unable to open the assistant', '图库助手打开失败'))
+  } catch (error: unknown) {
+    message.error(errorText(error, localeStore.ll('Unable to open the assistant', '图库助手打开失败')))
   }
   if (pictureId.value) draft.value = localeStore.ll('Analyse this image and suggest related or similar assets.', '分析这张素材，并推荐主题相关或画面相似的图片。')
-  await scrollToEnd('auto')
+  await scrollToEnd()
 })
 </script>
 <style scoped>
 .agent-page {
   position: relative;
   display: flex;
-  height: auto;
-  min-height: calc(100dvh - var(--ty-header-height));
+  height: calc(100dvh - var(--ty-header-height));
+  min-height: 0;
   flex-direction: column;
-  overflow: visible;
-  padding: clamp(22px, 2.4vw, 34px) 0 28px;
+  overflow: hidden;
+  padding: 20px 0 22px;
   background: #f5f5f5;
 }
 .agent-backdrop {
@@ -621,9 +796,9 @@ onMounted(async () => {
   position: relative;
   z-index: 1;
   display: grid;
-  height: clamp(760px, calc(100dvh - var(--ty-header-height) + 120px), 920px);
-  min-height: 760px;
-  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  flex: 1 1 auto;
   grid-template-columns: 226px minmax(0, 1fr);
   overflow: hidden;
   border: 0;
@@ -775,6 +950,7 @@ onMounted(async () => {
 .rail-footer small { color: var(--ty-muted-light); font-size: 8px; }
 .conversation-stage {
   display: flex;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
@@ -814,7 +990,8 @@ onMounted(async () => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mobile-chat-actions { display: none; }\n.mobile-conversation-select { display: none; }
+.mobile-chat-actions { display: none; }
+.mobile-conversation-select { display: none; }
 .stage-progress {
   display: inline-flex;
   align-items: center;
@@ -844,10 +1021,30 @@ onMounted(async () => {
 .message-thread {
   position: relative;
   min-height: 0;
-  flex: 1;
+  flex: 1 1 0;
   overflow-y: auto;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
   padding: 24px clamp(22px, 4vw, 58px) 20px;
+}
+.thread-content { min-height: 100%; }
+.jump-to-latest {
+  position: sticky;
+  z-index: 4;
+  bottom: 12px;
+  display: block;
+  width: max-content;
+  margin: 0 auto 12px;
+  padding: 7px 12px;
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ty-ink);
+  font-size: 9px;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0,0,0,.16);
 }
 .message-thread::-webkit-scrollbar,
 .conversation-list::-webkit-scrollbar { width: 5px; }
@@ -916,34 +1113,82 @@ onMounted(async () => {
   font-size: 12px;
   line-height: 1.8;
 }
-.starter-list {
-  display: grid;
-  gap: 0;
-  max-width: 760px;
-  margin-top: 22px;
-  border-top: 1px solid var(--ty-line-strong);
-}
-.starter-list button {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
+.starter-shell {
   width: 100%;
-  padding: 12px 2px;
-  text-align: left;
-  border: 0;
-  border-bottom: 1px solid var(--ty-line);
-  background: transparent;
-  cursor: pointer;
-  transition: padding 0.3s ease, background 0.3s ease;
+  margin-top: 22px;
 }
-.starter-list button:hover:not(:disabled) { padding-right: 8px; padding-left: 8px; background: rgba(255, 255, 255, 0.5); }
-.starter-list button:disabled { opacity: 0.42; cursor: wait; }
-.starter-list button > span { color: var(--ty-muted-light); font-family: var(--ty-font-serif); font-size: 10px; font-style: italic; }
-.starter-list button > strong { color: var(--ty-ink-soft); font-size: 12px; font-weight: 500; letter-spacing: 0; }
-.starter-list button > b { color: var(--ty-muted); font-size: 17px; font-weight: 400; transition: transform 0.25s ease; }
-.starter-list button:hover > b { transform: translate(3px, -3px); }
-
+.starter-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 2px 12px;
+}
+.starter-toolbar > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.starter-toolbar span {
+  color: var(--ty-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.starter-toolbar small { color: var(--ty-muted); font-size: 9px; }
+.starter-nav { display: flex; gap: 6px; }
+.starter-nav button {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ty-ink);
+  border: 1px solid var(--ty-line-strong);
+  border-radius: 50%;
+  background: transparent;
+  place-items: center;
+  cursor: pointer;
+}
+.starter-nav button:hover { color: #fff; border-color: var(--ty-ink); background: var(--ty-ink); }
+.starter-carousel {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 1px 1px 10px;
+  scroll-snap-type: x mandatory;
+  scrollbar-gutter: stable;
+  overscroll-behavior-inline: contain;
+}
+.starter-carousel::-webkit-scrollbar { height: 4px; }
+.starter-carousel::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(17,17,15,.12); }
+.starter-card {
+  display: flex;
+  width: clamp(250px, 31vw, 300px);
+  min-height: 202px;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  color: var(--ty-ink);
+  border: 1px solid rgba(17,17,15,.1);
+  border-radius: 13px;
+  background: rgba(255,255,255,.68);
+  text-align: left;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: transform .24s ease, border-color .24s ease, background .24s ease, box-shadow .24s ease;
+}
+.starter-card:hover { border-color: rgba(17,17,15,.24); background: #fff; box-shadow: 0 12px 32px rgba(0,0,0,.05); transform: translateY(-3px); }
+.starter-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.starter-card-top span { color: var(--ty-muted-light); font-family: var(--ty-font-serif); font-size: 10px; font-style: italic; }
+.starter-card-top em { padding: 3px 6px; color: var(--ty-muted); border: 1px solid var(--ty-line); border-radius: 999px; font-size: 8px; font-style: normal; }
+.starter-card.danger .starter-card-top em { color: #7f2f2f; border-color: rgba(127,47,47,.22); }
+.starter-card.admin .starter-card-top em { color: var(--ty-ink); border-color: rgba(17,17,15,.24); }
+.starter-card > strong { font-size: 13px; font-weight: 650; line-height: 1.4; }
+.starter-card > p { flex: 1; margin: 0; color: var(--ty-muted); font-size: 10px; line-height: 1.65; }
+.starter-card > small { color: var(--ty-muted-light); font-size: 8px; line-height: 1.5; }
+.starter-card > b { margin-top: 2px; color: var(--ty-ink); font-size: 9px; font-weight: 600; }
 .message-row {
   max-width: 960px;
   margin: 0 auto 28px;
@@ -1035,6 +1280,7 @@ onMounted(async () => {
   background: #f3f2ef;
 }
 .assistant-text.streaming { min-height: 24px; }
+.streaming-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
 .type-caret {
   display: inline-block;
   width: 1px;
@@ -1677,11 +1923,13 @@ onMounted(async () => {
   .composer-area { padding-inline: 28px; }
 }
 @media (max-width: 780px) {
-  .agent-page { padding-top: calc(var(--ty-header-height) + 8px); height: auto; min-height: calc(100dvh - var(--ty-header-height)); overflow: visible; }
-  .agent-workspace { height: clamp(680px, calc(100dvh - var(--ty-header-height) + 80px), 820px); min-height: 680px; }
+  .agent-page { height: calc(100dvh - var(--ty-header-height)); min-height: 0; overflow: hidden; padding-top: 0; padding-bottom: 10px; }
+  .agent-workspace { height: auto; min-height: 0; flex: 1 1 auto; }
   .stage-title > span,
   .stage-title > strong { display: none; }
-  .mobile-chat-actions { display: flex; align-items: center; gap: 8px; }\n  .mobile-conversation-select { display: block; width: 100%; padding: 4px 0; color: var(--ty-ink); font-size: 12px; font-weight: 600; border: 0; border-bottom: 1px solid var(--ty-line-strong); border-radius: 0; background: transparent; }\n  .mobile-new-chat { display: grid; width: 30px; height: 30px; flex: none; padding: 0; color: var(--ty-ink); font-size: 13px; border: 1px solid #dddddd; border-radius: 50%; background: #ffffff; place-items: center; cursor: pointer; }
+  .mobile-chat-actions { display: flex; align-items: center; gap: 8px; }
+  .mobile-conversation-select { display: block; width: 100%; padding: 4px 0; color: var(--ty-ink); font-size: 12px; font-weight: 600; border: 0; border-bottom: 1px solid var(--ty-line-strong); border-radius: 0; background: transparent; }
+  .mobile-new-chat { display: grid; width: 30px; height: 30px; flex: none; padding: 0; color: var(--ty-ink); font-size: 13px; border: 1px solid #dddddd; border-radius: 50%; background: #ffffff; place-items: center; cursor: pointer; }
   .agent-intro { grid-template-columns: 1fr; gap: 12px; padding-bottom: 12px; }
   .intro-status { display: none; }
   .intro-copy h1 { font-size: 26px; }
@@ -1698,8 +1946,7 @@ onMounted(async () => {
 @media (max-width: 520px) {
   .candidate-guidance { flex-wrap: wrap; gap: 7px 10px; }
   .candidate-guidance strong { margin-left: 0; }
-  .candidate-guidance i { display: none; }
-  .agent-page { min-height: 100dvh; height: auto; overflow: visible; padding-bottom: 18px; }
+  .agent-page { height: calc(100dvh - var(--ty-header-height)); min-height: 0; overflow: hidden; padding-bottom: 8px; }
   .agent-intro { grid-template-columns: 1fr; gap: 6px; padding-bottom: 9px; }
   .intro-monogram { display: none; }
   .intro-copy h1 { font-size: 24px; }
@@ -1707,9 +1954,9 @@ onMounted(async () => {
   .candidate-grid { grid-template-columns: 1fr; }
   .message-row.user { width: 92%; }
   .thread-empty { padding-top: 2px; padding-bottom: 24px; }
-  .empty-mark { width: 62px; height: 62px; margin-bottom: 10px; }
+  .starter-shell { margin-top: 16px; }
+  .starter-card { width: 78vw; min-height: 188px; }
   .empty-copy h2 { font-size: 24px; }
-  .starter-list { margin-top: 18px; }
   .composer-note { flex-direction: column; gap: 3px; }
   .confirmation-note { padding: 16px; }
 }

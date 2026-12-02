@@ -388,6 +388,12 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   function finishTurn(success = true) {
+    const assistant = currentAssistant()
+    stopTypewriter()
+    if (assistant) {
+      assistant.displayContent = assistant.content
+      assistant.streaming = false
+    }
     running.value = false
     progress.value = success ? '' : localeStore.ll('This turn was stopped', '本轮已停止')
     currentTurnId.value = null
@@ -428,7 +434,6 @@ export const useAgentStore = defineStore('agent', () => {
         return
       }
       current.displayContent = target
-      current.streaming = false
       typewriterTimer = null
     }
     typewriterTimer = window.setTimeout(pump, 12)
