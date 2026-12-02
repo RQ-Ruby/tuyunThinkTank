@@ -817,6 +817,7 @@ onMounted(async () => {
   min-height: 0;
   flex: 1 1 auto;
   grid-template-columns: 226px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
   border: 0;
   background: transparent;
@@ -967,7 +968,6 @@ onMounted(async () => {
 .rail-footer small { color: var(--ty-muted-light); font-size: 8px; }
 .conversation-stage {
   display: flex;
-  height: 100%;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
