@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import PageFlowBackground from '@/components/common/PageFlowBackground.vue'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import AccountNav from '@/components/layout/AccountNav.vue'
@@ -80,6 +81,7 @@ import { useLoginUserStore } from '@/stores/useLoginUserStore'
 import { formatSize } from '@/util'
 
 const loginUserStore = useLoginUserStore()
+const router = useRouter()
 const localeStore = useLocaleStore()
 const loading = ref(true)
 const privateSpaces = ref<API.SpaceVO[]>([])
@@ -156,7 +158,23 @@ const loadSpaces = async () => {
   loading.value = false
 }
 
-onMounted(loadSpaces)
+const initializePage = async () => {
+  if (!loginUserStore.loginUser.id) {
+    try {
+      await loginUserStore.fetchLoginUser()
+    } catch {
+      // The route guard will handle the final redirect when no session exists.
+    }
+  }
+  if (!loginUserStore.loginUser.id) {
+    loading.value = false
+    await router.replace({ path: '/user/login', query: { redirect: '/my_space' } })
+    return
+  }
+  await loadSpaces()
+}
+
+onMounted(initializePage)
 </script>
 
 <style scoped>

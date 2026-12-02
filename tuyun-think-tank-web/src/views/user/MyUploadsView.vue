@@ -197,9 +197,23 @@ const syncWorkflow = async () => {
 }
 const editSelectedPicture = () => { if (selectedPictureId.value) router.push({ path: '/add_picture', query: { id: selectedPictureId.value } }) }
 
-onMounted(async () => {
+const initializePage = async () => {
+  if (!loginUserStore.loginUser.id) {
+    try {
+      await loginUserStore.fetchLoginUser()
+    } catch {
+      // The router guard handles the final redirect when the session is absent.
+    }
+  }
+  if (!loginUserStore.loginUser.id) {
+    loading.value = false
+    await router.replace({ path: '/user/login', query: { redirect: '/my_uploads' } })
+    return
+  }
   await Promise.allSettled([fetchData(), loadCounts()])
-})
+}
+
+onMounted(initializePage)
 </script>
 
 <style scoped>

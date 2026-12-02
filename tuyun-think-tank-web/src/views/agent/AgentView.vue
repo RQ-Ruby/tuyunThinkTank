@@ -1312,25 +1312,30 @@ onMounted(async () => {
   max-width: 980px;
   margin: 0 auto;
   padding: 11px 14px 8px;
-  border: 1px solid #dedede;
+  border: 0;
   border-radius: 20px;
-  background: #f2f2f2;
+  background: #ffffff;
   box-shadow: none;
-  transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  transition: background 0.22s ease;
 }
 .composer-shell:focus-within {
-  border-color: rgba(17, 17, 15, 0.08);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.08);
+  border: 0;
+  background: #ffffff;
+  box-shadow: none;
 }
-.composer-shell :deep(.ant-input) {
+.composer-shell :deep(.ant-input),
+.composer-shell :deep(.ant-input:focus),
+.composer-shell :deep(.ant-input-focused),
+.composer-shell :deep(textarea:focus),
+.composer-shell :deep(textarea:focus-visible) {
   padding: 0;
   color: var(--ty-ink);
   font-size: 13px;
   line-height: 1.75;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+  border: 0 !important;
+  outline: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
   resize: none;
 }
 .composer-bottom {
