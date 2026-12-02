@@ -100,6 +100,7 @@ public class TuyunProperties {
         private Embedding embedding = new Embedding();
         private MultimodalEmbedding multimodalEmbedding = new MultimodalEmbedding();
         private VisionFallback visionFallback = new VisionFallback();
+        private ImageGeneration imageGeneration = new ImageGeneration();
         private OutPainting outPainting = new OutPainting();
     }
 
@@ -168,6 +169,18 @@ public class TuyunProperties {
         private String baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1";
         private String apiKey;
         private String model = "qwen3-vl-plus";
+    }
+
+    @Data
+    public static class ImageGeneration {
+        private String baseUrl = "https://dashscope.aliyuncs.com/api/v1";
+        private String apiKey;
+        private String standardModel = "qwen-image-3.0";
+        private String qualityModel = "qwen-image-3.0-pro";
+        private String draftModel = "qwen-image-2.1-turbo";
+        private String referenceModel = "qwen-image-2.1-pro";
+        private String defaultSize = "1024x1024";
+        private int timeoutMs = 120000;
     }
 
     @Data

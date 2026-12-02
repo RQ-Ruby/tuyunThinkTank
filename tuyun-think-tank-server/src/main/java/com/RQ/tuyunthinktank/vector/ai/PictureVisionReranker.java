@@ -88,7 +88,7 @@ public class PictureVisionReranker {
         if (CollUtil.isEmpty(pictures)) {
             return new LinkedHashMap<>();
         }
-        TuyunProperties.VisionFallback config = requireConfig();
+        ModelConfig config = requireConfig();
         List<PictureVO> includedPictures = new ArrayList<>();
         List<Map<String, Object>> imageContents = new ArrayList<>();
         for (PictureVO picture : pictures) {
@@ -146,14 +146,35 @@ public class PictureVisionReranker {
         }
     }
 
-    private TuyunProperties.VisionFallback requireConfig() {
-        TuyunProperties.VisionFallback config = tuyunProperties == null || tuyunProperties.getAi() == null
-                ? null : tuyunProperties.getAi().getVisionFallback();
-        if (config == null || StrUtil.isBlank(config.getBaseUrl())
-                || StrUtil.isBlank(config.getApiKey()) || StrUtil.isBlank(config.getModel())) {
+    private ModelConfig requireConfig() {
+        TuyunProperties.Ai ai = tuyunProperties == null ? null : tuyunProperties.getAi();
+        TuyunProperties.Chat primary = ai == null ? null : ai.getChat();
+        if (primary != null && StrUtil.isNotBlank(primary.getBaseUrl())
+                && StrUtil.isNotBlank(primary.getApiKey()) && StrUtil.isNotBlank(primary.getModel())) {
+            return new ModelConfig(primary.getBaseUrl(), primary.getApiKey(), primary.getModel());
+        }
+        TuyunProperties.VisionFallback fallback = ai == null ? null : ai.getVisionFallback();
+        if (fallback == null || StrUtil.isBlank(fallback.getBaseUrl())
+                || StrUtil.isBlank(fallback.getApiKey()) || StrUtil.isBlank(fallback.getModel())) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核模型未配置");
         }
-        return config;
+        return new ModelConfig(fallback.getBaseUrl(), fallback.getApiKey(), fallback.getModel());
+    }
+
+    private static class ModelConfig {
+        private final String baseUrl;
+        private final String apiKey;
+        private final String model;
+
+        private ModelConfig(String baseUrl, String apiKey, String model) {
+            this.baseUrl = baseUrl;
+            this.apiKey = apiKey;
+            this.model = model;
+        }
+
+        private String getBaseUrl() { return baseUrl; }
+        private String getApiKey() { return apiKey; }
+        private String getModel() { return model; }
     }
 
     private String buildPrompt(String query, String structuredQuery, int count) {

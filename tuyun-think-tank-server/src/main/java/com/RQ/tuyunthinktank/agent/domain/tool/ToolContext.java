@@ -19,6 +19,7 @@ public class ToolContext {
     private AgentChat chat;
     private AgentTurn turn;
     private AgentToolCall toolCall;
+    private Long pictureId;
     private List<AgentAttachment> attachments;
     private ObjectMapper objectMapper;
     private AgentToolReporter reporter;

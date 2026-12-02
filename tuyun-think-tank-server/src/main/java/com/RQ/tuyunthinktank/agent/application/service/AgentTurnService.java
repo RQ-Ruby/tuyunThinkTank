@@ -74,7 +74,7 @@ public class AgentTurnService {
         AgentActor actor = AgentActor.builder().userId(user.getId()).user(user).admin("admin".equals(user.getUserRole())).build();
         List<AgentTool> tools = toolRegistry.enabledTools(actor);
         AgentTurnContext context = AgentTurnContext.builder().actor(actor).chat(chat).turn(turn)
-                .userMessage(request.getMessage()).pictureId(request.getPictureId())
+                .userMessage(request.getMessage()).generationMode(request.getGenerationMode()).pictureId(request.getPictureId())
                 .attachments(attachments).tools(tools)
                 .eventPublisher(eventPublisher).selections(candidateService.activeSelections(chatId))
                 .lastBatchSummary(candidateService.lastBatchSummary(chatId)).build();

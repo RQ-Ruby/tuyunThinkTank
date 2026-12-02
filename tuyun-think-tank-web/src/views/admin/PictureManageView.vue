@@ -31,12 +31,13 @@
           />
         </a-form-item>
         <a-form-item :label="localeStore.ll('Type', '类型')" name="category">
-          <a-input v-model:value="searchParams.category" :placeholder="localeStore.ll('Enter a type', '请输入类型')" allow-clear />
+          <a-auto-complete v-model:value="searchParams.category" :options="categoryOptions" :placeholder="localeStore.ll('Choose or enter a type', '选择或输入类型')" />
         </a-form-item>
         <a-form-item :label="localeStore.ll('Tags', '标签')" name="tags">
           <a-select
             v-model:value="searchParams.tags"
             mode="tags"
+            :options="tagOptions"
             :placeholder="localeStore.ll('Choose or enter tags', '选择或输入标签')"
             class="filter-select"
             allow-clear
@@ -316,6 +317,7 @@ import {
   doPictureReviewUsingPost,
   listPictureByPageUsingPost,
   listPictureSubmissionsUsingGet,
+  listPictureTagCategoryUsingGet,
 } from '@/api/pictureController'
 import {
   getPictureReviewWorkflowByIdUsingGet,
@@ -395,6 +397,20 @@ const pendingSubmission = computed(() => {
 const canReviewCurrent = computed(
   () => reviewWorkflow.value?.status === 'WAITING_REVIEW' && !!pendingSubmission.value,
 )
+
+const categoryOptions = ref<{ label: string; value: string }[]>([])
+const tagOptions = ref<{ label: string; value: string }[]>([])
+
+const loadTagCategory = async () => {
+  try {
+    const res = await listPictureTagCategoryUsingGet()
+    categoryOptions.value = (res.data.data?.categoryList ?? []).map((value) => ({ label: value, value }))
+    tagOptions.value = (res.data.data?.tagList ?? []).map((value) => ({ label: value, value }))
+  } catch {
+    categoryOptions.value = []
+    tagOptions.value = []
+  }
+}
 
 const searchParams = reactive<API.PictureQueryRequest>({
   current: 1,
@@ -647,10 +663,26 @@ const doReview = async (reviewStatus: number) => {
 onMounted(() => {
   fetchData()
   loadReviewSummary()
+  loadTagCategory()
 })
 </script>
 
 <style scoped>
 .admin-page{min-height:0}.header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}.workflow-id-search{width:210px}.filter-card,.table-card{margin:20px 0 0;border:1px solid var(--ty-line);border-radius:var(--ty-radius-xs);background:var(--ty-surface);box-shadow:none}.filter-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:16px 18px}.filter-form :deep(.ant-form-item){margin-bottom:0}.filter-select{min-width:150px}.table-card :deep(.ant-card-body){padding:0}.table-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;color:var(--ty-muted);font-size:10px;border-bottom:1px solid var(--ty-line)}.table-summary strong{color:var(--ty-ink);font-size:16px;font-weight:500}.picture-cell{display:flex;min-width:260px;align-items:center;gap:13px}.picture-cell :deep(.ant-image){flex:none;overflow:hidden;background:var(--ty-paper-deep)}.picture-cell :deep(.ant-image-img){object-fit:cover}.picture-copy{display:flex;min-width:0;flex-direction:column;gap:4px}.picture-copy strong,.picture-copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.picture-copy strong{color:var(--ty-ink-soft);font-size:12px;font-weight:600}.picture-copy span{max-width:240px;color:var(--ty-muted);font-size:10px}.picture-copy small{color:var(--ty-muted-light);font-size:8px;letter-spacing:.05em}.category-cell{display:flex;align-items:flex-start;flex-direction:column;gap:5px}.tag-list{display:flex;flex-wrap:wrap;gap:3px}.compact-info,.review-cell,.time-cell{display:flex;flex-direction:column;gap:5px}.compact-info strong,.time-cell strong{color:var(--ty-ink-soft);font-size:11px;font-weight:500;white-space:nowrap}.compact-info span,.time-cell span,.review-cell span{color:var(--ty-muted);font-size:9px;white-space:nowrap}.risk-cell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;color:var(--ty-muted);font-size:10px}.risk-cell small,.risk-reason{max-width:200px;color:var(--ty-muted);line-height:1.45}.current-submission-copy{display:flex;flex:1;flex-direction:column;gap:5px;color:var(--ty-muted);font-size:10px}.current-submission-copy strong{color:var(--ty-ink-soft);font-size:12px;font-weight:600}.workflow-drawer-tabs :deep(.ant-tabs-nav){margin-bottom:18px}.sync-workflow-button{margin-top:14px}.review-cell{align-items:flex-start}@media(max-width:1200px){.filter-form{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:900px){.filter-form{grid-template-columns:repeat(2,minmax(0,1fr))}.header-actions{justify-content:flex-start}}@media(max-width:640px){.filter-form{grid-template-columns:1fr}.table-summary{align-items:flex-start;flex-direction:column;gap:5px}.workflow-id-search{width:100%}}
 .picture-table :deep(.ant-table-cell-fix-right){white-space:nowrap;background:var(--ty-surface)!important}.picture-table :deep(.ant-table-thead .ant-table-cell-fix-right){background:var(--ty-paper-deep)!important}.picture-table :deep(.ant-table-tbody>tr:hover .ant-table-cell-fix-right){background:var(--ty-paper-deep)!important}.picture-table :deep(.ant-btn){min-height:22px;height:22px;padding:0 7px;font-size:11px;font-weight:600;white-space:nowrap}.picture-table :deep(.ant-space){flex-wrap:nowrap!important;gap:2px!important}.picture-table :deep(.ant-table-row){height:116px}
+
+.admin-filter-panel{margin-top:20px;padding:18px 18px 4px;border:1px solid #e5e5e1;border-radius:14px;background:#f2f2f0}
+.admin-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 16px;align-items:end}
+.admin-filter-grid :deep(.ant-form-item){min-width:0;margin-bottom:0}
+.admin-filter-grid :deep(.ant-form-item-label){padding-bottom:6px}
+.admin-filter-grid :deep(.ant-form-item-label > label){color:#666;font-size:11px;font-weight:600}
+.admin-filter-grid :deep(.ant-form-item-control),.admin-filter-grid :deep(.ant-form-item-control-input),.admin-filter-grid :deep(.ant-input),.admin-filter-grid :deep(.ant-select),.admin-filter-grid :deep(.ant-select-selector),.admin-filter-grid :deep(.ant-auto-complete){width:100%;min-height:40px}
+.admin-filter-grid :deep(.ant-input),.admin-filter-grid :deep(.ant-select-selector),.admin-filter-grid :deep(.ant-auto-complete){border-radius:8px;background:#fff;box-shadow:none}
+.admin-filter-grid :deep(.ant-select-selection-item),.admin-filter-grid :deep(.ant-select-selection-placeholder){line-height:38px}
+.filter-action{display:flex;align-items:flex-end;justify-content:flex-start}
+.filter-action :deep(.ant-btn){min-height:40px;padding:0 22px;border-radius:8px}
+@media(max-width:1200px){.admin-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.admin-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.admin-filter-grid{grid-template-columns:1fr}.admin-filter-panel{padding:14px 14px 2px}}
+
 </style>

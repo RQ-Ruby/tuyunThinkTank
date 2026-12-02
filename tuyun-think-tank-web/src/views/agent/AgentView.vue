@@ -99,20 +99,12 @@
             <div class="empty-copy">
               <span class="ty-kicker">{{ localeStore.ll('Start a search', '开始查找') }}</span>
               <h2>{{ localeStore.ll('What image do you need?', '描述你要找的图片') }}</h2>
-              <p>{{ localeStore.ll('Choose an example, or describe the subject, setting and purpose. You can also attach a reference.', '选择一个示例，或直接写下主体、场景和用途；也可以附上一张参考图。') }}</p>
             </div>
             <div class="starter-shell">
               <div class="starter-toolbar">
-                <div>
-                  <span>{{ localeStore.ll('Capability prompts', '能力推荐') }}</span>
-                  <small>{{ localeStore.ll('Click to load a prompt before sending.', '点击只填入输入框，确认后再发送。') }}</small>
-                </div>
-                <div class="starter-nav">
-                  <button type="button" :aria-label="localeStore.ll('Previous prompts', '上一组推荐')" @click="scrollStarters(-1)">←</button>
-                  <button type="button" :aria-label="localeStore.ll('More prompts', '更多推荐')" @click="scrollStarters(1)">→</button>
-                </div>
+                <span>{{ localeStore.ll('Capability prompts', '能力推荐') }}</span>
               </div>
-              <div ref="starterScroller" class="starter-carousel" @wheel="onStarterWheel">
+              <div class="starter-grid">
                 <button
                   v-for="(item, index) in visibleStarterPrompts"
                   :key="item.id"
@@ -181,7 +173,7 @@
                 <div v-for="preview in editPreviewEvents(message)" :key="`${preview.callId}-${preview.data?.taskId}`" class="edit-preview-card">
                   <a-image class="edit-preview-image" :src="preview.data?.previewUrl" :preview="true" :alt="`AI edit preview ${preview.data?.taskId}`" />
                   <div class="edit-preview-meta">
-                    <span>EDIT PREVIEW</span>
+                    <span>{{ preview.data?.kind === 'image_generation' ? localeStore.ll('AI CREATED', 'AI 创作') : 'EDIT PREVIEW' }}</span>
                     <strong>{{ localeStore.ll('Generated preview', '已生成预览') }}{{ preview.data?.ratio ? ` · ${preview.data.ratio}` : '' }}</strong>
                     <small v-if="preview.data?.savedToDraft">{{ localeStore.ll('Saved to drafts automatically', '已自动保存为草稿') }} · #{{ preview.data?.draftPictureId }}</small>
                     <small v-else-if="preview.data?.autoSaveError" class="edit-preview-warning">{{ localeStore.ll('Preview generated; draft save failed', '预览已生成，草稿保存失败') }}</small>
@@ -272,6 +264,18 @@
             </div>
           </div>
           <div class="composer-shell">
+            <div class="composer-modebar">
+              <span>{{ localeStore.ll('Mode', '模式') }}</span>
+              <div class="mode-options">
+                <button
+                  v-for="option in modeOptions"
+                  :key="option.value"
+                  type="button"
+                  :class="{ active: generationMode === option.value }"
+                  @click="generationMode = option.value"
+                >{{ option.label }}</button>
+              </div>
+            </div>
             <a-textarea
               ref="composerInput"
               v-model:value="draft"
@@ -331,6 +335,15 @@ const loginUserStore = useLoginUserStore()
 const agent = useAgentStore()
 const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
 const draft = ref('')
+const generationMode = ref('auto')
+const modeOptions = computed(() => [
+  { value: 'auto', label: localeStore.ll('Auto', '自动') },
+  { value: 'standard', label: localeStore.ll('Standard', '标准') },
+  { value: 'studio', label: localeStore.ll('Studio', '旗舰') },
+  { value: 'draft', label: localeStore.ll('Draft', '极速') },
+  { value: 'transparent', label: localeStore.ll('Transparent', '透明') },
+  { value: 'blend', label: localeStore.ll('Blend', '融合') },
+])
 const composerInput = ref<{ focus?: () => void }>()
 const errorText = (error: unknown, fallback: string) => {
   const value = error as { response?: { data?: { message?: string } }; message?: string }
@@ -339,7 +352,6 @@ const errorText = (error: unknown, fallback: string) => {
 const fileInput = ref<HTMLInputElement>()
 const threadScroller = ref<HTMLElement>()
 const threadContent = ref<HTMLElement>()
-const starterScroller = ref<HTMLElement>()
 const shouldAutoScroll = ref(true)
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: true })
 markdown.renderer.rules.link_open = (tokens, index, options, _env, self) => {
@@ -486,7 +498,7 @@ const displayToolSummary = (summary: string | undefined, status: string) => {
   return summary || (status === 'running' ? localeStore.ll('In progress', '进行中') : status === 'cancelled' ? localeStore.ll('Cancelled', '已取消') : status === 'failed' ? localeStore.ll('Failed', '失败') : localeStore.ll('Completed', '已完成'))
 }
 
-const editPreviewEvents = (message: AgentUiMessage) => message.toolEvents?.filter((tool) => tool.data?.kind === 'image_preview' && tool.data?.previewUrl && !(message.displayContent ?? message.content ?? '').includes(String(tool.data.previewUrl))) ?? []
+const editPreviewEvents = (message: AgentUiMessage) => message.toolEvents?.filter((tool) => (tool.data?.kind === 'image_preview' || tool.data?.kind === 'image_generation') && tool.data?.previewUrl && !(message.displayContent ?? message.content ?? '').includes(String(tool.data.previewUrl))) ?? []
 const hasRunningTool = (message: AgentUiMessage) => Boolean(message.toolEvents?.some((tool) => tool.status === 'running'))
 const toolTraceLabel = (message: AgentUiMessage) => {
   const events = message.toolEvents ?? []
@@ -591,8 +603,6 @@ const newChat = async () => {
     await agent.newChat(agent.activeChat?.contextSpaceId)
     draft.value = ''
     shouldAutoScroll.value = true
-    await nextTick()
-    starterScroller.value?.scrollTo({ left: 0, behavior: 'auto' })
     await scrollToEnd()
   } catch (error: unknown) {
     message.error(errorText(error, localeStore.ll('Unable to create conversation', '创建会话失败')))
@@ -601,7 +611,7 @@ const newChat = async () => {
 const submitMessage = async (value: string) => {
   if (!value.trim() || agent.running) return
   shouldAutoScroll.value = true
-  await agent.send(value.trim(), undefined, pictureId.value)
+  await agent.send(value.trim(), undefined, pictureId.value, generationMode.value === 'auto' ? undefined : generationMode.value)
   await scrollToEnd()
 }
 const sendDraft = async () => {
@@ -610,21 +620,6 @@ const sendDraft = async () => {
   draft.value = ''
   await submitMessage(value)
 }
-const scrollStarters = (direction: number) => {
-  const element = starterScroller.value
-  if (!element) return
-  const distance = Math.max(280, element.clientWidth * 0.72)
-  const maxLeft = Math.max(0, element.scrollWidth - element.clientWidth)
-  element.scrollLeft = Math.max(0, Math.min(maxLeft, element.scrollLeft + direction * distance))
-}
-const onStarterWheel = (event: WheelEvent) => {
-  const element = starterScroller.value
-  if (!element || element.scrollWidth <= element.clientWidth) return
-  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-  event.preventDefault()
-  element.scrollLeft += event.deltaY
-}
-
 const fillStarter = async (value: string) => {
   draft.value = value
   shouldAutoScroll.value = true
@@ -696,7 +691,7 @@ onMounted(async () => {
   flex-direction: column;
   overflow: hidden;
   padding: 20px 0 22px;
-  background: #f5f5f5;
+  background: #f2f2f0;
 }
 .agent-backdrop {
   position: absolute;
@@ -984,6 +979,7 @@ onMounted(async () => {
 }
 .stage-bar {
   display: grid;
+  background: #f6f6f4;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 22px;
@@ -1042,6 +1038,7 @@ onMounted(async () => {
 
 .message-thread {
   position: relative;
+  background: #fbfbfa;
   min-height: 0;
   flex: 1 1 0;
   overflow-y: auto;
@@ -1137,19 +1134,10 @@ onMounted(async () => {
 }
 .starter-shell {
   width: 100%;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 .starter-toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 2px 12px;
-}
-.starter-toolbar > div:first-child {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  padding: 0 2px 8px;
 }
 .starter-toolbar span {
   color: var(--ty-ink);
@@ -1158,59 +1146,43 @@ onMounted(async () => {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.starter-toolbar small { color: var(--ty-muted); font-size: 9px; }
-.starter-nav { display: flex; gap: 6px; }
-.starter-nav button {
+.starter-grid {
   display: grid;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: var(--ty-ink);
-  border: 1px solid var(--ty-line-strong);
-  border-radius: 50%;
-  background: transparent;
-  place-items: center;
-  cursor: pointer;
-}
-.starter-nav button:hover { color: #fff; border-color: var(--ty-ink); background: var(--ty-ink); }
-.starter-carousel {
-  display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding: 1px 1px 10px;
-  scroll-snap-type: x mandatory;
+  max-height: 254px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  padding: 1px 4px 5px 1px;
   scrollbar-gutter: stable;
-  overscroll-behavior-inline: contain;
+  overscroll-behavior: contain;
 }
-.starter-carousel::-webkit-scrollbar { height: 4px; }
-.starter-carousel::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(17,17,15,.12); }
+.starter-grid::-webkit-scrollbar { width: 4px; }
+.starter-grid::-webkit-scrollbar-thumb { border-radius: 4px; background: rgba(17,17,15,.14); }
 .starter-card {
   display: flex;
-  width: clamp(250px, 31vw, 300px);
-  min-height: 202px;
-  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 126px;
   flex-direction: column;
-  gap: 8px;
-  padding: 16px;
+  gap: 5px;
+  padding: 11px 12px;
   color: var(--ty-ink);
-  border: 1px solid rgba(17,17,15,.1);
-  border-radius: 13px;
-  background: rgba(255,255,255,.68);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f1f1ef;
   text-align: left;
-  scroll-snap-align: start;
   cursor: pointer;
-  transition: transform .24s ease, border-color .24s ease, background .24s ease, box-shadow .24s ease;
+  transition: transform .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
-.starter-card:hover { border-color: rgba(17,17,15,.24); background: #fff; box-shadow: 0 12px 32px rgba(0,0,0,.05); transform: translateY(-3px); }
-.starter-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.starter-card-top span { color: var(--ty-muted-light); font-family: var(--ty-font-serif); font-size: 10px; font-style: italic; }
-.starter-card-top em { padding: 3px 6px; color: var(--ty-muted); border: 1px solid var(--ty-line); border-radius: 999px; font-size: 8px; font-style: normal; }
+.starter-card:hover { border-color: rgba(17,17,15,.16); background: #fff; box-shadow: 0 8px 20px rgba(0,0,0,.04); transform: translateY(-1px); }
+.starter-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 16px; }
+.starter-card-top span { color: var(--ty-muted-light); font-family: var(--ty-font-serif); font-size: 9px; font-style: italic; }
+.starter-card-top em { padding: 2px 5px; color: var(--ty-muted); border: 1px solid var(--ty-line); border-radius: 999px; font-size: 7px; font-style: normal; white-space: nowrap; }
 .starter-card.danger .starter-card-top em { color: #7f2f2f; border-color: rgba(127,47,47,.22); }
 .starter-card.admin .starter-card-top em { color: var(--ty-ink); border-color: rgba(17,17,15,.24); }
-.starter-card > strong { font-size: 13px; font-weight: 650; line-height: 1.4; }
-.starter-card > p { flex: 1; margin: 0; color: var(--ty-muted); font-size: 10px; line-height: 1.65; }
-.starter-card > small { color: var(--ty-muted-light); font-size: 8px; line-height: 1.5; }
-.starter-card > b { margin-top: 2px; color: var(--ty-ink); font-size: 9px; font-weight: 600; }
+.starter-card > strong { overflow: hidden; font-size: 12px; font-weight: 650; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.starter-card > p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--ty-muted); font-size: 9px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.starter-card > small { overflow: hidden; color: var(--ty-muted-light); font-size: 8px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.starter-card > b { margin-top: auto; color: var(--ty-ink); font-size: 9px; font-weight: 600; }
 .message-row {
   max-width: 960px;
   margin: 0 auto 28px;
@@ -1725,20 +1697,34 @@ onMounted(async () => {
 .attachment-copy strong { overflow: hidden; color: var(--ty-ink); font-size: 10px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .attachment-placeholder { display: grid; width: 38px; height: 38px; flex: none; color: var(--ty-muted); border-radius: 8px; background: #ededed; place-items: center; }
 .attachment-list button { flex: none; padding: 3px 4px; color: var(--ty-muted); border: 0; background: transparent; cursor: pointer; }
+.composer-modebar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 30px;
+  margin-bottom: 8px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid rgba(17,17,15,.08);
+}
+.composer-modebar > span { flex: none; color: var(--ty-muted-light); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.mode-options { display: flex; min-width: 0; flex-wrap: wrap; gap: 3px; }
+.mode-options button { padding: 4px 8px; color: var(--ty-muted); font-size: 9px; border: 1px solid transparent; border-radius: 7px; background: transparent; cursor: pointer; transition: color .2s ease, background .2s ease, border-color .2s ease; }
+.mode-options button:hover { color: var(--ty-ink); background: rgba(255,255,255,.72); }
+.mode-options button.active { color: #fff; border-color: var(--ty-ink); background: var(--ty-ink); }
 .composer-shell {
+  background: #f1f1ef;
+  border: 1px solid #dededb;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
   max-width: 980px;
   margin: 0 auto;
   padding: 11px 14px 8px;
   border: 0;
   border-radius: 20px;
-  background: #ffffff;
-  box-shadow: none;
-  transition: background 0.22s ease;
+  transition: background 0.22s ease, border-color 0.22s ease;
 }
 .composer-shell:focus-within {
-  border: 0;
-  background: #ffffff;
-  box-shadow: none;
+  border-color: rgba(17,17,15,.22);
+  background: #f7f7f5;
 }
 .composer-shell :deep(.ant-input),
 .composer-shell :deep(.ant-input:focus),
@@ -1945,6 +1931,7 @@ onMounted(async () => {
   .composer-area { padding-inline: 28px; }
 }
 @media (max-width: 780px) {
+  .starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .agent-page { height: calc(100dvh - var(--ty-header-height)); min-height: 0; overflow: hidden; padding-top: 0; padding-bottom: 10px; }
   .agent-workspace { height: auto; min-height: 0; flex: 1 1 auto; }
   .stage-title > span,
@@ -1977,7 +1964,8 @@ onMounted(async () => {
   .message-row.user { width: 92%; }
   .thread-empty { padding-top: 2px; padding-bottom: 24px; }
   .starter-shell { margin-top: 16px; }
-  .starter-card { width: 78vw; min-height: 188px; }
+  .starter-grid { grid-template-columns: 1fr; max-height: 300px; }
+  .starter-card { min-height: 118px; }
   .empty-copy h2 { font-size: 24px; }
   .composer-note { flex-direction: column; gap: 3px; }
   .confirmation-note { padding: 16px; }

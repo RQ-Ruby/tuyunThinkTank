@@ -30,4 +30,18 @@ class AgentPromptBuilderTest {
         assertTrue(prompt.contains("说明执行结果、操作对象和影响范围"));
         assertFalse(prompt.contains("必须先调用对应工具并由服务端返回确认卡片"));
     }
+
+    @Test
+    void generationModeForcesImageToolAndKeepsModelNamesPrivate() {
+        AgentPromptBuilder builder = new AgentPromptBuilder();
+        AgentActor actor = AgentActor.builder().userId(1L).admin(false).build();
+        AgentChat chat = new AgentChat();
+
+        String prompt = builder.build(actor, chat, "生成一张建筑图", List.of(), null, null, List.of(), List.of(), "studio");
+
+        assertTrue(prompt.contains("本轮用户选择了图像创作模式：旗舰精绘"));
+        assertTrue(prompt.contains("必须调用 generate_image 工具"));
+        assertTrue(prompt.contains("mode 使用 studio"));
+        assertFalse(prompt.contains("qwen-image"));
+    }
 }

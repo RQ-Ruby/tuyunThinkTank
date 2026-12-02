@@ -116,7 +116,7 @@ export const useAgentStore = defineStore('agent', () => {
   async function loadChats() {
     try {
       const res = await listAgentChats()
-      chats.value = res.data.data ?? []
+      chats.value = (res.data.data ?? []).filter((chat: AgentChatVO) => Number(chat.lastTurnNo ?? 0) > 0)
     } catch {
       chats.value = []
     }
@@ -128,7 +128,6 @@ export const useAgentStore = defineStore('agent', () => {
     if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to create conversation', '创建会话失败'))
     const created: AgentChatVO = res.data.data
     activeChat.value = created
-    chats.value = [created, ...chats.value.filter((item) => item.id !== created.id)]
     stopTypewriter()
     messages.value = []
     followups.value = []
@@ -173,7 +172,7 @@ export const useAgentStore = defineStore('agent', () => {
     return text
   }
 
-  async function send(text: string, contextSpaceId?: number, pictureId?: string | number) {
+  async function send(text: string, contextSpaceId?: number, pictureId?: string | number, generationMode?: string) {
     const content = text.trim()
     if (!content || running.value) return
     if (!activeChat.value) await newChat(contextSpaceId)
@@ -185,6 +184,9 @@ export const useAgentStore = defineStore('agent', () => {
       activeChat.value.title = nextTitle
       const chat = chats.value.find((item) => item.id === activeChat.value?.id)
       if (chat) chat.title = nextTitle
+    }
+    if (activeChat.value && !chats.value.some((item) => item.id === activeChat.value?.id)) {
+      chats.value = [activeChat.value, ...chats.value]
     }
     const assistant: AgentUiMessage = {
       key: `assistant-${Date.now()}`,
@@ -210,6 +212,7 @@ export const useAgentStore = defineStore('agent', () => {
         contextSpaceId: contextSpaceId ?? activeChat.value.contextSpaceId,
         pictureId,
         attachmentIds: attachments.value.map((item) => item.id),
+        generationMode,
       })
       if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to start the conversation', '启动对话失败'))
       if (activeChat.value?.id !== targetChatId) return

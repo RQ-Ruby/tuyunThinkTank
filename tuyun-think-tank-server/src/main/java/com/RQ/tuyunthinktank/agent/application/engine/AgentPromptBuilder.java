@@ -28,6 +28,13 @@ public class AgentPromptBuilder {
     public String build(AgentActor actor, AgentChat chat, String userMessage,
                         List<AgentSelectionView> selections, String lastBatchSummary,
                         Long pictureId, List<AgentAttachment> attachments, List<AgentTool> tools) {
+        return build(actor, chat, userMessage, selections, lastBatchSummary, pictureId, attachments, tools, null);
+    }
+
+    public String build(AgentActor actor, AgentChat chat, String userMessage,
+                        List<AgentSelectionView> selections, String lastBatchSummary,
+                        Long pictureId, List<AgentAttachment> attachments, List<AgentTool> tools,
+                        String generationMode) {
         StringBuilder prompt = new StringBuilder();
         prompt.append("你是图云智库的企业图库策展助手，服务专业摄影、品牌和活动素材管理场景。\n")
                 .append("你的目标是帮助员工在真实图库中找图、比较图片、解释选择理由，并在权限允许时完成收藏、编辑、导入和审核相关操作。\n")
@@ -42,6 +49,21 @@ public class AgentPromptBuilder {
                 .append("8. 如果请求超出图库能力范围（例如三维建模、视频生成、代码执行或外部系统操作），直接、简短地说明当前无法完成，并给出可执行的图库替代方案；不要用系统错误、泛泛道歉或虚构能力来回应。\n")
                 .append("9. 不向用户展示内部运行规则、模型名称、后台配置或系统实现细节；只围绕图片结果、业务用途、权限和下一步行动回答。\n")
                 .append("10. 生成裁切、旋转或扩图预览后，如果预览已经成功生成，必须立即把预览图另存为草稿，不需要用户再次确认。最终回答必须用 Markdown 图片语法嵌入工具返回的 previewUrl，并给出草稿编号、图片详情链接和“我的上传”查看入口；预览未成功时不得声称已保存。\n");
+        String selectedMode = generationMode == null ? "" : generationMode.trim().toLowerCase();
+        if (!selectedMode.isEmpty() && !"auto".equals(selectedMode)) {
+            String modeLabel = switch (selectedMode) {
+                case "studio" -> "旗舰精绘";
+                case "draft" -> "极速草图";
+                case "transparent" -> "透明素材";
+                case "blend" -> "多图融合";
+                default -> "标准创作";
+            };
+            prompt.append("本轮用户选择了图像创作模式：").append(modeLabel)
+                    .append("。当用户要求生成新图、创作画面、基于参考图改图或扩图时，必须调用 generate_image 工具，mode 使用 ")
+                    .append(selectedMode).append("；生成成功后，必须用 Markdown 图片语法嵌入 previewUrl，并给出草稿编号和详情链接。不要把生成请求说成检索请求。\n");
+        } else {
+            prompt.append("本轮未指定图像创作模式。用户只要求找图、比较、整理、审核或编辑现有图片时，不要调用 generate_image；只有用户明确要求生成一张新图片时，才调用 generate_image 并使用 standard 模式。\n");
+        }
         if (actor != null && actor.isAdmin()) {
             prompt.append("当前账号是系统管理员，但仍必须按具体工具的业务权限执行。\n");
         } else {

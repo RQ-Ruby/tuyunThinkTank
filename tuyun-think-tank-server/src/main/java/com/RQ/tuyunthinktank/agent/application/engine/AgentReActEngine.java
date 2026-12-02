@@ -72,7 +72,7 @@ public class AgentReActEngine implements ReActEngine {
         List<Map<String, Object>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", promptBuilder.build(context.getActor(), context.getChat(),
                 context.getUserMessage(), context.getSelections(), context.getLastBatchSummary(),
-                context.getPictureId(), context.getAttachments(), tools)));
+                context.getPictureId(), context.getAttachments(), tools, context.getGenerationMode())));
         messages.addAll(chatService.modelHistory(context.getChat().getId(), properties.getAgent().getMaxHistoryMessages()));
         boolean followupsWritten = false;
         int modelCalls = 0;
@@ -83,7 +83,11 @@ public class AgentReActEngine implements ReActEngine {
             while (modelCalls < properties.getAgent().getMaxModelCalls()
                     && steps < properties.getAgent().getMaxToolSteps()
                     && System.currentTimeMillis() < deadline) {
-                eventPublisher.publish(turn.getId(), "progress", Map.of("label", "正在查找合适的图片", "phase", "MODEL"));
+                String progressLabel = context.getGenerationMode() != null
+                        && !context.getGenerationMode().isBlank()
+                        && !"auto".equalsIgnoreCase(context.getGenerationMode())
+                        ? "正在生成图片" : "正在查找合适的图片";
+                eventPublisher.publish(turn.getId(), "progress", Map.of("label", progressLabel, "phase", "MODEL"));
                 if (isCancelled(turn.getId())) { eventPublisher.complete(turn.getId()); return; }
                 ModelResponse response = modelClient.complete(messages, tools);
                 modelCalls++;
@@ -177,7 +181,7 @@ public class AgentReActEngine implements ReActEngine {
                     "displayName", descriptor.getDisplayName(), "arguments", safeArgs(args)));
         }
         ToolContext toolContext = ToolContext.builder().actor(context.getActor()).chat(context.getChat())
-                .turn(context.getTurn()).toolCall(row).attachments(context.getAttachments())
+                .turn(context.getTurn()).toolCall(row).pictureId(context.getPictureId()).attachments(context.getAttachments())
                 .objectMapper(objectMapper).reporter(reporter).build();
         ToolResult result;
         try {
