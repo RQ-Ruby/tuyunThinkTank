@@ -21,8 +21,8 @@
       @select="handleOverviewSelect"
     />
 
-    <a-card :bordered="false" class="filter-card">
-      <a-form layout="inline" :model="searchParams" class="filter-form" @finish="doSearch">
+    <section class="admin-filter-panel">
+      <a-form layout="vertical" :model="searchParams" class="admin-filter-grid admin-filter-grid--wide" @finish="doSearch">
         <a-form-item :label="localeStore.ll('Keyword', '关键词')" name="searchText">
           <a-input
             v-model:value="searchParams.searchText"
@@ -72,11 +72,11 @@
             allow-clear
           />
         </a-form-item>
-        <a-form-item>
+        <a-form-item class="filter-action">
           <a-button type="primary" html-type="submit">{{ localeStore.ll('Search', '搜索') }}</a-button>
         </a-form-item>
       </a-form>
-    </a-card>
+    </section>
 
     <a-card :bordered="false" class="table-card">
       <div class="table-summary">

@@ -9,8 +9,8 @@
       <template #aside><a-button :loading="loading" @click="refresh">{{ localeStore.ll('Refresh status', '刷新状态') }}</a-button></template>
     </TyPageHeader>
 
-    <a-card :bordered="false" class="filter-card">
-      <a-form layout="inline" :model="searchParams" class="filter-form" @finish="doSearch">
+    <section class="admin-filter-panel">
+      <a-form layout="vertical" :model="searchParams" class="admin-filter-grid" @finish="doSearch">
         <a-form-item :label="localeStore.ll('Keyword', '关键词')" name="searchText">
           <a-input v-model:value="searchParams.searchText" :placeholder="localeStore.ll('Asset name or ID', '图片名称或 ID')" allow-clear />
         </a-form-item>
@@ -26,18 +26,18 @@
         <a-form-item :label="localeStore.ll('Space ID', '空间 ID')" name="spaceId">
           <a-input v-model:value="searchParams.spaceId" :placeholder="localeStore.ll('Filter by workspace', '按空间筛选')" allow-clear />
         </a-form-item>
-        <a-form-item>
+        <a-form-item class="filter-action">
           <a-button type="primary" html-type="submit">{{ localeStore.ll('Search', '查询') }}</a-button>
         </a-form-item>
       </a-form>
-    </a-card>
+    </section>
 
     <a-card :bordered="false" class="table-card">
       <div class="table-toolbar">
-        <span>{{ localeStore.ll('Total', '共') }} <strong>{{ total }}</strong> {{ localeStore.ll('sync records', '条同步记录') }}</span>
+        <span>{{ localeStore.ll('Total', '共') }} <strong>{{ total }}</strong> {{ localeStore.ll('sync records', '条同步记录') }} </span>
         <a-space wrap>
           <a-button :disabled="!selectedIds.length" :loading="busyAction === 'sync'" @click="syncSelected">{{ localeStore.ll('Sync selected', '重新同步选中') }}</a-button>
-          <a-button :disabled="!failedIds.length" :loading="busyAction === 'sync'" @click="retryFailed">{{ localeStore.ll('Retry failed', '重试失败') }}</a-button>
+          <a-button :disabled="!failedIds.length" :loading="busyAction === 'retry'" @click="retryFailed">{{ localeStore.ll('Retry failed', '重试失败') }}</a-button>
           <a-button type="primary" :loading="busyAction === 'rebuild'" @click="rebuildFiltered">{{ localeStore.ll('Rebuild all', '全量补齐') }}</a-button>
         </a-space>
       </div>
@@ -45,9 +45,10 @@
       <a-table
         :columns="columns"
         :data-source="dataList"
+        :loading="tableLoading"
         :pagination="paging"
         :row-selection="rowSelection"
-        :row-key="rowKey"
+        row-key="pictureId"
         :scroll="{ x: 1200 }"
         @change="doTableChange"
       >
@@ -70,7 +71,7 @@
             {{ getSpaceLabel(record) }}
           </template>
           <template v-else-if="column.key === 'revision'">
-            {{ localeStore.ll('Version ', '第 ') }}{{ record.revision ?? '-' }}
+            <span class="revision-label">{{ versionLabel(record) }}</span>
           </template>
           <template v-else-if="column.key === 'graph'">
             <div class="graph-info">
@@ -91,7 +92,7 @@
             <span class="error-text" :title="record.error || ''">{{ record.error || record.errorMessage || '-' }}</span>
           </template>
           <template v-else-if="column.key === 'action'">
-            <a-button type="link" size="small" :loading="busyAction === 'sync'" @click="syncOne(record)">{{ localeStore.ll('Resync', '重新同步') }}</a-button>
+            <a-button type="link" size="small" :loading="syncingIds.includes(rowKey(record))" @click="syncOne(record)">{{ localeStore.ll('Resync', '重新同步') }}</a-button>
           </template>
         </template>
       </a-table>
@@ -113,7 +114,9 @@ import {
 
 const localeStore = useLocaleStore()
 const busyAction = ref('')
+const isBusy = computed(() => Boolean(busyAction.value))
 const loading = ref(false)
+const tableLoading = computed(() => loading.value || isBusy.value)
 const STATUS_OPTIONS = computed(() => [
   { label: localeStore.ll('Pending', '待同步'), value: 'PENDING' },
   { label: localeStore.ll('Syncing', '同步中'), value: 'PROCESSING' },
@@ -140,6 +143,7 @@ const dataList = ref<API.GraphSyncVO[]>([])
 const total = ref(0)
 const selectedIds = ref<string[]>([])
 const failedIds = ref<string[]>([])
+const syncingIds = ref<string[]>([])
 
 const paging = computed(() => ({
   current: searchParams.current ?? 1,
@@ -181,8 +185,13 @@ const getSpaceLabel = (record: API.GraphSyncVO) =>
   record.spaceName || (record.spaceId ? localeStore.ll('Space #', '空间 #') + record.spaceId : localeStore.ll('Public archive', '公共图库'))
 
 const formatTime = (value?: string) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-')
+const versionLabel = (record: API.GraphSyncVO) => {
+  const revision = Number(record.revision ?? 0)
+  return revision > 0 ? localeStore.ll('Version ' + revision, '第 ' + revision + ' 版') : localeStore.ll('Initial version', '初始版')
+}
 
 const fetchData = async () => {
+  loading.value = true
   try {
     const res = await listGraphSyncUsingPost(searchParams)
     if (res.data.code === 0 && res.data.data) {
@@ -204,6 +213,8 @@ const fetchData = async () => {
     dataList.value = []
     total.value = 0
     message.error(localeStore.ll('Graph sync service is unavailable', '图谱管理接口暂不可用'))
+  } finally {
+    loading.value = false
   }
 }
 
@@ -224,13 +235,15 @@ const doTableChange = (pagination: any) => {
   fetchData()
 }
 
-const sync = async (pictureIds: string[]) => {
+const sync = async (pictureIds: string[], mode: 'sync' | 'retry' = 'sync') => {
   if (!pictureIds.length) {
     message.warning(localeStore.ll('There are no assets to sync', '没有可同步的图片'))
     return
   }
+  busyAction.value = mode
+  syncingIds.value = [...pictureIds]
   try {
-    const res = await syncGraphUsingPost({ pictureIds, force: true })
+    const res = await syncGraphUsingPost({ pictureIds, force: true }, { timeout: 120000 })
     if (res.data.code === 0) {
       message.success(localeStore.ll('Graph sync submitted for ', '已提交 ') + pictureIds.length + localeStore.ll(' assets', ' 张图片的图谱同步'))
       selectedIds.value = []
@@ -240,15 +253,19 @@ const sync = async (pictureIds: string[]) => {
     }
   } catch {
     message.error(localeStore.ll('Graph sync service is unavailable', '图谱同步接口暂不可用'))
+  } finally {
+    busyAction.value = ''
+    syncingIds.value = []
   }
 }
 
-const syncOne = (record: API.GraphSyncVO) => sync([rowKey(record)].filter(Boolean))
-const syncSelected = () => sync(selectedIds.value)
-const retryFailed = () => sync(failedIds.value)
+const syncOne = (record: API.GraphSyncVO) => sync([rowKey(record)].filter(Boolean), 'sync')
+const syncSelected = () => sync(selectedIds.value, 'sync')
+const retryFailed = () => sync(failedIds.value, 'retry')
 const rebuildFiltered = async () => {
+  busyAction.value = 'rebuild'
   try {
-    const res = await rebuildGraphUsingPost({ force: true })
+    const res = await rebuildGraphUsingPost({ force: true }, { timeout: 120000 })
     if (res.data.code === 0) {
       message.success(localeStore.ll('Full graph rebuild submitted', '已提交全量图谱补齐'))
       await fetchData()
@@ -257,6 +274,8 @@ const rebuildFiltered = async () => {
     }
   } catch {
     message.error(localeStore.ll('Graph rebuild service is unavailable', '图谱补齐接口暂不可用'))
+  } finally {
+    busyAction.value = ''
   }
 }
 
@@ -265,4 +284,5 @@ onMounted(fetchData)
 
 <style scoped>
 .admin-page{min-height:0}.filter-card,.table-card{margin:24px 0 0;border:1px solid var(--ty-line);border-radius:var(--ty-radius-xs);background:var(--ty-surface);box-shadow:none}.filter-form{display:grid;grid-template-columns:minmax(240px,1.35fr) minmax(150px,.7fr) minmax(160px,.75fr) auto;align-items:end;gap:18px}.filter-form :deep(.ant-form-item){margin-bottom:0}.filter-select{min-width:150px}.table-card :deep(.ant-card-body){padding:0}.table-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px 20px;color:var(--ty-muted);font-size:10px;border-bottom:1px solid var(--ty-line)}.table-toolbar strong{color:var(--ty-ink);font-size:16px;font-weight:500}.picture-cell{display:flex;min-width:240px;align-items:center;gap:12px}.picture-cell :deep(.ant-image){flex:none;overflow:hidden;background:var(--ty-paper-deep)}.picture-copy{display:flex;min-width:0;flex-direction:column;gap:4px}.picture-copy strong{overflow:hidden;color:var(--ty-ink-soft);font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.picture-copy span{color:var(--ty-muted);font-size:9px}.graph-info{display:flex;flex-direction:column;gap:4px;color:var(--ty-muted);font-size:10px}.error-text{display:block;overflow:hidden;color:var(--ty-danger);font-size:10px;text-overflow:ellipsis;white-space:nowrap}@media(max-width:1000px){.filter-form{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.filter-form{grid-template-columns:1fr}.table-toolbar{align-items:flex-start;flex-direction:column}}
-</style>
+.revision-label{color:var(--ty-ink-soft);font-size:11px;font-weight:600;white-space:nowrap}
+.table-toolbar :deep(.ant-space),.table-toolbar :deep(.ant-space-item){display:flex;align-items:center}</style>

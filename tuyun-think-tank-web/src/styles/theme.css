@@ -1193,6 +1193,135 @@ html[lang='zh-CN'] .ty-page .ty-title {
   }
 }
 
+/* Admin management filters and table actions */
+.admin-page .header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-page .header-actions .ant-btn {
+  min-height: 38px;
+}
+
+.admin-filter-panel {
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid var(--ty-line);
+  border-radius: var(--ty-radius-xs);
+  background: var(--ty-surface);
+}
+
+.admin-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: end;
+  gap: 16px 18px;
+}
+
+.admin-filter-grid--wide {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-filter-grid .ant-form-item {
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.admin-filter-grid .ant-form-item-label {
+  padding: 0 0 7px;
+}
+
+.admin-filter-grid .ant-form-item-label > label {
+  color: var(--ty-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+.admin-filter-grid .ant-form-item-control,
+.admin-filter-grid .ant-form-item-control-input,
+.admin-filter-grid .ant-form-item-control-input-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.admin-filter-grid .ant-input,
+.admin-filter-grid .ant-input-affix-wrapper,
+.admin-filter-grid .ant-select {
+  width: 100%;
+}
+
+.admin-filter-grid .ant-select-selector {
+  min-height: 40px;
+  align-items: center;
+}
+
+.admin-filter-grid .filter-action {
+  min-width: 104px;
+}
+
+.admin-filter-grid .filter-action .ant-btn {
+  width: 100%;
+  min-height: 40px;
+}
+
+.admin-page .table-toolbar,
+.admin-page .table-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.admin-page .table-toolbar .ant-space,
+.admin-page .table-summary .ant-space {
+  align-items: center;
+}
+
+.admin-page .table-toolbar .ant-space-item,
+.admin-page .table-summary .ant-space-item {
+  display: flex;
+  align-items: center;
+}
+
+.admin-page .table-toolbar .ant-btn {
+  min-height: 36px;
+}
+
+.admin-page .ant-table .ant-space {
+  align-items: center;
+}
+
+.admin-page .ant-table .ant-space-item {
+  display: flex;
+  align-items: center;
+}
+
+.admin-page .ant-table .ant-btn-link {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 7px;
+  font-size: 10px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .admin-filter-grid,
+  .admin-filter-grid--wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-filter-grid,
+  .admin-filter-grid--wide {
+    grid-template-columns: 1fr;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
