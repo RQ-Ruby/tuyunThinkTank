@@ -59,7 +59,7 @@
         :disabled="loading || (searchMode === 'semantic' && !semanticQuery.trim()) || (searchMode === 'similar' && !referenceFile)"
         @click="doSearch"
       >
-        <span>{{ localeStore.ll('Search', '搜索') }}</span>
+        <span>{{ localeStore.ll('Search', '检索') }}</span>
         <span class="submit-arrow" aria-hidden="true">→</span>
       </button>
     </div>
@@ -222,9 +222,9 @@ const searchParams = reactive<API.PictureQueryRequest>({
 })
 
 const modes = computed(() => [
-  { value: 'keyword' as const, number: '01', label: localeStore.ll('Keyword', '关键词') },
-  { value: 'semantic' as const, number: '02', label: localeStore.ll('Visual description', '画面描述') },
-  { value: 'similar' as const, number: '03', label: localeStore.ll('Image match', '以图搜图') },
+  { value: 'keyword' as const, number: '01', label: localeStore.ll('Keyword search', '关键词检索') },
+  { value: 'semantic' as const, number: '02', label: localeStore.ll('Scene search', '画面描述检索') },
+  { value: 'similar' as const, number: '03', label: localeStore.ll('Image search', '相似图检索') },
 ])
 
 const hasActiveFilter = computed(() => {
@@ -560,49 +560,59 @@ onMounted(async () => {
 }
 
 .mode-bar {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 24px;
-  margin-bottom: 17px;
+  margin-bottom: 18px;
 }
 
 .search-modes {
-  display: flex;
+  display: grid;
+  width: min(720px, 100%);
   min-width: 0;
-  align-items: center;
-  gap: 2px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ty-line);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.56);
 }
 
 .search-mode {
   display: inline-flex;
-  min-height: 38px;
+  min-height: 48px;
   align-items: center;
-  gap: 8px;
-  padding: 8px 13px;
+  justify-content: center;
+  gap: 9px;
+  padding: 9px 14px;
   color: var(--ty-muted);
   border: 0;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
-  font-size: 11px;
-  font-weight: 620;
+  font-size: 12px;
+  font-weight: 650;
   line-height: 1.4;
   cursor: pointer;
-  transition: color 0.2s ease, background 0.2s ease;
-}
-
-.search-mode:first-child {
-  padding-left: 10px;
+  transition: color 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .search-mode:hover {
   color: var(--ty-ink);
-  background: rgba(17, 17, 15, 0.045);
+  background: rgba(17, 17, 15, 0.055);
 }
 
 .search-mode.active {
-  color: var(--ty-ink);
-  background: #ededed;
+  color: #fff;
+  background: var(--ty-ink);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.search-mode.active:hover {
+  color: #fff;
+  background: var(--ty-ink);
+  transform: translateY(-1px);
 }
 
 .mode-number {
@@ -612,26 +622,37 @@ onMounted(async () => {
   letter-spacing: 0.08em;
 }
 
+.search-mode.active .mode-number {
+  color: rgba(255, 255, 255, 0.5);
+}
+
 .archive-total {
+  position: absolute;
+  top: 50%;
+  right: 0;
   flex: none;
   padding-right: 2px;
   color: var(--ty-muted);
   font-size: 10px;
   line-height: 1.5;
+  transform: translateY(-50%);
   white-space: nowrap;
 }
 
 .search-field {
   display: grid;
-  min-height: 58px;
+  width: min(720px, 100%);
+  min-height: 50px;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 13px;
-  padding: 0 7px 0 15px;
+  gap: 11px;
+  margin-right: auto;
+  margin-left: 0;
+  padding: 0 5px 0 13px;
   border: 1px solid rgba(17, 17, 15, 0.09);
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.82);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.035);
   transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -653,13 +674,13 @@ onMounted(async () => {
 .search-field input {
   width: 100%;
   min-width: 0;
-  height: 56px;
+  height: 48px;
   padding: 0;
   color: var(--ty-ink);
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 430;
   line-height: 1.5;
 }
@@ -671,11 +692,11 @@ onMounted(async () => {
 
 .search-submit {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 0 17px;
+  gap: 14px;
+  padding: 0 15px;
   color: #fff;
   border: 0;
   border-radius: 8px;
@@ -699,7 +720,7 @@ onMounted(async () => {
 }
 
 .submit-arrow {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -761,6 +782,9 @@ onMounted(async () => {
 
 .search-foot {
   display: flex;
+  width: min(720px, 100%);
+  margin-right: auto;
+  margin-left: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
@@ -787,6 +811,9 @@ onMounted(async () => {
 
 .filter-bar {
   display: flex;
+  width: min(720px, 100%);
+  margin-right: auto;
+  margin-left: 0;
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
@@ -1101,7 +1128,7 @@ onMounted(async () => {
 
 @media (max-width: 760px) {
   .mode-bar {
-    align-items: flex-start;
+    align-items: center;
     flex-direction: column;
     gap: 8px;
     margin-bottom: 13px;
@@ -1109,36 +1136,35 @@ onMounted(async () => {
 
   .search-modes {
     width: 100%;
-    overflow-x: auto;
-    padding-bottom: 1px;
-    scrollbar-width: none;
-  }
-
-  .search-modes::-webkit-scrollbar {
-    display: none;
+    overflow: visible;
+    padding: 4px;
   }
 
   .search-mode {
-    flex: none;
+    min-height: 46px;
+    padding: 8px 10px;
   }
 
   .archive-total {
-    padding-left: 10px;
+    position: static;
+    align-self: flex-end;
+    padding-left: 0;
+    transform: none;
   }
 
   .search-field {
-    min-height: 58px;
+    min-height: 52px;
     gap: 10px;
     padding-left: 13px;
   }
 
   .search-field input {
-    height: 56px;
-    font-size: 14px;
+    height: 48px;
+    font-size: 13px;
   }
 
   .search-submit {
-    min-height: 38px;
+    min-height: 36px;
     padding: 0 14px;
   }
 
@@ -1198,7 +1224,7 @@ onMounted(async () => {
   }
 
   .search-leading {
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .search-submit {
