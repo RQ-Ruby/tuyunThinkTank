@@ -148,6 +148,7 @@ const decisionLabel = (decision?: string) => {
   if (decision === 'PASS') return localeStore.ll('Approved', '通过')
   if (decision === 'RETURN') return localeStore.ll('Returned', '退回')
   if (decision === 'REJECT') return localeStore.ll('Rejected', '拒绝')
+  if (decision === 'SUPERSEDED') return localeStore.ll('Superseded by a newer submission', '已被新提交替代')
   return decision ?? ''
 }
 

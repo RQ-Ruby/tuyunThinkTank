@@ -375,6 +375,9 @@ public class PictureReviewWorkflowQueryService {
         if (Integer.valueOf(PictureSubmissionStatusEnum.RETURN.getValue()).equals(submissionStatus)) {
             return "人工退回修改";
         }
+        if (Integer.valueOf(PictureSubmissionStatusEnum.SUPERSEDED.getValue()).equals(submissionStatus)) {
+            return "已被新提交替代";
+        }
         if (Integer.valueOf(PictureSubmissionStatusEnum.REJECT.getValue()).equals(submissionStatus)) {
             return "人工审核拒绝";
         }
@@ -388,6 +391,9 @@ public class PictureReviewWorkflowQueryService {
         if (Integer.valueOf(PictureSubmissionStatusEnum.RETURN.getValue()).equals(submissionStatus)) {
             return "RETURN";
         }
+        if (Integer.valueOf(PictureSubmissionStatusEnum.SUPERSEDED.getValue()).equals(submissionStatus)) {
+            return "SUPERSEDED";
+        }
         return "REJECT";
     }
 
@@ -397,6 +403,9 @@ public class PictureReviewWorkflowQueryService {
         }
         if (Integer.valueOf(PictureSubmissionStatusEnum.RETURN.getValue()).equals(submissionStatus)) {
             return "RETURNED";
+        }
+        if (Integer.valueOf(PictureSubmissionStatusEnum.SUPERSEDED.getValue()).equals(submissionStatus)) {
+            return "SUPERSEDED";
         }
         return "REJECTED";
     }
