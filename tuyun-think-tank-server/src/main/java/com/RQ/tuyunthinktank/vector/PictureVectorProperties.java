@@ -63,4 +63,19 @@ public class PictureVectorProperties {
      * 画面描述查询理解模型超时时间，单位毫秒。
      */
     private int queryUnderstandingTimeoutMs = 8000;
+
+    /**
+     * AI 综合检索最终交给视觉模型复核的候选数量。
+     */
+    private int aiRerankLimit = 16;
+
+    /**
+     * AI 综合检索保留候选的最低视觉匹配分，范围 0 到 100。
+     */
+    private int aiRerankMinScore = 55;
+
+    /**
+     * AI 视觉复核请求超时时间，单位毫秒。
+     */
+    private int aiRerankTimeoutMs = 60000;
 }

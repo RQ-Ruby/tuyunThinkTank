@@ -19,7 +19,7 @@
       <span class="archive-total" aria-live="polite">{{ total }} {{ localeStore.ll('images', '张图片') }}</span>
     </div>
 
-    <div class="search-field" :class="{ 'is-reference': searchMode === 'similar' }">
+    <div class="search-field" :class="{ 'is-reference': searchMode === 'similar', 'has-ai-toggle': searchMode === 'semantic' }">
       <SearchOutlined class="search-leading" aria-hidden="true" />
       <template v-if="searchMode === 'keyword'">
         <input
@@ -53,15 +53,34 @@
         <input ref="referenceFileInput" class="hidden-file" type="file" accept="image/*" @change="onReferenceFileChange" />
       </template>
 
+      <label
+        v-if="searchMode === 'semantic'"
+        class="ai-search-toggle"
+        :class="{ active: aiEnabled }"
+      >
+        <input v-model="aiEnabled" type="checkbox" :aria-label="localeStore.ll('Enable AI search', '启用 AI 检索')" />
+        <span class="ai-check" aria-hidden="true">✓</span>
+        <span>{{ localeStore.ll('AI search', 'AI 检索') }}</span>
+      </label>
       <button
         type="button"
         class="search-submit"
         :disabled="loading || (searchMode === 'semantic' && !semanticQuery.trim()) || (searchMode === 'similar' && !referenceFile)"
         @click="doSearch"
       >
-        <span>{{ localeStore.ll('Search', '检索') }}</span>
-        <span class="submit-arrow" aria-hidden="true">→</span>
+        <span v-if="isAiSearching">{{ localeStore.ll('AI searching', 'AI 检索中') }}</span>
+        <span v-else>{{ aiEnabled && searchMode === 'semantic' ? localeStore.ll('AI search', 'AI 检索') : localeStore.ll('Search', '检索') }}</span>
+        <span v-if="isAiSearching" class="ai-search-spinner" aria-hidden="true"></span>
+        <span v-else class="submit-arrow" aria-hidden="true">→</span>
       </button>
+    </div>
+
+    <div v-if="isAiSearching" class="ai-search-status" role="status" aria-live="polite">
+      <span class="ai-status-mark" aria-hidden="true"></span>
+      <span>
+        <strong>{{ localeStore.ll('AI search in progress', 'AI 检索中') }}</strong>
+        <small>{{ localeStore.ll('Understanding the request, merging candidates and reviewing the images.', '正在理解画面、合并多路候选并进行视觉复核。') }}</small>
+      </span>
     </div>
 
     <div class="search-foot">
@@ -190,6 +209,7 @@ interface ExplorerRouteState {
   category: string
   tags: string[]
   page: number
+  ai: boolean
 }
 
 const EMPTY_MATCH_MAP: Record<string, API.PictureMatchVO> = {}
@@ -202,6 +222,7 @@ const tagList = ref<string[]>([])
 const initialQuery = readExplorerQuery(route.query)
 const searchMode = ref<SearchMode>(initialQuery.mode)
 const semanticQuery = ref(initialQuery.mode === 'semantic' ? initialQuery.q : '')
+const aiEnabled = ref(initialQuery.ai)
 const referenceFile = ref<File>()
 const referencePreviewUrl = ref('')
 const referenceFileInput = ref<HTMLInputElement>()
@@ -235,7 +256,7 @@ const hasActiveFilter = computed(() => {
 
 const modeHint = computed(() => {
   if (searchMode.value === 'keyword') return localeStore.ll('Press Enter to search. Filters update the results immediately.', '按回车搜索；选择筛选条件后，结果会立即更新。')
-  if (searchMode.value === 'semantic') return localeStore.ll('Describe the image in natural language to find a close visual match.', '用自然语言描述画面，查找视觉内容接近的图片。')
+  if (searchMode.value === 'semantic') return aiEnabled.value ? localeStore.ll('The model merges visual, tag and graph candidates, then reviews the images.', '大模型会合并画面向量、标签和图谱候选，再进行视觉复核，耗时约十几秒。') : localeStore.ll('Describe the image in natural language to find a close visual match.', '用自然语言描述画面，查找视觉内容接近的图片。')
   return localeStore.ll('Upload one reference image. It is used for this search only.', '上传一张参考图，仅用于本次相似图片检索。')
 })
 
@@ -250,8 +271,9 @@ const filterPanelTitle = computed(() => activeFilterPanel.value === 'tags'
   ? localeStore.ll('Choose one or more tags', '选择一个或多个标签')
   : localeStore.ll('Choose a category', '选择一个分类'))
 const visibleMatchMap = computed(() => searchMode.value === 'keyword' ? EMPTY_MATCH_MAP : matchMap.value)
+const isAiSearching = computed(() => loading.value && searchMode.value === 'semantic' && aiEnabled.value)
 const resultHeading = computed(() => {
-  if (searchMode.value === 'semantic') return localeStore.ll('Visual matches', '视觉匹配结果')
+  if (searchMode.value === 'semantic') return aiEnabled.value ? localeStore.ll('AI matches', 'AI 综合匹配') : localeStore.ll('Visual matches', '视觉匹配结果')
   if (searchMode.value === 'similar') return localeStore.ll('Similar images', '相似图片')
   return hasActiveFilter.value ? localeStore.ll('Filtered images', '筛选后的图片') : localeStore.ll('All public images', '全部公共图片')
 })
@@ -291,6 +313,7 @@ function readExplorerQuery(query: typeof route.query): ExplorerRouteState {
     category: readQueryString(query.category) || 'all',
     tags: readQueryTags(query.tags),
     page: normalisePage(query.page),
+    ai: readQueryString(query.ai) === '1',
   }
 }
 
@@ -311,7 +334,7 @@ function routeStateMatches(next: ExplorerRouteState): boolean {
       && next.category === selectedCategory.value
       && sameTags(next.tags, selectedTags.value)
   }
-  if (next.mode === 'semantic') return next.q === semanticQuery.value.trim()
+  if (next.mode === 'semantic') return next.q === semanticQuery.value.trim() && next.ai === aiEnabled.value
   return true
 }
 
@@ -326,7 +349,10 @@ function applyRouteState(next: ExplorerRouteState) {
   }
   selectedCategory.value = 'all'
   selectedTags.value = []
-  if (next.mode === 'semantic') semanticQuery.value = next.q
+  if (next.mode === 'semantic') {
+    semanticQuery.value = next.q
+    aiEnabled.value = next.ai
+  }
 }
 
 function buildRouteQuery(): Record<string, string | string[]> {
@@ -336,6 +362,7 @@ function buildRouteQuery(): Record<string, string | string[]> {
   }
   const q = currentSearchText()
   if (q) query.q = q
+  if (searchMode.value === 'semantic' && aiEnabled.value) query.ai = '1'
   if (searchMode.value === 'keyword') {
     if (selectedCategory.value !== 'all') query.category = selectedCategory.value
     if (selectedTags.value.length) query.tags = [...selectedTags.value]
@@ -405,7 +432,7 @@ const fetchData = async () => {
         clearResults()
         return
       }
-      res = await searchSemanticUsingPost({ query: semanticQuery.value.trim(), current, pageSize })
+      res = await searchSemanticUsingPost({ query: semanticQuery.value.trim(), aiEnabled: aiEnabled.value, current, pageSize })
     } else if (searchMode.value === 'similar') {
       if (!referenceFile.value) {
         clearResults()
@@ -522,6 +549,7 @@ const resetFilters = () => {
   selectedTags.value = []
   searchParams.searchText = ''
   semanticQuery.value = ''
+  aiEnabled.value = false
   referenceFile.value = undefined
   clearReferencePreview()
   activeFilterPanel.value = null
@@ -690,6 +718,111 @@ onMounted(async () => {
   opacity: 1;
 }
 
+.search-field.has-ai-toggle {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.ai-search-toggle {
+  position: relative;
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  color: var(--ty-muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.2s ease;
+}
+
+.ai-search-toggle:hover,
+.ai-search-toggle.active {
+  color: var(--ty-ink);
+}
+
+.ai-search-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ai-check {
+  display: grid;
+  width: 14px;
+  height: 14px;
+  color: transparent;
+  border: 1px solid rgba(17, 17, 15, 0.26);
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 1;
+  place-items: center;
+  transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.ai-search-toggle.active .ai-check {
+  color: #fff;
+  border-color: var(--ty-ink);
+  background: var(--ty-ink);
+  transform: scale(1.04);
+}
+
+.ai-search-spinner {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: ai-spin 0.8s linear infinite;
+}
+
+.ai-search-status {
+  display: flex;
+  width: min(720px, 100%);
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 3px 0;
+  color: var(--ty-muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.ai-search-status > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+
+.ai-search-status strong {
+  color: var(--ty-ink);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.ai-search-status small {
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.ai-status-mark {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border: 1px solid rgba(17, 17, 15, 0.16);
+  border-top-color: var(--ty-ink);
+  border-radius: 50%;
+  animation: ai-spin 1s linear infinite;
+}
+
+@keyframes ai-spin {
+  to { transform: rotate(360deg); }
+}
 .search-submit {
   display: inline-flex;
   min-height: 36px;
@@ -1206,6 +1339,10 @@ onMounted(async () => {
 }
 
 @media (max-width: 520px) {
+  .ai-search-toggle > span:last-child {
+    display: none;
+  }
+
   .mode-number {
     display: none;
   }

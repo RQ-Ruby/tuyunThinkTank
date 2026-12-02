@@ -740,6 +740,7 @@ declare namespace API {
     query?: string
     searchText?: string
     spaceId?: string
+    aiEnabled?: boolean
     category?: string
     tags?: string[]
     current?: number

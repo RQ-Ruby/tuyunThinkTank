@@ -42,11 +42,14 @@ class PictureQueryUnderstandingServiceTest {
                 return "```json\n{\"subject\":\"撑黑伞的人\",\"scene\":\"雨夜霓虹街头\","
                         + "\"lighting\":\"霓虹反光\",\"colorTone\":\"冷蓝与红色点缀\","
                         + "\"composition\":\"人物居中，街道纵深\",\"aspectRatio\":\"16:9 横幅\","
+                        + "\"keywords\":[\"雨夜街头\",\"霓虹\",\"撑伞人物\"],"
+                        + "\"visualQueries\":[\"雨夜霓虹街道中撑伞的人\"],"
                         + "\"exclusions\":[\"文字\",\"品牌标志\"]}\n```";
             }
         };
 
-        String result = service.understand("雨夜街头人物");
+        PictureQueryPlan plan = service.understandPlan("雨夜街头人物");
+        String result = plan.getStructuredText();
 
         assertTrue(result.contains("主体：撑黑伞的人"));
         assertTrue(result.contains("场景：雨夜霓虹街头"));
@@ -54,6 +57,8 @@ class PictureQueryUnderstandingServiceTest {
         assertTrue(result.contains("构图：人物居中，街道纵深"));
         assertTrue(result.contains("画幅：16:9 横幅"));
         assertTrue(result.contains("排除项：文字、品牌标志"));
+        assertEquals(List.of("雨夜街头", "霓虹", "撑伞人物"), plan.getKeywords());
+        assertEquals(List.of("雨夜霓虹街道中撑伞的人"), plan.getVisualQueries());
         assertEquals(List.of("deepseek-flash"), service.calls);
     }
 

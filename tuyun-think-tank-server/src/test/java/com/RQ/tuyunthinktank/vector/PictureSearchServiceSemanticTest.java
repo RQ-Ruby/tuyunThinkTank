@@ -30,8 +30,6 @@ class PictureSearchServiceSemanticTest {
     private PictureVectorService pictureVectorService;
     @Mock
     private PictureEmbeddingClient pictureEmbeddingClient;
-    @Mock
-    private PictureQueryUnderstandingService pictureQueryUnderstandingService;
     @Spy
     private PictureVectorProperties vectorProperties = new PictureVectorProperties();
     @Spy
@@ -40,12 +38,10 @@ class PictureSearchServiceSemanticTest {
     private PictureSearchService pictureSearchService;
 
     @Test
-    void semanticSearchUsesUnderstoodQueryForMultimodalTextVectorSearch() {
+    void semanticSearchUsesOriginalQueryForMultimodalTextVectorSearch() {
         String original = "官网首屏横幅，黑白，留白，横版";
-        String structured = "主体：品牌主视觉\n场景：官网首屏\n光线：柔和\n色调：黑白\n构图：大面积留白\n画幅：横版\n排除项：无";
         when(pictureVectorService.isReady()).thenReturn(true);
-        when(pictureQueryUnderstandingService.understand(original)).thenReturn(structured);
-        when(pictureVectorService.searchByText(eq(structured), anyInt(), eq("画面描述语义相似")))
+        when(pictureVectorService.searchByText(eq(original), anyInt(), eq("画面描述语义相似")))
                 .thenReturn(Collections.emptyList());
         SemanticSearchRequest request = new SemanticSearchRequest();
         request.setQuery(original);
@@ -53,7 +49,6 @@ class PictureSearchServiceSemanticTest {
         Page<PictureMatchVO> result = pictureSearchService.semanticSearch(request, null);
 
         assertEquals(0, result.getRecords().size());
-        verify(pictureQueryUnderstandingService).understand(original);
-        verify(pictureVectorService).searchByText(eq(structured), anyInt(), eq("画面描述语义相似"));
+        verify(pictureVectorService).searchByText(eq(original), anyInt(), eq("画面描述语义相似"));
     }
 }

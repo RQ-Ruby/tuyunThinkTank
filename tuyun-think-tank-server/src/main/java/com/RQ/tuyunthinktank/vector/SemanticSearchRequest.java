@@ -28,5 +28,10 @@ public class SemanticSearchRequest extends PageRequest implements Serializable {
      */
     private Long spaceId;
 
+    /**
+     * 是否启用大模型综合检索。
+     */
+    private Boolean aiEnabled;
+
     private static final long serialVersionUID = 1L;
 }

@@ -23,6 +23,8 @@ class AgentPromptBuilderTest {
         assertTrue(prompt.contains("当前上下文图片编号：55"));
         assertTrue(prompt.contains("所有工具都由系统在权限校验后立即执行"));
         assertTrue(prompt.contains("不要要求用户点击确认"));
+        assertTrue(prompt.contains("search_pictures(mode=hybrid)"));
+        assertTrue(prompt.contains("limit 必须严格等于该数量"));
         assertTrue(prompt.contains("说明执行结果、操作对象和影响范围"));
         assertFalse(prompt.contains("必须先调用对应工具并由服务端返回确认卡片"));
     }

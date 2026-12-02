@@ -14,11 +14,13 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * 把用户自然语言整理成视觉检索描述，再交给多模态向量模型编码。
+ * 把用户自然语言整理成视觉检索计划，再交给多模态向量模型编码。
  *
  * <p>主模型使用 DeepSeek 中转站，失败时回退阿里云百炼。任何配置缺失、
  * 超时、请求异常或返回内容不合法都静默使用用户原文，不把检索请求变成系统错误。</p>
@@ -29,6 +31,8 @@ public class PictureQueryUnderstandingService {
 
     private static final int MAX_FIELD_LENGTH = 200;
     private static final int MAX_EXCLUSIONS = 8;
+    private static final int MAX_KEYWORDS = 10;
+    private static final int MAX_REQUIREMENTS = 8;
 
     private final TuyunProperties tuyunProperties;
     private final PictureVectorProperties vectorProperties;
@@ -46,45 +50,59 @@ public class PictureQueryUnderstandingService {
      * @return 结构化视觉描述或原始画面描述
      */
     public String understand(String originalQuery) {
+        PictureQueryPlan plan = understandPlan(originalQuery);
+        return plan == null ? originalQuery : plan.getStructuredText();
+    }
+
+    /**
+     * name: 生成图片检索计划
+     * description: 把用户输入整理成结构化画面、关键词、必含条件和排除条件
+     *
+     * @author richdu
+     * @date 2026/12/2 18:10
+     * @param originalQuery 用户原始输入
+     * @return {@link PictureQueryPlan}
+     */
+    public PictureQueryPlan understandPlan(String originalQuery) {
         if (StrUtil.isBlank(originalQuery)) {
-            return originalQuery;
+            return fallbackPlan(originalQuery);
         }
         String query = originalQuery.trim();
         TuyunProperties.Ai ai = tuyunProperties == null ? null : tuyunProperties.getAi();
         if (ai == null) {
-            return query;
+            return fallbackPlan(query);
         }
 
-        String primaryQuery = tryUnderstand(ai.getChat(), "DeepSeek 中转站", query);
-        if (primaryQuery != null) {
-            return primaryQuery;
+        PictureQueryPlan primaryPlan = tryUnderstand(ai.getChat(), "DeepSeek 中转站", query);
+        if (primaryPlan != null) {
+            return primaryPlan;
         }
-        String fallbackQuery = tryUnderstand(ai.getVisionFallback(), "阿里云百炼", query);
-        return fallbackQuery == null ? query : fallbackQuery;
+        PictureQueryPlan fallbackPlan = tryUnderstand(ai.getVisionFallback(), "阿里云百炼", query);
+        return fallbackPlan == null ? fallbackPlan(query) : fallbackPlan;
     }
 
-    private String tryUnderstand(TuyunProperties.Chat config, String provider, String query) {
+    private PictureQueryPlan tryUnderstand(TuyunProperties.Chat config, String provider, String query) {
         return config == null ? null : tryUnderstand(
                 config.getBaseUrl(), config.getApiKey(), config.getModel(), provider, query);
     }
 
-    private String tryUnderstand(TuyunProperties.VisionFallback config, String provider, String query) {
+    private PictureQueryPlan tryUnderstand(TuyunProperties.VisionFallback config, String provider, String query) {
         return config == null ? null : tryUnderstand(
                 config.getBaseUrl(), config.getApiKey(), config.getModel(), provider, query);
     }
 
-    private String tryUnderstand(String baseUrl, String apiKey, String model,
-                                 String provider, String query) {
+    private PictureQueryPlan tryUnderstand(String baseUrl, String apiKey, String model,
+                                           String provider, String query) {
         if (StrUtil.isBlank(baseUrl) || StrUtil.isBlank(apiKey) || StrUtil.isBlank(model)) {
             return null;
         }
         try {
             String content = callModel(baseUrl, apiKey, model, query);
-            String structured = formatStructured(content);
-            if (structured != null) {
-                return structured;
+            PictureQueryPlan plan = parsePlan(content, query);
+            if (plan != null) {
+                return plan;
             }
-            log.warn("{}返回的画面描述结构不可用，继续尝试下一个模型", provider);
+            log.warn("{}返回的画面检索计划不可用，继续尝试下一个模型", provider);
         } catch (Exception e) {
             log.warn("{}画面描述查询理解失败，继续尝试下一个模型: {}", provider, safeMessage(e));
         }
@@ -103,7 +121,7 @@ public class PictureQueryUnderstandingService {
         body.put("messages", List.of(message));
         body.put("stream", false);
         body.put("temperature", 0.1D);
-        body.put("max_tokens", 600);
+        body.put("max_tokens", 800);
 
         String endpoint = buildChatEndpoint(baseUrl);
         int timeout = Math.max(1000, vectorProperties == null
@@ -132,42 +150,69 @@ public class PictureQueryUnderstandingService {
     }
 
     private String buildPrompt(String query) {
-        return "你是专业图片检索查询解析器。把用户描述整理成用于多模态像素向量检索的结构化视觉描述。\n"
+        return "你是专业图片检索查询解析器。把用户描述整理成用于多模态图片检索的查询计划。\n"
                 + "只输出一个 JSON 对象，不要输出 Markdown、解释或额外文字。\n"
-                + "JSON 字段固定为：subject、scene、lighting、colorTone、composition、aspectRatio、exclusions。\n"
+                + "JSON 字段固定为：subject、scene、lighting、colorTone、composition、aspectRatio、exclusions、keywords、visualQueries、mustInclude、avoid。\n"
                 + "要求：\n"
                 + "1. 只提炼画面中可见的主体、环境、光线、色调、构图和画幅，不补写品牌、人物身份或不可见信息。\n"
                 + "2. 保留用户明确给出的数量、方向、材质、天气、空间关系和排除条件。\n"
-                + "3. 每个文字字段简洁具体；没有信息时使用空字符串；exclusions 是没有排除项时的空数组。\n"
-                + "4. 不要输出标签堆砌，不要写审核、入库、搜索实现或技术说明。\n"
+                + "3. keywords 是用于名称、简介和标签召回的关键词，最多 8 个。必须保留用户原词，并补充帮助找到同类画面的同义词。例如“蓝色”补充“深蓝、海水、天空”，“山峰”补充“山脉、雪山、山脊”，“城市”补充“建筑、街道、公共空间”。\n"
+                + "4. visualQueries 生成 1 到 3 条用于图片向量召回的短描述，每条都必须是可直接出现在画面中的视觉内容；颜色查询要写出具体载体，例如红色写成“红色岩石与红色落日”，蓝色写成“蓝色海水与蓝色天空”；主体查询要写清主体，例如“高耸的雪山和清晰的山脊”。\n"
+                + "5. mustInclude 只填写用户明确要求必须出现的视觉条件；avoid 只填写用户明确排斥的条件。没有时都使用空数组。\n"
+                + "6. 颜色查询要把颜色写入 colorTone；主体查询要把主体写入 subject；组合查询需要同时填写对应字段。\n"
+                + "7. 每个文字字段简洁具体；没有信息时使用空字符串。\n"
+                + "8. 不要输出标签堆砌，不要写审核、入库、搜索实现或技术说明。\n"
                 + "用户描述：" + query;
     }
 
-    private String formatStructured(String content) {
+    private PictureQueryPlan parsePlan(String content, String originalQuery) {
         JSONObject json = parseJsonObject(content);
         if (json == null) {
             return null;
         }
-        String subject = field(json, "subject");
-        String scene = field(json, "scene");
-        String lighting = field(json, "lighting");
-        String colorTone = field(json, "colorTone");
-        String composition = field(json, "composition");
-        String aspectRatio = field(json, "aspectRatio");
-        List<String> exclusions = exclusions(json.get("exclusions"));
-        if (StrUtil.isBlank(subject) && StrUtil.isBlank(scene) && StrUtil.isBlank(lighting)
-                && StrUtil.isBlank(colorTone) && StrUtil.isBlank(composition)
-                && StrUtil.isBlank(aspectRatio)) {
+        PictureQueryPlan plan = new PictureQueryPlan();
+        plan.setOriginalQuery(originalQuery);
+        plan.setSubject(field(json, "subject"));
+        plan.setScene(field(json, "scene"));
+        plan.setLighting(field(json, "lighting"));
+        plan.setColorTone(field(json, "colorTone"));
+        plan.setComposition(field(json, "composition"));
+        plan.setAspectRatio(field(json, "aspectRatio"));
+        plan.setExclusions(exclusions(json.get("exclusions")));
+        plan.setKeywords(stringList(json.get("keywords"), MAX_KEYWORDS));
+        plan.setVisualQueries(stringList(json.get("visualQueries"), 3));
+        plan.setMustInclude(stringList(json.get("mustInclude"), MAX_REQUIREMENTS));
+        plan.setAvoid(stringList(json.get("avoid"), MAX_REQUIREMENTS));
+        if (StrUtil.isBlank(plan.getSubject()) && StrUtil.isBlank(plan.getScene())
+                && StrUtil.isBlank(plan.getLighting()) && StrUtil.isBlank(plan.getColorTone())
+                && StrUtil.isBlank(plan.getComposition()) && StrUtil.isBlank(plan.getAspectRatio())) {
             return null;
         }
+        plan.setStructuredText(buildStructuredText(plan));
+        return plan;
+    }
 
+    private PictureQueryPlan fallbackPlan(String query) {
+        PictureQueryPlan plan = new PictureQueryPlan();
+        String value = StrUtil.blankToDefault(query, "");
+        plan.setOriginalQuery(value);
+        plan.setStructuredText(value);
+        if (StrUtil.isNotBlank(value)) {
+            plan.setKeywords(new ArrayList<>(Set.of(value)));
+            plan.setMustInclude(new ArrayList<>(Set.of(value)));
+        }
+        return plan;
+    }
+
+    private String buildStructuredText(PictureQueryPlan plan) {
         StringBuilder description = new StringBuilder();
-        appendField(description, "主体", subject);
-        appendField(description, "场景", scene);
-        appendField(description, "光线", lighting);
-        appendField(description, "色调", colorTone);
-        appendField(description, "构图", composition);
-        appendField(description, "画幅", aspectRatio);
+        appendField(description, "主体", plan.getSubject());
+        appendField(description, "场景", plan.getScene());
+        appendField(description, "光线", plan.getLighting());
+        appendField(description, "色调", plan.getColorTone());
+        appendField(description, "构图", plan.getComposition());
+        appendField(description, "画幅", plan.getAspectRatio());
+        List<String> exclusions = plan.getExclusions();
         appendField(description, "排除项", exclusions.isEmpty() ? "无" : String.join("、", exclusions));
         return description.toString().trim();
     }
@@ -198,22 +243,26 @@ public class PictureQueryUnderstandingService {
         return trimmed.length() <= MAX_FIELD_LENGTH ? trimmed : trimmed.substring(0, MAX_FIELD_LENGTH);
     }
 
-    private List<String> exclusions(Object value) {
+    private List<String> stringList(Object value, int maxSize) {
         List<String> result = new ArrayList<>();
         if (value instanceof Iterable<?>) {
             for (Object item : (Iterable<?>) value) {
-                addExclusion(result, item == null ? null : String.valueOf(item));
+                addUnique(result, item == null ? null : String.valueOf(item), maxSize);
             }
         } else if (value != null) {
             for (String item : StrUtil.split(String.valueOf(value), ',')) {
-                addExclusion(result, item);
+                addUnique(result, item, maxSize);
             }
         }
         return result;
     }
 
-    private void addExclusion(List<String> result, String value) {
-        if (StrUtil.isBlank(value) || result.size() >= MAX_EXCLUSIONS) {
+    private List<String> exclusions(Object value) {
+        return stringList(value, MAX_EXCLUSIONS);
+    }
+
+    private void addUnique(List<String> result, String value, int maxSize) {
+        if (StrUtil.isBlank(value) || result.size() >= maxSize) {
             return;
         }
         String item = value.trim();

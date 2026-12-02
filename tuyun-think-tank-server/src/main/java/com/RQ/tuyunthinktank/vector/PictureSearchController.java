@@ -5,6 +5,7 @@ import com.RQ.tuyunthinktank.common.ResultUtils;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.service.UserService;
+import com.RQ.tuyunthinktank.vector.ai.PictureAiSearchService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,6 +30,9 @@ public class PictureSearchController {
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private PictureAiSearchService pictureAiSearchService;
 
     /**
      * 关键词搜索。
@@ -55,6 +59,9 @@ public class PictureSearchController {
     public BaseResponse<Page<PictureMatchVO>> semantic(@RequestBody SemanticSearchRequest request,
                                                         HttpServletRequest httpRequest) {
         User loginUser = getLoginUserOrNull(httpRequest);
+        if (request != null && Boolean.TRUE.equals(request.getAiEnabled())) {
+            return ResultUtils.success(pictureAiSearchService.search(request, loginUser));
+        }
         return ResultUtils.success(pictureSearchService.semanticSearch(request, loginUser));
     }
 
