@@ -155,7 +155,7 @@ const router = createRouter({
     {
       path: '/about',
       name: '关于',
-      component: () => import('@/views/AboutView.vue'),
+      component: () => import('@/views/about/AboutView.vue'),
     },
     {
       path: '/:pathMatch(.*)*',

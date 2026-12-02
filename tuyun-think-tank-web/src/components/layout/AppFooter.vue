@@ -25,7 +25,7 @@
         <div>
           <span>{{ localeStore.ll('System', '系统') }}</span>
           <router-link to="/about">{{ localeStore.ll('About', '关于图云') }}</router-link>
-          <a href="https://github.com/rich0807" target="_blank" rel="noreferrer">GitHub ↗</a>
+          <a href="https://github.com/RQ-Ruby" target="_blank" rel="noreferrer">GitHub ↗</a>
         </div>
       </nav>
     </div>

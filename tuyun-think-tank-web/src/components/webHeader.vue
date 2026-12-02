@@ -129,7 +129,7 @@ const originItems = [
 
   {
     key: 'others',
-    label: h('a', { href: 'https://github.com/rich0807', target: '_blank' }, '关于作者'),
+    label: h('a', { href: 'https://github.com/RQ-Ruby', target: '_blank' }, '关于作者'),
     title: '关于作者',
   },
 ]
