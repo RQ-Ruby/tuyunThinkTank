@@ -512,6 +512,22 @@ const selectedCandidateCount = computed(() => agent.messages.reduce(
   (count, message) => count + (message.candidates?.filter((candidate) => candidate.selected).length ?? 0),
   0,
 ))
+const streamSignature = computed(() => {
+  const last = agent.messages[agent.messages.length - 1]
+  const lastTool = last?.toolEvents?.[last.toolEvents.length - 1]
+  return [
+    agent.messages.length,
+    last?.key,
+    last?.displayContent?.length,
+    last?.content?.length,
+    last?.toolEvents?.length,
+    lastTool?.status,
+    lastTool?.data?.previewUrl,
+    last?.candidates?.length,
+    agent.followups.length,
+    agent.actionError?.length,
+  ].join(':')
+})
 
 let scrollFrame = 0
 let lastThreadScrollTop = 0
@@ -554,6 +570,12 @@ const jumpToLatest = () => {
 }
 watch(() => agent.messages.length, () => {
   if (shouldAutoScroll.value) void scrollToEnd(false)
+}, { flush: 'post' })
+watch(streamSignature, () => {
+  if (shouldAutoScroll.value) void scrollToEnd(false)
+}, { flush: 'post' })
+watch(() => agent.running, (running) => {
+  if (!running && shouldAutoScroll.value) void scrollToEnd(false)
 }, { flush: 'post' })
 const changeChat = async (chatId: number) => {
   try {
