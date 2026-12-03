@@ -236,7 +236,7 @@ const loading = ref(true)
 
 const searchParams = reactive<API.PictureQueryRequest>({
   current: initialQuery.page,
-  pageSize: 20,
+  pageSize: 18,
   sortField: 'createTime',
   sortOrder: 'descend',
   searchText: initialQuery.mode === 'keyword' ? initialQuery.q : undefined,
