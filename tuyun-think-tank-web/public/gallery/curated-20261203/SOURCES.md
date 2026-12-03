@@ -30,5 +30,7 @@
 | `cloud-cloak.jpg` | `tuyun-paper-19` | 1600 × 900 |
 | `archive-mist.jpg` | `tuyun-archive-30` | 1600 × 900 |
 | `archive-birch.jpg` | `tuyun-archive-31` | 1600 × 900 |
+| `fog-walker.jpg` | `tuyun-city-25` | 1200 × 800 |
+| `pineapple-field.jpg` | `tuyun-poster-33` | 1200 × 800 |
 
 导入时使用完整公网 URL，公共图库记录使用 `spaceId = NULL`；空间图库记录写入对应 `spaceId`。
