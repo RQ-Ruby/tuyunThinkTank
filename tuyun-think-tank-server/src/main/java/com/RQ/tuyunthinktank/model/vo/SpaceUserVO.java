@@ -8,9 +8,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * @author RQ
- * @description 空间用户视图
- * @date 2025/8/15 下午8:01
+ * 空间用户视图
  */
 @Data
 public class SpaceUserVO implements Serializable {

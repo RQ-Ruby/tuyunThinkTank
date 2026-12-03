@@ -4,8 +4,8 @@ import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
-import com.RQ.tuyunthinktank.api.vision.VisionAiApi;
-import com.RQ.tuyunthinktank.api.vision.model.PictureRecognitionResult;
+import com.RQ.tuyunthinktank.ai.vision.VisionAiClient;
+import com.RQ.tuyunthinktank.ai.vision.model.PictureRecognitionResult;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
@@ -20,7 +20,7 @@ import java.util.Map;
 public class SuggestMetadataTool implements AgentTool {
     @Resource private PictureService pictureService;
     @Resource private PicturePermissionService permissionService;
-    @Resource private VisionAiApi visionAiApi;
+    @Resource private VisionAiClient visionAiApi;
 
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("suggest_metadata").displayName("生成图片资料").category("AI")

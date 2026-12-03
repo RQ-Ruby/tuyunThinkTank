@@ -7,8 +7,6 @@ import java.io.Serializable;
 /**
  * description: 图谱关联标签或分类计数
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphTagCountVO implements Serializable {

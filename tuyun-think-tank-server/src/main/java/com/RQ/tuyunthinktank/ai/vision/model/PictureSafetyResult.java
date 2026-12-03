@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.api.vision.model;
+package com.RQ.tuyunthinktank.ai.vision.model;
 
 import lombok.Data;
 
@@ -9,8 +9,6 @@ import java.util.List;
 /**
  * description: AI 图片内容安全检测结果
  *
- * @author richdu
- * @date 2026/11/27 16:20
  */
 @Data
 public class PictureSafetyResult implements Serializable {

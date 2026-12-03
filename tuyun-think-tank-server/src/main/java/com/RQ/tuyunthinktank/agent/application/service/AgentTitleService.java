@@ -25,8 +25,8 @@ public class AgentTitleService {
     @Resource
     private AgentChatService chatService;
 
-    @Resource(name = "agentExecutor")
-    private Executor agentExecutor;
+    @Resource(name = "agentTitleExecutor")
+    private Executor titleExecutor;
 
     public void generateAfterFirstTurn(AgentChat chat, String userMessage, String assistantAnswer) {
         if (chat == null || chat.getId() == null || chat.getUserId() == null || userMessage == null
@@ -34,7 +34,7 @@ public class AgentTitleService {
             return;
         }
         try {
-            agentExecutor.execute(() -> generateTitle(chat.getId(), chat.getUserId(), userMessage, assistantAnswer));
+            titleExecutor.execute(() -> generateTitle(chat.getId(), chat.getUserId(), userMessage, assistantAnswer));
         } catch (Exception e) {
             log.warn("会话标题生成任务提交失败，chatId={}: {}", chat.getId(), e.getMessage());
         }

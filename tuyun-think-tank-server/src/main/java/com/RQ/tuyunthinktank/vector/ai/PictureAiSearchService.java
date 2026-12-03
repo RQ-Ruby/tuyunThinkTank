@@ -42,8 +42,6 @@ import java.util.Set;
 /**
  * description: AI 综合图片检索服务，分别执行多条检索路线，再把独立结果交给视觉模型自行识图排序
  *
- * @author richdu
- * @date 2026/12/2 18:10
  */
 @Slf4j
 @Service
@@ -80,8 +78,6 @@ public class PictureAiSearchService {
      * name: AI 综合图片检索
      * description: 各检索路线独立召回，不计算固定路线权重，统一候选交给视觉模型自行判断和排序
      *
-     * @author richdu
-     * @date 2026/12/2 18:10
      * @param request 检索请求
      * @param loginUser 当前用户，允许为空
      * @return {@link Page<PictureMatchVO>}

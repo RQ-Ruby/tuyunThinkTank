@@ -5,8 +5,6 @@ import lombok.Getter;
 /**
  * description: 图片内容风险级别
  *
- * @author richdu
- * @date 2026/11/27 16:10
  */
 @Getter
 public enum PictureRiskLevelEnum {

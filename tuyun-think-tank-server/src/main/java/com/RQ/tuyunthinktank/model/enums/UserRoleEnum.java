@@ -4,9 +4,7 @@ import cn.hutool.core.util.ObjUtil;
 import lombok.Getter;
 
 /**
- * @author RQ
- * @description 用户角色枚举
- * @date 2025/5/31 上午11:27
+ * 用户角色枚举
  */
 @Getter
 public enum UserRoleEnum {

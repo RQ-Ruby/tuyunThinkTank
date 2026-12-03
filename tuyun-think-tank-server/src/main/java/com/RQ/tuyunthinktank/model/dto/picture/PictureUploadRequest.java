@@ -8,10 +8,8 @@ import java.io.Serializable;
 public class PictureUploadRequest implements Serializable {
 
     /**
-     * @description 图片id，如果是修改图片，需要传入图片id
+     * 图片id，如果是修改图片，需要传入图片id
      * @param: id
-     * @author RQ
-     * @date: 2025/6/9 下午5:41
      */
     private Long id;
 

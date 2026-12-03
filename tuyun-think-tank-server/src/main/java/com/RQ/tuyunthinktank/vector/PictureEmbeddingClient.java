@@ -2,13 +2,11 @@ package com.RQ.tuyunthinktank.vector;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.ContentType;
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.RQ.tuyunthinktank.ai.http.AiHttpClient;
+import com.RQ.tuyunthinktank.ai.http.AiHttpException;
 import com.RQ.tuyunthinktank.common.LocalGalleryAssetResolver;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
@@ -18,7 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.annotation.Resource;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,14 +43,20 @@ public class PictureEmbeddingClient {
     private static final String MULTIMODAL_EMBEDDING_PATH =
             "/services/embeddings/multimodal-embedding/multimodal-embedding";
 
-    @Resource
-    private TuyunProperties tuyunProperties;
+    private final TuyunProperties tuyunProperties;
+    private final PictureVectorProperties vectorProperties;
+    private final LocalGalleryAssetResolver localGalleryAssetResolver;
+    private final AiHttpClient httpClient;
 
-    @Resource
-    private PictureVectorProperties vectorProperties;
-
-    @Resource
-    private LocalGalleryAssetResolver localGalleryAssetResolver;
+    public PictureEmbeddingClient(TuyunProperties tuyunProperties,
+                                  PictureVectorProperties vectorProperties,
+                                  LocalGalleryAssetResolver localGalleryAssetResolver,
+                                  AiHttpClient httpClient) {
+        this.tuyunProperties = tuyunProperties;
+        this.vectorProperties = vectorProperties;
+        this.localGalleryAssetResolver = localGalleryAssetResolver;
+        this.httpClient = httpClient;
+    }
 
     /**
      * 将图片像素编码为当前模型版本的向量。
@@ -209,17 +212,10 @@ public class PictureEmbeddingClient {
         body.put("parameters", parameters);
 
         String endpoint = buildEndpoint(config.getBaseUrl());
-        try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + config.getApiKey())
-                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
-                .body(JSONUtil.toJsonStr(body))
-                .timeout(120000)
-                .execute()) {
-            if (!response.isOk()) {
-                log.error("多模态向量模型调用失败，status={}", response.getStatus());
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "多模态向量生成失败");
-            }
-            JSONObject root = JSONUtil.parseObj(response.body());
+        try {
+            String responseBody = httpClient.postJson(
+                    endpoint, config.getApiKey(), JSONUtil.toJsonStr(body), 120000);
+            JSONObject root = JSONUtil.parseObj(responseBody);
             JSONObject output = root.getJSONObject("output");
             JSONArray embeddings = output == null ? null : output.getJSONArray("embeddings");
             if (CollUtil.isEmpty(embeddings)) {
@@ -242,6 +238,9 @@ public class PictureEmbeddingClient {
             return vector;
         } catch (BusinessException e) {
             throw e;
+        } catch (AiHttpException e) {
+            log.error("多模态向量模型调用失败，status={}", e.getStatusCode());
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "多模态向量生成失败");
         } catch (Exception e) {
             log.error("多模态向量模型请求异常", e);
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "多模态向量生成失败");

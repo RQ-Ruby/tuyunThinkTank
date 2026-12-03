@@ -15,9 +15,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import javax.annotation.Resource;
 
 /**
- * @author RQ
- * @description 空间分析服务实现类
- * @date 2025/9/29 上午10:13
+ * 空间分析服务实现类
  */
 public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceMapper, Space>
         implements SpaceAnalyzeService {
@@ -25,9 +23,7 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceMapper, Space>
     private UserService userService;
 
     /**
-     * @description 检查空间分析权限
-     * @author RQ
-     * @date 2025/9/29 上午10:13
+     * 检查空间分析权限
      */
     public void checkSpaceAnalyzeAuth(SpaceAnalyzeRequest spaceAnalyzeRequest, User loginUser) {
         //公共图库分析||全空间分析-仅限管理员
@@ -50,9 +46,7 @@ public class SpaceAnalyzeServiceImpl extends ServiceImpl<SpaceMapper, Space>
     }
 
     /**
-     * @description 封装查询条件
-     * @author RQ
-     * @date 2025/9/29 上午10:13
+     * 封装查询条件
      */
     public void fillQueryWrapper(QueryWrapper<Picture> queryWrapper, SpaceAnalyzeRequest spaceAnalyzeRequest) {
         //根据请求参数填充查询条件

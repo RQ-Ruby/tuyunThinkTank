@@ -6,9 +6,9 @@ import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentEditTask;
-import com.RQ.tuyunthinktank.api.aliyunai.AliYunAiApi;
+import com.RQ.tuyunthinktank.ai.image.DashScopeOutPaintingClient;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentEditTaskMapper;
-import com.RQ.tuyunthinktank.api.aliyunai.model.GetOutPaintingTaskResponse;
+import com.RQ.tuyunthinktank.ai.image.model.GetOutPaintingTaskResponse;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -19,7 +19,7 @@ import java.util.Map;
 @Component
 public class GetEditResultTool implements AgentTool {
     @Resource private AgentImageEditService editService;
-    @Resource private AliYunAiApi aliYunAiApi;
+    @Resource private DashScopeOutPaintingClient aliYunAiApi;
     @Resource private AgentEditTaskMapper taskMapper;
 
     @Override public ToolDescriptor descriptor() {

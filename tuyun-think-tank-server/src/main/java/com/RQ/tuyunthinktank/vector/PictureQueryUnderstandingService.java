@@ -1,13 +1,10 @@
 package com.RQ.tuyunthinktank.vector;
 
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.ContentType;
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionClient;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionResponse;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,11 +33,14 @@ public class PictureQueryUnderstandingService {
 
     private final TuyunProperties tuyunProperties;
     private final PictureVectorProperties vectorProperties;
+    private final ChatCompletionClient chatClient;
 
     public PictureQueryUnderstandingService(TuyunProperties tuyunProperties,
-                                            PictureVectorProperties vectorProperties) {
+                                            PictureVectorProperties vectorProperties,
+                                            ChatCompletionClient chatClient) {
         this.tuyunProperties = tuyunProperties;
         this.vectorProperties = vectorProperties;
+        this.chatClient = chatClient;
     }
 
     /**
@@ -58,8 +58,6 @@ public class PictureQueryUnderstandingService {
      * name: 生成图片检索计划
      * description: 把用户输入整理成结构化画面、关键词、必含条件和排除条件
      *
-     * @author richdu
-     * @date 2026/12/2 18:10
      * @param originalQuery 用户原始输入
      * @return {@link PictureQueryPlan}
      */
@@ -123,30 +121,14 @@ public class PictureQueryUnderstandingService {
         body.put("temperature", 0.1D);
         body.put("max_tokens", 800);
 
-        String endpoint = buildChatEndpoint(baseUrl);
         int timeout = Math.max(1000, vectorProperties == null
                 ? 8000 : vectorProperties.getQueryUnderstandingTimeoutMs());
-        try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + apiKey)
-                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
-                .body(JSONUtil.toJsonStr(body))
-                .timeout(timeout)
-                .execute()) {
-            if (!response.isOk()) {
-                throw new IllegalStateException("模型返回 HTTP " + response.getStatus());
-            }
-            JSONObject root = JSONUtil.parseObj(response.body());
-            JSONArray choices = root.getJSONArray("choices");
-            if (choices == null || choices.isEmpty()) {
-                throw new IllegalStateException("模型未返回 choices");
-            }
-            JSONObject messageObject = choices.getJSONObject(0).getJSONObject("message");
-            String content = messageObject == null ? null : messageObject.getStr("content");
-            if (StrUtil.isBlank(content)) {
-                throw new IllegalStateException("模型未返回有效内容");
-            }
-            return content;
+        ChatCompletionResponse response = chatClient.complete(
+                baseUrl, apiKey, JSONUtil.toJsonStr(body), timeout);
+        if (StrUtil.isBlank(response.content())) {
+            throw new IllegalStateException("模型未返回有效内容");
         }
+        return response.content();
     }
 
     private String buildPrompt(String query) {
@@ -281,10 +263,6 @@ public class PictureQueryUnderstandingService {
         }
     }
 
-    private String buildChatEndpoint(String baseUrl) {
-        String base = StrUtil.removeSuffix(baseUrl.trim(), "/");
-        return base.endsWith("/chat/completions") ? base : base + "/chat/completions";
-    }
 
     private String safeMessage(Exception error) {
         String message = error == null ? null : error.getMessage();

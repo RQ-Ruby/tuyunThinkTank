@@ -9,8 +9,6 @@ import java.util.List;
 /**
  * description: 图谱检索到的图片及匹配理由
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphPictureMatchVO implements Serializable {

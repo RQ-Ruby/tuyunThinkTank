@@ -1,9 +1,7 @@
 package com.RQ.tuyunthinktank.constant;
 
 /**
- * @author RQ
- * @description 用户常量
- * @date 2025/5/31 下午5:12
+ * 用户常量
  */
 public interface UserConstant {
 

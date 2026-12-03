@@ -3,9 +3,7 @@ package com.RQ.tuyunthinktank.model.dto.file;
 import lombok.Data;
 
 /**
- * @author RQ
- * @description 上传图片返回结果
- * @date 2025/6/9 下午6:08
+ * 上传图片返回结果
  */
 @Data
 public class UploadPictureResult {

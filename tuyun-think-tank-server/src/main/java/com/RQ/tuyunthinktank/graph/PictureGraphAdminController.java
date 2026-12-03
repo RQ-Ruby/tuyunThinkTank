@@ -24,8 +24,6 @@ import java.util.List;
 /**
  * description: 四期图谱管理页兼容接口
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @RestController
 @RequestMapping("/admin/graph")
@@ -41,8 +39,6 @@ public class PictureGraphAdminController {
      * name: 图谱同步列表
      * description: 按状态、空间和图片名称或 ID 查询同步记录
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param request 列表请求
      * @return {@link BaseResponse<Page<GraphSyncStatusVO>>}
      */
@@ -58,8 +54,6 @@ public class PictureGraphAdminController {
      * name: 批量同步图谱
      * description: 管理页按图片 ID 立即重试图谱同步，未指定图片时可执行补齐
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param request 批量同步请求
      * @return {@link BaseResponse<Boolean>}
      */
@@ -91,8 +85,6 @@ public class PictureGraphAdminController {
      * name: 补齐已发布图片图谱
      * description: 按固定上限同步当前所有已发布图片
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param request 兼容前端强制重建参数
      * @return {@link BaseResponse<Boolean>}
      */

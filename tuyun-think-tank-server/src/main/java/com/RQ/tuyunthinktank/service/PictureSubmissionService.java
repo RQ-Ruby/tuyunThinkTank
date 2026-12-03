@@ -12,8 +12,6 @@ import java.util.List;
 /**
  * description: 图片提交版本与审核流转服务
  *
- * @author richdu
- * @date 2026/11/27 15:34
  */
 public interface PictureSubmissionService extends IService<PictureSubmission> {
 

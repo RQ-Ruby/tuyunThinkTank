@@ -11,8 +11,6 @@ import java.util.Date;
 /**
  * description: 图片每次提交入库审核的版本记录
  *
- * @author richdu
- * @date 2026/11/27 15:30
  */
 @Data
 @TableName("picture_submission")

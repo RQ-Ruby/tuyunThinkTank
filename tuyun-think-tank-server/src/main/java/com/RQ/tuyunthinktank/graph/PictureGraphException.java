@@ -3,8 +3,6 @@ package com.RQ.tuyunthinktank.graph;
 /**
  * description: 图谱外部调用异常
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 public class PictureGraphException extends RuntimeException {
 

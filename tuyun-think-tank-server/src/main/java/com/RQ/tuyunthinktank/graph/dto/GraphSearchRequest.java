@@ -8,8 +8,6 @@ import java.util.List;
 /**
  * description: 按标签、分类、画幅和空间检索图片的请求
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphSearchRequest implements Serializable {

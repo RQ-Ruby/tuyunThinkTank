@@ -6,9 +6,9 @@ import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
-import com.RQ.tuyunthinktank.api.aliyunai.AliYunAiApi;
-import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskRequest;
-import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskResponse;
+import com.RQ.tuyunthinktank.ai.image.DashScopeOutPaintingClient;
+import com.RQ.tuyunthinktank.ai.image.model.CreateOutPaintingTaskRequest;
+import com.RQ.tuyunthinktank.ai.image.model.CreateOutPaintingTaskResponse;
 import com.RQ.tuyunthinktank.common.LocalCacheManager;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
@@ -62,9 +62,7 @@ import java.util.stream.Collectors;
 
 
 /**
- * @author RQ
- * @description 针对表【picture(图片)】的数据库操作Service实现
- * @createDate 2025-06-08 21:53:08
+ * 针对表【picture(图片)】的数据库操作Service实现
  */
 @Slf4j
 @Service
@@ -97,7 +95,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     @Resource
     private TransactionTemplate transactionTemplate;
     @Resource
-    private AliYunAiApi aliYunAiApi;
+    private DashScopeOutPaintingClient aliYunAiApi;
 
     @Resource
     private TuyunProperties tuyunProperties;
@@ -112,9 +110,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
 
     /**
-     * @description 校验图片信息
-     * @author RQ
-     * @date 2025/6/13 下午3:52
+     * 校验图片信息
      */
     public void validPicture(Picture picture) {
         // 1. 基础空值校验
@@ -192,9 +188,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
 
     /**
-     * @description 上传图片
-     * @author RQ
-     * @date 2025/6/13 下午3:51
+     * 上传图片
      */
     @Override
     public PictureVO uploadPicture(Object multipartFile, PictureUploadRequest pictureUploadRequest, User loginUser) {
@@ -332,9 +326,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 构造要入库的图片信息
-     * @author RQ
-     * @date 2025/6/12 下午3:22
+     * 构造要入库的图片信息
      */
     private static Picture getPic(User loginUser, UploadPictureResult uploadPictureResult, Long id, Picture oldPicture) {
         Picture picture = new Picture();
@@ -367,9 +359,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 分页查询
-     * @author RQ
-     * @date 2025/6/13 下午3:19
+     * 分页查询
      */
     @Override
     public QueryWrapper<Picture> getQueryWrapper(PictureQueryRequest pictureQueryRequest) {
@@ -510,9 +500,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         return result;
     }
     /**
-     * @description 对象转封装类, 只对单条数据进行脱敏
-     * @author RQ
-     * @date 2025/6/13 下午3:28
+     * 对象转封装类, 只对单条数据进行脱敏
      */
     @Override
     public PictureVO getPictureVO(Picture picture, HttpServletRequest request) {
@@ -529,9 +517,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 分页对象转封装类
-     * @author RQ
-     * @date 2025/6/13 下午5:21
+     * 分页对象转封装类
      */
     @Override
     public Page<PictureVO> getPictureVOPage(Page<Picture> picturePage) {
@@ -560,9 +546,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 图片审核
-     * @author RQ
-     * @date 2025/7/8 上午10:01
+     * 图片审核
      */
     @Override
     public void doPictureReview(PictureReviewRequest pictureReviewRequest, User loginUser) {
@@ -585,9 +569,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 设置审核状态
-     * @author RQ
-     * @date 2025/7/9 下午2:03
+     * 设置审核状态
      */
     @Override
     public void setPictureReviewStatus(Picture picture, User loginUser) {
@@ -603,9 +585,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
     /**
      * @return
-     * @description 批量抓取图片
-     * @author RQ
-     * @date 2025/7/17 上午9:14
+     * 批量抓取图片
      */
     @Override
     public int doPictureBatchUpload(PictureByBatchRequest pictureByBatchRequest, User loginUser) {
@@ -686,9 +666,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 分页查询图片cache
-     * @author RQ
-     * @date 2025/7/19 下午5:28
+     * 分页查询图片cache
      */
     @Override
     public Page<PictureVO> listPictureVOByPageWithCache(PictureQueryRequest pictureQueryRequest, HttpServletRequest request) {
@@ -759,9 +737,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 检测空间权限
-     * @author RQ
-     * @date 2025/7/19 下午5:28
+     * 检测空间权限
      */
     @Override
     public void checkSpaceAuth(Picture picture, User loginUser) {
@@ -783,9 +759,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 删除图片
-     * @author RQ
-     * @date 2025/8/18 下午4:56
+     * 删除图片
      */
     @Override
     public void deletePicture(Long pictureId, User loginUser) {
@@ -824,7 +798,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 根据 ID 查询图片，带穿透和击穿保护
+     * 根据 ID 查询图片，带穿透和击穿保护
      */
     @Override
     public Picture getPictureByIdWithCache(Long pictureId) {
@@ -1047,9 +1021,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     }
 
     /**
-     * @description 创建 AI 扩图任务
-     * @author RQ
-     * @date 2025/9/26 下午2:01
+     * 创建 AI 扩图任务
      */
     @Override
     public CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser) {

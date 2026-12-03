@@ -1,46 +1,39 @@
 package com.RQ.tuyunthinktank.agent.infrastructure.ai;
 
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.ContentType;
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
 import com.RQ.tuyunthinktank.agent.domain.model.ModelResponse;
 import com.RQ.tuyunthinktank.agent.domain.model.ModelToolCall;
 import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionClient;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionException;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionResponse;
+import com.RQ.tuyunthinktank.ai.http.AiHttpException;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * OpenAI-compatible Chat Completions 客户端。
- *
- * <p>ReAct 的第一步是把系统身份、历史对话、工具 Schema 和用户目标交给模型；
- * 模型返回 tool_calls 时由引擎执行工具，再把结果作为 tool message 交回模型，
- * 直到模型给出最终回答或命中预算。</p>
- */
+/** Agent 专用的 Chat Completions 适配器，保留主模型失败后的回退语义。 */
 @Slf4j
 @Component
 public class AgentModelClient {
 
-    @Resource
-    private TuyunProperties properties;
+    private final TuyunProperties properties;
+    private final ObjectMapper objectMapper;
+    private final ChatCompletionClient chatClient;
 
-    @Resource
-    private ObjectMapper objectMapper;
+    public AgentModelClient(TuyunProperties properties, ObjectMapper objectMapper,
+                            ChatCompletionClient chatClient) {
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+        this.chatClient = chatClient;
+    }
 
-    /**
-     * 调用主模型，失败时回退到已配置的阿里云视觉模型。
-     * 这里不把响应体打进日志，避免图片 URL 或供应商错误细节污染日志。
-     */
     public ModelResponse complete(List<Map<String, Object>> messages, List<AgentTool> tools) {
         TuyunProperties.Chat primary = properties.getAi().getChat();
         try {
@@ -61,10 +54,6 @@ public class AgentModelClient {
         }
     }
 
-    /**
-     * 使用无工具、小上下文的文本调用。标题总结等辅助任务不携带工具 Schema，
-     * 避免模型把会话摘要误当成一次图库操作。
-     */
     public String completeText(List<Map<String, Object>> messages, int maxTokens) {
         TuyunProperties.Ai ai = properties.getAi();
         TuyunProperties.Chat primary = ai == null ? null : ai.getChat();
@@ -111,45 +100,34 @@ public class AgentModelClient {
             body.put("tools", toToolSchemas(tools));
             body.put("tool_choice", "auto");
         }
-        String endpoint = StrUtil.removeSuffix(baseUrl.trim(), "/") + "/chat/completions";
         int timeout = (int) Math.max(5000L, properties.getAgent().getModelTimeoutMs());
-        try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + apiKey)
-                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
-                .body(objectMapper.writeValueAsString(body))
-                .timeout(timeout)
-                .execute()) {
-            if (!response.isOk()) {
-                throw new IllegalStateException("模型返回 HTTP " + response.getStatus());
-            }
-            JsonNode root = objectMapper.readTree(response.body());
-            JsonNode choices = root.path("choices");
-            if (!choices.isArray() || choices.size() == 0) {
-                throw new IllegalStateException("模型未返回 choices");
-            }
-            JsonNode choice = choices.get(0);
-            JsonNode message = choice.path("message");
+        try {
+            String requestJson = objectMapper.writeValueAsString(body);
+            ChatCompletionResponse response = chatClient.complete(baseUrl, apiKey, requestJson, timeout);
             ModelResponse result = new ModelResponse();
-            result.setContent(message.path("content").isMissingNode() || message.path("content").isNull()
-                    ? null : message.path("content").asText());
-            result.setFinishReason(choice.path("finish_reason").asText(null));
-            JsonNode usage = root.path("usage");
-            result.setPromptTokens(usage.path("prompt_tokens").asInt(0));
-            result.setCompletionTokens(usage.path("completion_tokens").asInt(0));
-            JsonNode toolCalls = message.path("tool_calls");
-            if (toolCalls.isArray()) {
+            result.setContent(response.content());
+            result.setFinishReason(response.finishReason());
+            result.setPromptTokens(response.promptTokens());
+            result.setCompletionTokens(response.completionTokens());
+            if (response.hasToolCalls()) {
                 List<ModelToolCall> calls = new ArrayList<>();
-                for (JsonNode node : toolCalls) {
-                    JsonNode function = node.path("function");
+                for (var toolCall : response.toolCalls()) {
                     ModelToolCall call = new ModelToolCall();
-                    call.setId(node.path("id").asText(null));
-                    call.setName(function.path("name").asText(null));
-                    call.setArguments(function.path("arguments").asText("{}"));
+                    call.setId(toolCall.id());
+                    call.setName(toolCall.name());
+                    call.setArguments(toolCall.arguments());
                     calls.add(call);
                 }
                 result.setToolCalls(calls);
             }
             return result;
+        } catch (AiHttpException e) {
+            if (e.getStatusCode() > 0) {
+                throw new IllegalStateException("模型返回 HTTP " + e.getStatusCode(), e);
+            }
+            throw new IllegalStateException("模型请求失败: " + e.getMessage(), e);
+        } catch (ChatCompletionException e) {
+            throw new IllegalStateException(e.getMessage(), e);
         } catch (IllegalStateException e) {
             throw e;
         } catch (Exception e) {

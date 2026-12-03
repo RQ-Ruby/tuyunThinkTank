@@ -8,8 +8,6 @@ import java.util.List;
 /**
  * description: 主题相关图片推荐结果
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphRecommendationVO implements Serializable {

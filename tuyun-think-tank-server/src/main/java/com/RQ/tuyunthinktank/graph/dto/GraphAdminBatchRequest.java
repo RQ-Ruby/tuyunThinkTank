@@ -8,8 +8,6 @@ import java.util.List;
 /**
  * description: 管理端图谱批量同步请求
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphAdminBatchRequest implements Serializable {

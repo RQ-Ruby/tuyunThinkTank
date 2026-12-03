@@ -61,7 +61,7 @@ public class AgentReActEngine implements ReActEngine {
     @Resource private AgentTurnMapper turnMapper;
     @Resource private TuyunProperties properties;
     @Resource private ObjectMapper objectMapper;
-    @Resource(name = "agentExecutor") private Executor agentExecutor;
+    @Resource(name = "agentToolExecutor") private Executor toolExecutor;
 
     @Override
     public void run(AgentTurnContext context) {
@@ -251,7 +251,7 @@ public class AgentReActEngine implements ReActEngine {
                 () -> {
                     try { return tool.execute(context, args); }
                     catch (Exception e) { throw new java.util.concurrent.CompletionException(e); }
-                }, agentExecutor);
+                }, toolExecutor);
         try {
             return future.get(Math.max(1000, timeoutMs), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {

@@ -7,8 +7,6 @@ import java.io.Serializable;
 /**
  * description: 管理端图谱同步列表请求
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphAdminListRequest implements Serializable {

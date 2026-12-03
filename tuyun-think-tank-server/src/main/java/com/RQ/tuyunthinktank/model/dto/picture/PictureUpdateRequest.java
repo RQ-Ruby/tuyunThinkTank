@@ -6,9 +6,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * @author RQ
- * @description 图片更新请求体，管理员更新图片信息使用
- * @date 2025/6/13 下午2:59
+ * 图片更新请求体，管理员更新图片信息使用
  */
 @Data
 public class PictureUpdateRequest implements Serializable {

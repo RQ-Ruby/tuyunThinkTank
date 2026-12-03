@@ -9,8 +9,6 @@ import java.util.Date;
 /**
  * description: 管理员查看的单图片图谱同步状态
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphSyncStatusVO implements Serializable {

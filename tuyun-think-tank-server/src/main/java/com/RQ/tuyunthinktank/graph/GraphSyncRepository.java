@@ -11,8 +11,6 @@ import java.util.List;
 /**
  * description: 使用三期四期共用任务表记录图谱同步状态
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Repository
 public class GraphSyncRepository {

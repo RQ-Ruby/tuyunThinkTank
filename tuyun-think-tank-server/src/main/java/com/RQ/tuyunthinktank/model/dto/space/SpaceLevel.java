@@ -3,9 +3,7 @@ package com.RQ.tuyunthinktank.model.dto.space;
 import lombok.Data;
 
 /**
- * @author RQ
- * @description 空间等级
- * @date 2025/8/24 下午4:19
+ * 空间等级
  */
 @Data
 public class SpaceLevel {

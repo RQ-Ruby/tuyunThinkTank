@@ -8,9 +8,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * @author RQ
- * @description 图片查询请求体，分页查询使用
- * @date 2025/6/13 下午3:01
+ * 图片查询请求体，分页查询使用
  */
 @EqualsAndHashCode(callSuper = true)
 @Data

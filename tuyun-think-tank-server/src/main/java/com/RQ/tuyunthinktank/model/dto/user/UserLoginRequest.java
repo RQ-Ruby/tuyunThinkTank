@@ -5,9 +5,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * @author RQ
- * @description 用户登录请求体
- * @date 2025/5/31 上午11:42
+ * 用户登录请求体
  */
 
 @Data

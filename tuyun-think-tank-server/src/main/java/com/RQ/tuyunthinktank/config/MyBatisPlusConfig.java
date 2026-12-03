@@ -12,9 +12,7 @@ import org.springframework.context.annotation.Configuration;
 public class MyBatisPlusConfig {
 
     /**
-     * @description 分页插件
-     * @author RQ
-     * @date 2025/6/2 下午2:43
+     * 分页插件
      */
     @Bean
     public MybatisPlusInterceptor mybatisPlusInterceptor() {

@@ -6,16 +6,31 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
-/** Agent 轮次和工具执行的独立线程池，避免阻塞 Web 容器。 */
+/** Agent 轮次、工具和标题任务使用独立线程池，避免相互占满后形成等待环。 */
 @Configuration
 public class AgentAsyncConfig {
+
     @Bean("agentExecutor")
     public Executor agentExecutor() {
+        return buildExecutor("agent-", 2, 6, 100);
+    }
+
+    @Bean("agentToolExecutor")
+    public Executor agentToolExecutor() {
+        return buildExecutor("agent-tool-", 2, 6, 100);
+    }
+
+    @Bean("agentTitleExecutor")
+    public Executor agentTitleExecutor() {
+        return buildExecutor("agent-title-", 1, 2, 20);
+    }
+
+    private Executor buildExecutor(String prefix, int corePoolSize, int maxPoolSize, int queueCapacity) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(6);
-        executor.setQueueCapacity(100);
-        executor.setThreadNamePrefix("agent-");
+        executor.setCorePoolSize(corePoolSize);
+        executor.setMaxPoolSize(maxPoolSize);
+        executor.setQueueCapacity(queueCapacity);
+        executor.setThreadNamePrefix(prefix);
         executor.setWaitForTasksToCompleteOnShutdown(true);
         executor.setAwaitTerminationSeconds(20);
         executor.initialize();

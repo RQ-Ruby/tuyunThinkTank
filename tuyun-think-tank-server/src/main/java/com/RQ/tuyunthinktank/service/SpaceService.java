@@ -12,16 +12,12 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import javax.servlet.http.HttpServletRequest;
 
 /**
- * @author RQ
- * @description 针对表【space(空间)】的数据库操作Service
- * @createDate 2025-08-04 18:17:26
+ * 针对表【space(空间)】的数据库操作Service
  */
 public interface SpaceService extends IService<Space> {
 
     /**
-     * @description 添加空间
-     * @author RQ
-     * @date 2025/8/15 下午7:59
+     * 添加空间
      */
     long addSpace(SpaceAddRequest spaceAddRequest, User loginUser);
 
@@ -42,30 +38,22 @@ public interface SpaceService extends IService<Space> {
     public void validSpace(Space space, boolean add);
 
     /**
-     * @description 获取空间VO
-     * @author RQ
-     * @date 2025/8/4 下午7:55
+     * 获取空间VO
      */
     public SpaceVO getSpaceVO(Space space, HttpServletRequest request);
 
     /**
-     * @description 分页对象转为VO
-     * @author RQ
-     * @date 2025/8/4 下午8:09
+     * 分页对象转为VO
      */
     public Page<SpaceVO> getSpaceVOPage(Page<Space> spacePage, HttpServletRequest request);
 
     /**
-     * @description 获取查询条件
-     * @author RQ
-     * @date 2025/8/4 下午8:10
+     * 获取查询条件
      */
     public QueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest);
 
     /**
-     * @description 填充空间信息
-     * @author RQ
-     * @date 2025/8/4 下午8:11
+     * 填充空间信息
      */
     public void fillSpaceBySpace(Space space);
 }

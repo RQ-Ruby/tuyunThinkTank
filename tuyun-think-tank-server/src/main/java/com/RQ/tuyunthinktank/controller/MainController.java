@@ -8,9 +8,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * @author RQ
- * @description 测试
- * @date 2025/5/25 下午4:25
+ * 测试
  */
 @RestController
 @RequestMapping("/")
@@ -18,8 +16,6 @@ public class MainController {
 
     /**
      * @return: com.RQ.tuyunthinktank.common.BaseResponse<java.lang.String>
-     * @author RQ
-     * @date: 2025/5/25 下午4:26
      */
     @GetMapping("/health")
     public BaseResponse<String> health() {

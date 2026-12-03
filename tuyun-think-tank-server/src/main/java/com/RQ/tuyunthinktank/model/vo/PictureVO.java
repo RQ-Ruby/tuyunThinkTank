@@ -11,9 +11,7 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * @author RQ
- * @description 图片视图
- * @date 2025/6/11 上午10:59
+ * 图片视图
  */
 
 @Data
@@ -156,9 +154,7 @@ public class PictureVO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     /**
-     * @description 将vo对象转换为实体对象
-     * @author RQ
-     * @date 2025/6/9 下午5:50
+     * 将vo对象转换为实体对象
      */
     public static Picture voToObj(PictureVO pictureVO) {
         // 如果传入的VO为空，直接返回null
@@ -175,9 +171,7 @@ public class PictureVO implements Serializable {
     }
 
     /**
-     * @description 将实体对象转换为vo对象
-     * @author RQ
-     * @date 2025/6/9 下午5:50
+     * 将实体对象转换为vo对象
      **/
     public static PictureVO objToVo(Picture picture) {
         // 如果传入的实体为空，直接返回null

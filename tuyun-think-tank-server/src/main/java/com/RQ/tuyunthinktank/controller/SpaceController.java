@@ -30,9 +30,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * @author RQ
- * @description 空间管理
- * @date 2025/6/12 下午2:53
+ * 空间管理
  */
 @RestController
 @Slf4j
@@ -53,9 +51,7 @@ public class SpaceController {
 
 
 /**
- * @description 获取空间级别列表
- * @author RQ
- * @date 2025/8/24 下午4:22
+ * 获取空间级别列表
  */
     @GetMapping("/list/level")
     public BaseResponse<List<SpaceLevel>> listSpaceLevel() {
@@ -77,9 +73,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 添加空间
-     * @author RQ
-     * @date 2025/6/13 下午3:04
+     * 添加空间
      */
     @PostMapping("/add")
     public BaseResponse<Long> addSpace(@RequestBody SpaceAddRequest spaceAddRequest, HttpServletRequest request) {
@@ -93,9 +87,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 空间删除
-     * @author RQ
-     * @date 2025/6/13 下午4:38
+     * 空间删除
      */
     @PostMapping("/delete")
     public BaseResponse<Boolean> deleteSpace(@RequestBody DeleteRequest deleteRequest,
@@ -111,9 +103,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 更新空间（仅管理员可用）
-     * @author RQ
-     * @date 2025/6/13 下午5:00
+     * 更新空间（仅管理员可用）
      */
     @PostMapping("/update")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -145,9 +135,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 根据 id 获取空间（仅管理员可用）
-     * @author RQ
-     * @date 2025/6/13 下午5:08
+     * 根据 id 获取空间（仅管理员可用）
      */
     @GetMapping("/get")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -161,9 +149,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 根据 id 获取空间（封装类）
-     * @author RQ
-     * @date 2025/6/13 下午5:09
+     * 根据 id 获取空间（封装类）
      */
     @GetMapping("/get/vo")
     public BaseResponse<SpaceVO> getSpaceVOById(long id, HttpServletRequest request) {
@@ -180,9 +166,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 分页获取空间列表（仅管理员可用）
-     * @author RQ
-     * @date 2025/6/13 下午5:18
+     * 分页获取空间列表（仅管理员可用）
      */
     @PostMapping("/list/page")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -197,9 +181,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 分页获取空间列表（封装类）
-     * @author RQ
-     * @date 2025/6/13 下午6:16
+     * 分页获取空间列表（封装类）
      */
     @PostMapping("/list/page/vo")
     public BaseResponse<Page<SpaceVO>> listSpaceVOByPage(@RequestBody SpaceQueryRequest spaceQueryRequest,
@@ -223,9 +205,7 @@ public class SpaceController {
     }
 
     /**
-     * @description 编辑空间(创建者或管理员)
-     * @author RQ
-     * @date 2025/6/13 下午6:58
+     * 编辑空间(创建者或管理员)
      */
     @PostMapping("/edit")
     public BaseResponse<Boolean> editSpace(@RequestBody SpaceEditRequest spaceEditRequest,

@@ -8,8 +8,6 @@ import java.util.List;
 /**
  * description: 标签和分类连续探索结果
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphExploreVO implements Serializable {

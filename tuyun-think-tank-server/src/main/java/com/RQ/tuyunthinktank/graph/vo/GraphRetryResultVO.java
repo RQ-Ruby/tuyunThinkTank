@@ -8,8 +8,6 @@ import java.util.List;
 /**
  * description: 管理员批量重试图谱同步结果
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphRetryResultVO implements Serializable {

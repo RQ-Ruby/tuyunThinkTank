@@ -27,8 +27,6 @@ import java.util.StringJoiner;
 /**
  * description: 通过 Neo4j 5 HTTP 事务端点执行参数化 Cypher，不依赖 Neo4j Java Driver
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Slf4j
 @Component

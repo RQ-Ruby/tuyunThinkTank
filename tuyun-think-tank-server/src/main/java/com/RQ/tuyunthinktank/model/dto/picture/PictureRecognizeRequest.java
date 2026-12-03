@@ -7,8 +7,6 @@ import java.io.Serializable;
 /**
  * description: 图片 AI 识别请求
  *
- * @author richdu
- * @date 2026/11/27 16:20
  */
 @Data
 public class PictureRecognizeRequest implements Serializable {

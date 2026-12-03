@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.api.aliyunai.model;
+package com.RQ.tuyunthinktank.ai.image.model;
 
 import lombok.Data;
 

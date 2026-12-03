@@ -3,9 +3,7 @@ package com.RQ.tuyunthinktank.exception;
 import lombok.Getter;
 
 /**
- * @author RQ
- * @description 自定义业务异常
- * @date 2025/5/25 下午4:26
+ * 自定义业务异常
  */
 @Getter
 public class BusinessException extends RuntimeException {

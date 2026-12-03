@@ -13,9 +13,7 @@ import java.io.File;
 import java.util.Locale;
 
 /**
- * @author RQ
- * @description 图片上传服务（文件模式）
- * @date 2025/7/16 下午7:32
+ * 图片上传服务（文件模式）
  */
 @Service
 public class FilePictureUpload extends PictureUploadTemplate {
@@ -44,9 +42,7 @@ public class FilePictureUpload extends PictureUploadTemplate {
     }
 
     /**
-     * @description 获取原始文件名（含后缀）
-     * @author RQ
-     * @date 2025/7/16 下午5:42
+     * 获取原始文件名（含后缀）
      */
     @Override
     protected String getOriginFilename(Object inputSource) {
@@ -55,9 +51,7 @@ public class FilePictureUpload extends PictureUploadTemplate {
     }
 
     /**
-     * @description 文件处理：将MultipartFile写入临时文件
-     * @author RQ
-     * @date 2025/7/16 下午5:42
+     * 文件处理：将MultipartFile写入临时文件
      */
     @Override
     protected void processFile(Object inputSource, File file) throws Exception {

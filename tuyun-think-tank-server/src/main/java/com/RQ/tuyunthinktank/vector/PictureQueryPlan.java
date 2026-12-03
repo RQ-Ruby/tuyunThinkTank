@@ -9,8 +9,6 @@ import java.util.List;
 /**
  * description: 大模型理解后的图片检索计划，供普通画面向量检索和 AI 多路检索共用
  *
- * @author richdu
- * @date 2026/12/2 18:10
  */
 @Data
 public class PictureQueryPlan implements Serializable {

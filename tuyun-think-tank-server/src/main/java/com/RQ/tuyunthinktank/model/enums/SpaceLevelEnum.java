@@ -6,7 +6,6 @@ import lombok.Getter;
 /**
  * 空间等级枚举
  *
- * @author RQ
  */
 @Getter
 public enum SpaceLevelEnum {

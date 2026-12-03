@@ -6,7 +6,6 @@ import lombok.Getter;
 /**
  * 空间类型枚举
  *
- * @author RQ
  */
 @Getter
 public enum SpaceTypeEnum {

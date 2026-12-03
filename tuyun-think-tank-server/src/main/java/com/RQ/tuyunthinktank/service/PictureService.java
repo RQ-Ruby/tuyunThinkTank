@@ -1,6 +1,6 @@
 package com.RQ.tuyunthinktank.service;
 
-import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskResponse;
+import com.RQ.tuyunthinktank.ai.image.model.CreateOutPaintingTaskResponse;
 import com.RQ.tuyunthinktank.model.dto.picture.*;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
@@ -13,15 +13,11 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import javax.servlet.http.HttpServletRequest;
 
 /**
- * @author RQ
- * @description 针对表【picture(图片)】的数据库操作Service
- * @createDate 2025-06-08 21:53:08
+ * 针对表【picture(图片)】的数据库操作Service
  */
 public interface PictureService extends IService<Picture> {
     /**
-     * @description 校验图片信息
-     * @author RQ
-     * @date 2025/6/13 下午4:04
+     * 校验图片信息
      */
     void validPicture(Picture picture);
 
@@ -56,80 +52,62 @@ public interface PictureService extends IService<Picture> {
                             User loginUser);
 
     /**
-     * @description 分页查询
-     * @author RQ
-     * @date 2025/6/13 下午3:19
+     * 分页查询
      */
     QueryWrapper<Picture> getQueryWrapper(PictureQueryRequest pictureQueryRequest);
 
     /**
-     * @description 封装图片VO，单条数据脱敏
-     * @author RQ
-     * @date 2025/6/13 下午3:31
+     * 封装图片VO，单条数据脱敏
      */
     PictureTagCategory getPictureTagCategory();
 
     PictureVO getPictureVO(Picture picture, HttpServletRequest request);
 
     /**
-     * @description 封装图片VO，分页数据脱敏
-     * @author RQ
-     * @date 2025/6/13 下午5:37
+     * 封装图片VO，分页数据脱敏
      */
     Page<PictureVO> getPictureVOPage(Page<Picture> picturePage);
 
     /**
-     * @description 图片审核
+     * 图片审核
      * @return: void
-     * @author RQ
-     * @date: 2025/7/8 上午10:01
      */
     void doPictureReview(PictureReviewRequest pictureReviewRequest, User loginUser);
 
     /**
-     * @description 设置审核状态
-     * @author RQ
-     * @date 2025/7/9 下午2:01
+     * 设置审核状态
      */
     //设置审核状态
     void setPictureReviewStatus(Picture picture, User loginUser);
 
     /**
      * @return
-     * @description 批量抓取图片
-     * @author RQ
-     * @date 2025/7/17 上午9:13
+     * 批量抓取图片
      */
     int doPictureBatchUpload(PictureByBatchRequest pictureByBatchRequest, User loginUser);
 
     /**
-     * @description 分页查询图片cache
-     * @author RQ
-     * @date 2025/7/19 下午5:28
+     * 分页查询图片cache
      */
     Page<PictureVO> listPictureVOByPageWithCache(PictureQueryRequest pictureQueryRequest, HttpServletRequest request);
 
     /**
-     * @description 校验空间权限
-     * @author RQ
-     * @date 2025/8/18 下午1:30
+     * 校验空间权限
      */
     void checkSpaceAuth(Picture picture, User loginUser);
 
     /**
-     * @description 删除图片
-     * @author RQ
-     * @date 2025/8/18 下午4:55
+     * 删除图片
      */
     void deletePicture(Long pictureId, User loginUser);
 
     /**
-     * @description 根据 ID 查询图片，带穿透和击穿保护
+     * 根据 ID 查询图片，带穿透和击穿保护
      */
     Picture getPictureByIdWithCache(Long pictureId);
 
     /**
-     * @description 清理图片详情缓存
+     * 清理图片详情缓存
      */
     void invalidatePictureDetailCache(Long pictureId);
 
@@ -139,9 +117,7 @@ public interface PictureService extends IService<Picture> {
     void invalidatePictureListCache();
 
     /**
-     * @description 创建图片扩图任务
-     * @author RQ
-     * @date 2025/9/22 下午4:44
+     * 创建图片扩图任务
      */
     CreateOutPaintingTaskResponse createPictureOutPaintingTask(CreatePictureOutPaintingTaskRequest createPictureOutPaintingTaskRequest, User loginUser);
 }

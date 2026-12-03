@@ -5,9 +5,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * @author RQ
- * @description 查询请求
- * @date 2025/8/15 下午7:01
+ * 查询请求
  */
 @Data
 public class SpaceUserQueryRequest implements Serializable {

@@ -6,9 +6,7 @@ import java.io.Serializable;
 import java.util.Date;
 
 /**
- * @author RQ
- * @description 脱敏后的用户信息
- * @date 2025/5/31 下午5:15
+ * 脱敏后的用户信息
  */
 @Data
 public class UserVO implements Serializable {

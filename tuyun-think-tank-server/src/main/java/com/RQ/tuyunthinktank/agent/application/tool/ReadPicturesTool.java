@@ -6,7 +6,7 @@ import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
 import com.RQ.tuyunthinktank.agent.domain.tool.AgentToolReporter;
-import com.RQ.tuyunthinktank.api.vision.VisionAiApi;
+import com.RQ.tuyunthinktank.ai.vision.VisionAiClient;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
@@ -25,7 +25,7 @@ public class ReadPicturesTool implements AgentTool {
     @Resource private PicturePermissionService permissionService;
     @Resource private AgentToolSupport support;
     @Resource private AgentToolReporter reporter;
-    @Resource private VisionAiApi visionAiApi;
+    @Resource private VisionAiClient visionAiApi;
 
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("read_pictures").displayName("查看图片").category("检索")

@@ -77,7 +77,7 @@ class AgentReActEngineTest {
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();
     @Mock
-    private Executor agentExecutor;
+    private Executor toolExecutor;
 
     @InjectMocks
     private AgentReActEngine engine;
@@ -162,7 +162,7 @@ class AgentReActEngineTest {
         doAnswer(invocation -> {
             ((Runnable) invocation.getArgument(0)).run();
             return null;
-        }).when(agentExecutor).execute(any(Runnable.class));
+        }).when(toolExecutor).execute(any(Runnable.class));
 
         engine.run(context);
 
@@ -226,7 +226,7 @@ class AgentReActEngineTest {
         doAnswer(invocation -> {
             ((Runnable) invocation.getArgument(0)).run();
             return null;
-        }).when(agentExecutor).execute(any(Runnable.class));
+        }).when(toolExecutor).execute(any(Runnable.class));
 
         engine.run(context);
 
@@ -297,7 +297,7 @@ class AgentReActEngineTest {
         doAnswer(invocation -> {
             ((Runnable) invocation.getArgument(0)).run();
             return null;
-        }).when(agentExecutor).execute(any(Runnable.class));
+        }).when(toolExecutor).execute(any(Runnable.class));
 
         engine.run(context);
 
@@ -365,7 +365,7 @@ class AgentReActEngineTest {
         doAnswer(invocation -> {
             ((Runnable) invocation.getArgument(0)).run();
             return null;
-        }).when(agentExecutor).execute(any(Runnable.class));
+        }).when(toolExecutor).execute(any(Runnable.class));
 
         engine.run(context);
 

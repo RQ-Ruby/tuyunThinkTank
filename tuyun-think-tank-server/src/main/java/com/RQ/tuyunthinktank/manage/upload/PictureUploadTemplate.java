@@ -39,7 +39,6 @@ import java.util.regex.Pattern;
  * 4. 返回标准化结果
  *
  * @className: PictureUploadTemplate
- * @author/date: RQ/2025/07/16
  */
 @Slf4j
 public abstract class PictureUploadTemplate {

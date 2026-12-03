@@ -147,7 +147,7 @@ class PictureQueryUnderstandingServiceTest {
         final List<String> calls = new ArrayList<>();
 
         private RecordingService(TuyunProperties properties, PictureVectorProperties vectorProperties) {
-            super(properties, vectorProperties);
+            super(properties, vectorProperties, null);
         }
 
         @Override

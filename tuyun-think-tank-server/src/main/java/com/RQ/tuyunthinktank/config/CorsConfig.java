@@ -7,9 +7,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import javax.annotation.Resource;
 
 /**
- * @author RQ
- * @description 全局跨域配置
- * @date 2025/5/25 下午4:19
+ * 全局跨域配置
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
@@ -18,8 +16,6 @@ public class CorsConfig implements WebMvcConfigurer {
     private TuyunProperties tuyunProperties;
     /**
      * @return: void
-     * @author RQ
-     * @date: 2025/5/25 下午4:28
      */
     @Override
     public void addCorsMappings(CorsRegistry registry) {

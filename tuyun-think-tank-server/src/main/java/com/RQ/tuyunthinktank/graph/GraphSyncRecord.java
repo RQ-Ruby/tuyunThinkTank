@@ -7,8 +7,6 @@ import java.util.Date;
 /**
  * description: picture_index_sync 中 GRAPH 目标的同步记录
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphSyncRecord {

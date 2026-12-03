@@ -5,9 +5,7 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * @author RQ
- * @description 添加空间用户请求
- * @date 2025/8/15 下午8:01
+ * 添加空间用户请求
  */
 @Data
 public class SpaceUserAddRequest implements Serializable {

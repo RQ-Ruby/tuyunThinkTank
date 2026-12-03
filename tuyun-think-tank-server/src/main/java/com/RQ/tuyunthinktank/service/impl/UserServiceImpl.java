@@ -33,9 +33,7 @@ import java.util.stream.Collectors;
 import static com.RQ.tuyunthinktank.constant.UserConstant.USER_LOGIN_STATE;
 
 /**
- * @author RQ
- * @description 针对表【user(用户)】的数据库操作Service实现
- * @createDate 2025-05-31 10:58:26
+ * 针对表【user(用户)】的数据库操作Service实现
  */
 @Slf4j
 @Service
@@ -51,10 +49,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
      * @param userAccount   用户账号
      * @param userPassword  用户密码
      * @param checkPassword 校验密码
-     * @description 用户注册
+     * 用户注册
      * @return: long
-     * @author RQ
-     * @date: 2025/5/31 下午3:41
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -117,10 +113,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
 
     /**
      * @param userPassword 用户密码
-     * @description 密码加密
+     * 密码加密
      * @return: java.lang.String
-     * @author RQ
-     * @date: 2025/5/31 下午3:45
      */
     @Override
     public String getEncryptPassword(String userPassword) {
@@ -133,10 +127,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * @description 用户登录
+     * 用户登录
      * @return: com.RQ.tuyunthinktank.model.vo.LoginUserVO
-     * @author RQ
-     * @date: 2025/5/31 下午5:20
      */
     @Override
     public LoginUserVO userLogin(String userAccount, String userPassword, HttpServletRequest request) {
@@ -175,10 +167,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * @description 用户脱敏
+     * 用户脱敏
      * @return: com.RQ.tuyunthinktank.model.vo.LoginUserVO
-     * @author RQ
-     * @date: 2025/5/31 下午5:23
      */
     @Override
     public LoginUserVO getLoginUserVO(User user) {
@@ -191,10 +181,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * @description 将用户信息封装为 UserVO (脱敏)
+     * 将用户信息封装为 UserVO (脱敏)
      * @return: com.RQ.tuyunthinktank.model.vo.UserVO
-     * @author RQ
-     * @date: 2025/6/2 下午1:11
      */
     @Override
     public UserVO getUserVO(User user) {
@@ -207,10 +195,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * @description 将用户信息封装为 UserVO<List>列表 (脱敏)
+     * 将用户信息封装为 UserVO<List>列表 (脱敏)
      * @return: java.util.List<com.RQ.tuyunthinktank.model.vo.UserVO>
-     * @author RQ
-     * @date: 2025/6/2 下午1:11
      */
     @Override
     public List<UserVO> getUserVOList(List<User> user) {
@@ -227,10 +213,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
 
     /**
      * @param request
-     * @description 获取当前登录用户
+     * 获取当前登录用户
      * @return: com.RQ.tuyunthinktank.model.entity.User
-     * @author RQ
-     * @date: 2025/6/1 下午2:58
      */
     @Override
     public User getLoginUser(HttpServletRequest request) {
@@ -252,10 +236,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * @description 分页查询
+     * 分页查询
      * @return: com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.RQ.tuyunthinktank.model.entity.User>
-     * @author RQ
-     * @date: 2025/6/2 下午2:11
      */
     @Override
     public QueryWrapper<User> getQueryWrapper(UserQueryRequest userQueryRequest) {
@@ -280,9 +262,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * @description 用户注销
-     * @author RQ
-     * @date 2025/6/13 下午3:41
+     * 用户注销
      */
     @Override
     public boolean userLogout(HttpServletRequest request) {
@@ -297,9 +277,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * @description 是否为管理员
-     * @author RQ
-     * @date 2025/6/13 下午3:41
+     * 是否为管理员
      */
     @Override
     public boolean isAdmin(User user) {

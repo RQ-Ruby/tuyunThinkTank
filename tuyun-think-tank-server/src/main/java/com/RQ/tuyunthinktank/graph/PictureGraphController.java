@@ -29,8 +29,6 @@ import javax.servlet.http.HttpServletRequest;
 /**
  * description: 四期图片知识图谱查询与管理接口
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @RestController
 @RequestMapping("/graph")
@@ -52,8 +50,6 @@ public class PictureGraphController {
      * name: 主题相关推荐
      * description: 根据共同标签和分类返回当前账号可见的相关图片
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param pictureId 源图片 ID
      * @param limit 返回数量
      * @param request HTTP 请求
@@ -71,8 +67,6 @@ public class PictureGraphController {
      * name: 标签和分类探索
      * description: 按标签、分类、画幅和空间连续筛选可见图片，并返回关联标签计数
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param exploreRequest 探索条件
      * @param request HTTP 请求
      * @return {@link BaseResponse<GraphExploreVO>}
@@ -88,8 +82,6 @@ public class PictureGraphController {
      * name: 图属性检索
      * description: 为后续 Agent 工具提供按标签、分类、画幅和空间检索图片的接口
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param searchRequest 检索条件
      * @param request HTTP 请求
      * @return {@link BaseResponse<GraphSearchResultVO>}
@@ -105,8 +97,6 @@ public class PictureGraphController {
      * name: 查询图谱同步状态
      * description: 管理员按状态和空间筛选图片图谱同步情况
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param status 同步状态
      * @param spaceId 空间 ID
      * @param current 当前页
@@ -126,8 +116,6 @@ public class PictureGraphController {
      * name: 重试图谱同步
      * description: 管理员按图片 ID 重试，或批量重试失败任务
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param retryRequest 重试条件
      * @return {@link BaseResponse<GraphRetryResultVO>}
      */

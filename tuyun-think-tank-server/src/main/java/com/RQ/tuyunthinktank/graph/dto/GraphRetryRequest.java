@@ -8,8 +8,6 @@ import java.util.List;
 /**
  * description: 管理员重试图谱同步请求
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphRetryRequest implements Serializable {

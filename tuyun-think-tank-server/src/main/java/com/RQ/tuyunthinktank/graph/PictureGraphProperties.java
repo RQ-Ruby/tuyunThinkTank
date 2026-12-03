@@ -7,8 +7,6 @@ import org.springframework.stereotype.Component;
 /**
  * description: 四期 Neo4j 图谱访问配置
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 @Component

@@ -48,8 +48,6 @@ import java.util.stream.Collectors;
  * <p>Neo4j 是派生索引，MySQL 始终是图片内容、发布状态和权限的唯一真相源。
  * 所有图谱查询结果都必须回到 MySQL 做发布状态和权限过滤。</p>
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Slf4j
 @Service
@@ -188,8 +186,6 @@ public class PictureGraphService {
      * name: 同步单张图片图谱
      * description: 已发布图片执行幂等 upsert，草稿、退回、拒绝和删除只清理图节点
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param picture 图片信息
      */
     public void syncPicture(Picture picture) {
@@ -223,8 +219,6 @@ public class PictureGraphService {
      * name: 删除图片图节点
      * description: 从 Neo4j 中删除图片及其全部关系，重复执行结果不变
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param pictureId 图片 ID
      */
     public void removePicture(Long pictureId) {
@@ -251,8 +245,6 @@ public class PictureGraphService {
      * name: 查询主题相关图片
      * description: 按共同标签和分类推荐图片，并在返回前完成 MySQL 可见性过滤
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param pictureId 源图片 ID
      * @param limit 返回数量
      * @param loginUser 当前用户，游客可为空
@@ -312,8 +304,6 @@ public class PictureGraphService {
      * name: 标签和分类连续探索
      * description: 先取图数据库候选，再用 MySQL 批量过滤权限，最后仅对可见图片统计关联标签和分类
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param request 探索条件
      * @param loginUser 当前用户，游客可为空
      * @return {@link GraphExploreVO}
@@ -369,8 +359,6 @@ public class PictureGraphService {
      * name: 按图属性检索图片
      * description: 为后续 Agent 工具提供标签、分类、画幅和空间筛选能力，最终仍由 MySQL 过滤权限
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param request 检索条件
      * @param loginUser 当前用户，游客可为空
      * @return {@link GraphSearchResultVO}
@@ -421,8 +409,6 @@ public class PictureGraphService {
      * name: 查询图谱同步状态
      * description: 管理员按状态和空间筛选图片图谱同步情况
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param status 状态筛选
      * @param spaceId 空间筛选
      * @param current 当前页
@@ -437,8 +423,6 @@ public class PictureGraphService {
      * name: 查询图谱同步状态并支持关键词
      * description: 兼容管理页按图片名称或 ID 搜索，并继续使用 MySQL 权限之外的管理员视图
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param status 状态筛选
      * @param spaceId 空间筛选
      * @param searchText 图片名称或 ID 关键词
@@ -509,8 +493,6 @@ public class PictureGraphService {
      * name: 重试图谱同步
      * description: 按图片 ID 或失败任务批量重试，单张失败不会中断其他图片
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param request 重试请求
      * @return {@link GraphRetryResultVO}
      */
@@ -532,8 +514,6 @@ public class PictureGraphService {
      * name: 重试全部失败图谱任务
      * description: 供定时任务或后续管理入口复用的基础方法
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param limit 最大重试数量
      * @return {@link GraphRetryResultVO}
      */
@@ -558,8 +538,6 @@ public class PictureGraphService {
      * name: 补齐当前已发布图片的图谱
      * description: 管理页按固定上限重算已发布图片，单张失败不会中断其余图片
      *
-     * @author richdu
-     * @date 2026/11/27 17:10
      * @param limit 最大处理数量
      * @return {@link GraphRetryResultVO}
      */

@@ -5,8 +5,6 @@ import lombok.Getter;
 /**
  * description: 图片内容安全检测状态
  *
- * @author richdu
- * @date 2026/11/27 16:10
  */
 @Getter
 public enum PictureDetectionStatusEnum {

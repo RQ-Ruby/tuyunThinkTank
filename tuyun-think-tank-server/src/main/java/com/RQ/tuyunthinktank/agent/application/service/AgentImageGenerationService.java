@@ -1,14 +1,10 @@
 package com.RQ.tuyunthinktank.agent.application.service;
 
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.ContentType;
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.json.JSONArray;
-import cn.hutool.json.JSONObject;
-import cn.hutool.json.JSONUtil;
 import com.RQ.tuyunthinktank.agent.infrastructure.storage.AgentLocalMultipartFile;
+import com.RQ.tuyunthinktank.ai.http.AiHttpException;
+import com.RQ.tuyunthinktank.ai.image.ImageGenerationClient;
+import com.RQ.tuyunthinktank.ai.image.ImageGenerationRequest;
 import com.RQ.tuyunthinktank.common.LocalGalleryAssetResolver;
 import com.RQ.tuyunthinktank.config.CosClientConfig;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
@@ -20,20 +16,15 @@ import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -46,12 +37,26 @@ public class AgentImageGenerationService {
 
     private static final DateTimeFormatter NAME_TIME = DateTimeFormatter.ofPattern("MMdd-HHmm");
 
-    @Resource private TuyunProperties properties;
-    @Resource private PictureService pictureService;
-    @Resource private PicturePermissionService picturePermissionService;
-    @Resource private LocalGalleryAssetResolver localGalleryAssetResolver;
-    @Resource private CosClientConfig cosClientConfig;
-    @Resource private ObjectMapper objectMapper;
+    private final TuyunProperties properties;
+    private final PictureService pictureService;
+    private final PicturePermissionService picturePermissionService;
+    private final LocalGalleryAssetResolver localGalleryAssetResolver;
+    private final CosClientConfig cosClientConfig;
+    private final ImageGenerationClient imageGenerationClient;
+
+    public AgentImageGenerationService(TuyunProperties properties,
+                                       PictureService pictureService,
+                                       PicturePermissionService picturePermissionService,
+                                       LocalGalleryAssetResolver localGalleryAssetResolver,
+                                       CosClientConfig cosClientConfig,
+                                       ImageGenerationClient imageGenerationClient) {
+        this.properties = properties;
+        this.pictureService = pictureService;
+        this.picturePermissionService = picturePermissionService;
+        this.localGalleryAssetResolver = localGalleryAssetResolver;
+        this.cosClientConfig = cosClientConfig;
+        this.imageGenerationClient = imageGenerationClient;
+    }
 
     public PictureVO generate(User user, String prompt, String mode, Long referencePictureId, Long spaceId) throws Exception {
         if (StrUtil.isBlank(prompt)) {
@@ -62,44 +67,10 @@ public class AgentImageGenerationService {
         String model = modelFor(config, normalizedMode);
         String referenceImage = resolveReference(referencePictureId, user);
 
-        java.util.List<Map<String, Object>> content = new java.util.ArrayList<>();
-        if (StrUtil.isNotBlank(referenceImage)) {
-            Map<String, Object> image = new LinkedHashMap<>();
-            image.put("image", referenceImage);
-            content.add(image);
-        }
-        Map<String, Object> text = new LinkedHashMap<>();
-        text.put("text", prompt.trim());
-        content.add(text);
-        Map<String, Object> userMessage = new LinkedHashMap<>();
-        userMessage.put("role", "user");
-        userMessage.put("content", content);
-        Map<String, Object> input = new LinkedHashMap<>();
-        input.put("messages", java.util.List.of(userMessage));
-        Map<String, Object> parameters = new LinkedHashMap<>();
-        parameters.put("prompt_extend", true);
-        parameters.put("watermark", false);
-        if (StrUtil.isNotBlank(config.getDefaultSize())) {
-            parameters.put("size", config.getDefaultSize().replace("x", "*"));
-        }
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", model);
-        body.put("input", input);
-        body.put("parameters", parameters);
-
-        String endpoint = generationEndpoint(config.getBaseUrl());
-        int timeout = config.getTimeoutMs() <= 0 ? 120000 : config.getTimeoutMs();
-        try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + config.getApiKey())
-                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
-                .body(objectMapper.writeValueAsString(body))
-                .timeout(timeout)
-                .execute()) {
-            if (!response.isOk()) {
-                log.warn("图像生成服务返回 HTTP {}，mode={}", response.getStatus(), normalizedMode);
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "图片生成服务暂时不可用（HTTP " + response.getStatus() + "）");
-            }
-            byte[] imageBytes = readGeneratedImage(response.body());
+        try {
+            ImageGenerationRequest request = new ImageGenerationRequest(config.getBaseUrl(), config.getApiKey(),
+                    model, prompt.trim(), referenceImage, config.getDefaultSize(), config.getTimeoutMs());
+            byte[] imageBytes = imageGenerationClient.generate(request);
             Path file = saveGenerated(imageBytes);
             PictureUploadRequest upload = new PictureUploadRequest();
             upload.setSpaceId(spaceId);
@@ -109,6 +80,14 @@ public class AgentImageGenerationService {
             return pictureService.uploadPicture(multipart, upload, user);
         } catch (BusinessException e) {
             throw e;
+        } catch (AiHttpException e) {
+            if (e.getStatusCode() > 0) {
+                log.warn("图像生成服务返回 HTTP {}，mode={}", e.getStatusCode(), normalizedMode);
+                throw new BusinessException(ErrorCode.OPERATION_ERROR,
+                        "图片生成服务暂时不可用（HTTP " + e.getStatusCode() + "）");
+            }
+            log.warn("图像生成请求失败，mode={}，error={}", normalizedMode, e.getMessage());
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "图片生成失败，请稍后重试");
         } catch (Exception e) {
             log.warn("图像生成请求失败，mode={}，error={}", normalizedMode, e.getMessage());
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "图片生成失败，请稍后重试");
@@ -144,11 +123,9 @@ public class AgentImageGenerationService {
 
     private TuyunProperties.ImageGeneration requireConfig() {
         TuyunProperties.Ai ai = properties == null ? null : properties.getAi();
-        TuyunProperties.ImageGeneration config = ai == null ? null : ai.getImageGeneration();
+        TuyunProperties.ImageGeneration source = ai == null ? null : ai.getImageGeneration();
+        TuyunProperties.ImageGeneration config = copyImageGeneration(source);
         TuyunProperties.VisionFallback fallback = ai == null ? null : ai.getVisionFallback();
-        if (config == null) {
-            config = new TuyunProperties.ImageGeneration();
-        }
         if (StrUtil.isBlank(config.getApiKey()) && fallback != null) {
             config.setApiKey(fallback.getApiKey());
         }
@@ -161,10 +138,22 @@ public class AgentImageGenerationService {
         return config;
     }
 
-    private String generationEndpoint(String baseUrl) {
-        String base = StrUtil.blankToDefault(baseUrl, "https://dashscope.aliyuncs.com/api/v1").trim();
-        return StrUtil.removeSuffix(base, "/") + "/services/aigc/multimodal-generation/generation";
+    private TuyunProperties.ImageGeneration copyImageGeneration(TuyunProperties.ImageGeneration source) {
+        TuyunProperties.ImageGeneration copy = new TuyunProperties.ImageGeneration();
+        if (source == null) {
+            return copy;
+        }
+        copy.setBaseUrl(source.getBaseUrl());
+        copy.setApiKey(source.getApiKey());
+        copy.setStandardModel(source.getStandardModel());
+        copy.setQualityModel(source.getQualityModel());
+        copy.setDraftModel(source.getDraftModel());
+        copy.setReferenceModel(source.getReferenceModel());
+        copy.setDefaultSize(source.getDefaultSize());
+        copy.setTimeoutMs(source.getTimeoutMs());
+        return copy;
     }
+
 
     private String resolveReference(Long referencePictureId, User user) throws Exception {
         if (referencePictureId == null) {
@@ -197,40 +186,6 @@ public class AgentImageGenerationService {
         throw new BusinessException(ErrorCode.OPERATION_ERROR, "参考图片无法转换为生成服务可读取地址");
     }
 
-    private byte[] readGeneratedImage(String responseBody) throws Exception {
-        JSONObject root = JSONUtil.parseObj(responseBody);
-        JSONArray data = root.getJSONArray("data");
-        String imageUrl = null;
-        String base64 = null;
-        if (data != null && !data.isEmpty()) {
-            JSONObject item = data.getJSONObject(0);
-            imageUrl = item == null ? null : item.getStr("url");
-            base64 = item == null ? null : item.getStr("b64_json");
-        }
-        JSONObject output = root.getJSONObject("output");
-        JSONArray choices = output == null ? null : output.getJSONArray("choices");
-        if (StrUtil.isBlank(imageUrl) && StrUtil.isBlank(base64) && choices != null && !choices.isEmpty()) {
-            JSONObject message = choices.getJSONObject(0).getJSONObject("message");
-            JSONArray content = message == null ? null : message.getJSONArray("content");
-            if (content != null && !content.isEmpty()) {
-                JSONObject item = content.getJSONObject(0);
-                imageUrl = item == null ? null : item.getStr("image");
-            }
-        }
-        if (StrUtil.isNotBlank(base64)) {
-            return Base64.getDecoder().decode(base64);
-        }
-        if (StrUtil.isBlank(imageUrl)) {
-            throw new BusinessException(ErrorCode.OPERATION_ERROR, "图片生成服务没有返回有效图片地址");
-        }
-        String url = imageUrl;
-        try (HttpResponse imageResponse = HttpRequest.get(url).timeout(120000).execute()) {
-            if (!imageResponse.isOk()) {
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "生成图片下载失败（HTTP " + imageResponse.getStatus() + "）");
-            }
-            return imageResponse.bodyBytes();
-        }
-    }
 
     private Path saveGenerated(byte[] bytes) throws Exception {
         Path root = Paths.get(properties.getAgent().getAttachmentDir(), "generated").toAbsolutePath().normalize();

@@ -5,8 +5,6 @@ import lombok.Getter;
 /**
  * description: 图片入库提交记录状态
  *
- * @author richdu
- * @date 2026/11/27 15:30
  */
 @Getter
 public enum PictureSubmissionStatusEnum {

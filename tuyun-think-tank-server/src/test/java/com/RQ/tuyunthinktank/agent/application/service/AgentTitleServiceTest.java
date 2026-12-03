@@ -29,7 +29,7 @@ class AgentTitleServiceTest {
     @Mock
     private AgentChatService chatService;
     @Mock
-    private Executor agentExecutor;
+    private Executor titleExecutor;
     @InjectMocks
     private AgentTitleService titleService;
 
@@ -90,6 +90,6 @@ class AgentTitleServiceTest {
         doAnswer(invocation -> {
             ((Runnable) invocation.getArgument(0)).run();
             return null;
-        }).when(agentExecutor).execute(org.mockito.ArgumentMatchers.any(Runnable.class));
+        }).when(titleExecutor).execute(org.mockito.ArgumentMatchers.any(Runnable.class));
     }
 }

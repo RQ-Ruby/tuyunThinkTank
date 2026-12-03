@@ -24,8 +24,6 @@ import java.util.stream.Collectors;
 /**
  * description: 集中处理图片查看、编辑和空间访问权限
  *
- * @author richdu
- * @date 2026/11/27 15:20
  */
 @Service
 public class PicturePermissionService {

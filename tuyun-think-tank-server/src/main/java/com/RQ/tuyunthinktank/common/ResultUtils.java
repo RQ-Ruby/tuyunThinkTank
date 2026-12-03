@@ -3,9 +3,7 @@ package com.RQ.tuyunthinktank.common;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 
 /**
- * @author RQ
- * @description 响应结果工具类
- * @date 2025/5/25 下午4:18
+ * 响应结果工具类
  */
 public class ResultUtils {
 

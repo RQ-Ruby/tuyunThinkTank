@@ -28,12 +28,10 @@ import java.util.Date;
 import java.util.Set;
 
 /**
- * @author RQ
- * @description 通用的图片校验和图片解析类
+ * 通用的图片校验和图片解析类
  * 用于存放通用的图片校验和图片解析操作，如校验图片格式、解析图片信息等
  * 注意：本类只提供通用的图片校验和图片解析操作，不提供图片上传操作
  * 图片上传操作请使用SaveManage类
- * @date 2025/5/25 下午4:26
  */
 @Component
 @Slf4j
@@ -56,9 +54,7 @@ public class FileManage {
      * @param multipartFile  上传的文件
      * @param filePathPrefix 上传的文件路径
      * @return UploadPictureResult
-     * @description 上传文件
-     * @author RQ
-     * @date 2025/6/11 下午10:43
+     * 上传文件
      */
 
     public UploadPictureResult uploadFile(MultipartFile multipartFile, String filePathPrefix) {
@@ -115,9 +111,7 @@ public class FileManage {
     /**
      * @param file
      * @return void
-     * @description 校验文件
-     * @author RQ
-     * @date 2025/6/11 下午10:04
+     * 校验文件
      */
     private void validateFile(MultipartFile file) {
         //校验文件是否为空
@@ -143,9 +137,7 @@ public class FileManage {
     }
 
     /**
-     * @description 删除临时文件
-     * @author RQ
-     * @date 2025/6/12 下午12:30
+     * 删除临时文件
      */
     public static void deleteTemporaryFile(File temporaryFile) {
         if (temporaryFile != null) {
@@ -158,9 +150,7 @@ public class FileManage {
     }
 
     /**
-     * @description 清理图片文件
-     * @author RQ
-     * @date 2025/8/18 下午5:00
+     * 清理图片文件
      */
     public void clearPictureFile(Picture picture) {
         if (picture == null || StrUtil.isBlank(picture.getUrl())) {

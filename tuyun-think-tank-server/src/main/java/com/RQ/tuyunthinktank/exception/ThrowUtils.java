@@ -1,9 +1,7 @@
 package com.RQ.tuyunthinktank.exception;
 
 /**
- * @author RQ
- * @description 抛异常工具类
- * @date 2025/5/25 下午4:27
+ * 抛异常工具类
  */
 public class ThrowUtils {
 

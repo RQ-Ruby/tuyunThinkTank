@@ -3,9 +3,7 @@ package com.RQ.tuyunthinktank.common;
 import lombok.Data;
 
 /**
- * @author RQ
- * @description 通用的分页请求类
- * @date 2025/5/25 下午4:16
+ * 通用的分页请求类
  */
 @Data
 public class PageRequest {

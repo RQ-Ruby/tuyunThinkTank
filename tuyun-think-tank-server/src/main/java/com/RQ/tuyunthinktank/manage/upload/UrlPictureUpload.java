@@ -20,9 +20,7 @@ import java.net.URL;
 import java.util.Locale;
 
 /**
- * @author RQ
- * @description 图片上传服务（URL模式）
- * @date 2025/7/16 下午7:32
+ * 图片上传服务（URL模式）
  */
 @Service
 public class UrlPictureUpload extends PictureUploadTemplate {

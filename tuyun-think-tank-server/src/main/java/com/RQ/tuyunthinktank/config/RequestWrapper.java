@@ -10,7 +10,6 @@ import java.io.*;
 /**
  * 包装请求，使 InputStream 可以重复读取（解决一次读取后，后续无法读取的问题）
  *
- * @author pine
  */
 
 

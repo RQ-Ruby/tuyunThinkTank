@@ -23,10 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * @author RQ
- * @description 腾讯云对象存储管理类（提供通用的对象存储操作）
+ * 腾讯云对象存储管理类（提供通用的对象存储操作）
  * 用于存放通用的对象存储操作，如上传、下载、删除等
- * @date 2025/5/25 下午4:26
  */
 @Slf4j
 @Component
@@ -46,9 +44,7 @@ public class SaveManage {
      * @param key  存储在腾讯云cos的key
      * @param file 要上传的文件
      * @return com.qcloud.cos.model.PutObjectResult
-     * @description 上传文件
-     * @author RQ
-     * @date 2025/6/8 下午4:07
+     * 上传文件
      */
     /*上传对象 源于:https://cloud.tencent.com/document/product/436/65935*/
     public PutObjectResult putObject(String key, File file) {
@@ -71,9 +67,7 @@ public class SaveManage {
      * @param key  存储在腾讯云cos的key
      * @param file 待上传的本地文件对象
      * @return com.qcloud.cos.model.PutObjectResult
-     * @description 上传图片
-     * @author RQ
-     * @date 2025/6/8 下午4:07
+     * 上传图片
      */
     public PutObjectResult putPicture(String key, File file) {
         // 1. 创建上传请求对象

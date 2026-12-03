@@ -3,9 +3,7 @@ package com.RQ.tuyunthinktank.exception;
 import lombok.Getter;
 
 /**
- * @author RQ
- * @description 错误码
- * @date 2025/5/25 下午4:26
+ * 错误码
  */
 @Getter
 public enum ErrorCode {

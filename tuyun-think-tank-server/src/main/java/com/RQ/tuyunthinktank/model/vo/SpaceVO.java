@@ -13,7 +13,6 @@ import java.util.List;
  * 空间视图对象
  * 用于展示空间信息（给前端）
  *
- * @author RQ
  */
 @Data
 public class SpaceVO implements Serializable {

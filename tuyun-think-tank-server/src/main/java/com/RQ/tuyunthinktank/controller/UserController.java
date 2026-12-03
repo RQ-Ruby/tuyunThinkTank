@@ -22,10 +22,8 @@ import javax.servlet.http.HttpServletRequest;
 import java.util.List;
 
 /**
- * @description 用户接口
+ * 用户接口
  * @className UserController
- * @author RQ
- * @date 2025/5/25 下午4:25
  */
 @RestController
 @RequestMapping("/user")
@@ -33,10 +31,8 @@ public class UserController {
     @Resource
     UserService userService;
 /**
- * @description  用户注册
+ * 用户注册
  * @return: com.RQ.tuyunthinktank.common.BaseResponse<java.lang.Long>
- * @author RQ
- * @date: 2025/5/31 下午4:09
  */
     @PostMapping("/register")
     public BaseResponse<Long> userRegister(@RequestBody UserRegisterRequest userRegisterRequest) {
@@ -52,10 +48,8 @@ public class UserController {
     }
 
    /**
-    * @description  用户登录
+    * 用户登录
     * @return: com.RQ.tuyunthinktank.common.BaseResponse<java.lang.Long>
-    * @author RQ
-    * @date: 2025/5/31 下午5:26
     */
     @PostMapping("/login")
     public BaseResponse<LoginUserVO> userLogin(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest request) {
@@ -69,9 +63,7 @@ public class UserController {
     }
 
    /**
-    * @description  获取当前登录用户
-    * @author RQ
-    * @date 2025/6/1 下午3:13
+    * 获取当前登录用户
     */
     @GetMapping("/get/login")
     public BaseResponse<LoginUserVO> getLoginUser(HttpServletRequest request) {
@@ -83,9 +75,7 @@ public class UserController {
     }
 
    /**
-    * @description  用户注销
-    * @author RQ
-    * @date 2025/6/1 下午3:33
+    * 用户注销
     */
     @PostMapping("/logout")
     public BaseResponse<Boolean> userLogout(HttpServletRequest request) {

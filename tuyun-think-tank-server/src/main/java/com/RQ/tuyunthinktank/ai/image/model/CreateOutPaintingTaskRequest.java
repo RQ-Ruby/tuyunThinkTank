@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.api.aliyunai.model;
+package com.RQ.tuyunthinktank.ai.image.model;
 
 import cn.hutool.core.annotation.Alias;
 import com.fasterxml.jackson.annotation.JsonProperty;

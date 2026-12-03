@@ -8,8 +8,6 @@ import java.util.Date;
 /**
  * description: 图片提交版本视图
  *
- * @author richdu
- * @date 2026/11/27 15:30
  */
 @Data
 public class PictureSubmissionVO implements Serializable {

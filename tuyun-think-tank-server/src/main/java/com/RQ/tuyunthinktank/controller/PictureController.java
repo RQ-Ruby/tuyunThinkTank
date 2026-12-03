@@ -5,11 +5,11 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.RQ.tuyunthinktank.annotation.AuthCheck;
 import com.RQ.tuyunthinktank.annotation.RateLimiter;
-import com.RQ.tuyunthinktank.api.aliyunai.AliYunAiApi;
-import com.RQ.tuyunthinktank.api.aliyunai.model.CreateOutPaintingTaskResponse;
-import com.RQ.tuyunthinktank.api.aliyunai.model.GetOutPaintingTaskResponse;
-import com.RQ.tuyunthinktank.api.vision.VisionAiApi;
-import com.RQ.tuyunthinktank.api.vision.model.PictureRecognitionResult;
+import com.RQ.tuyunthinktank.ai.image.DashScopeOutPaintingClient;
+import com.RQ.tuyunthinktank.ai.image.model.CreateOutPaintingTaskResponse;
+import com.RQ.tuyunthinktank.ai.image.model.GetOutPaintingTaskResponse;
+import com.RQ.tuyunthinktank.ai.vision.VisionAiClient;
+import com.RQ.tuyunthinktank.ai.vision.model.PictureRecognitionResult;
 import com.RQ.tuyunthinktank.common.BaseResponse;
 import com.RQ.tuyunthinktank.common.DeleteRequest;
 import com.RQ.tuyunthinktank.common.ResultUtils;
@@ -54,9 +54,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
- * @author RQ
- * @description 图片管理
- * @date 2025/6/12 下午2:53
+ * 图片管理
  */
 @RestController
 @Slf4j
@@ -71,9 +69,9 @@ public class PictureController {
     @Resource
     private SpaceService spaceService;
     @Resource
-    private AliYunAiApi aliYunAiApi;
+    private DashScopeOutPaintingClient aliYunAiApi;
     @Resource
-    private VisionAiApi visionAiApi;
+    private VisionAiClient visionAiApi;
     @Resource
     private SpaceUserAuthManager spaceUserAuthManager;
     @Resource
@@ -89,9 +87,7 @@ public class PictureController {
 
 
     /**
-     * @description 图片上传（URL）
-     * @author RQ
-     * @date 2025/7/11 下午7:38
+     * 图片上传（URL）
      */
     @PostMapping("/upload/url")
     @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_UPLOAD)
@@ -108,9 +104,7 @@ public class PictureController {
     }
 
     /**
-     * @description 图片上传
-     * @author RQ
-     * @date 2025/6/12 下午2:53
+     * 图片上传
      */
     @PostMapping("/upload")
     @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_UPLOAD)
@@ -124,9 +118,7 @@ public class PictureController {
     }
 
     /**
-     * @description 图片删除
-     * @author RQ
-     * @date 2025/6/13 下午4:38
+     * 图片删除
      */
     @PostMapping("/delete")
     @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_DELETE)
@@ -152,9 +144,7 @@ public class PictureController {
     }
 
     /**
-     * @description 更新图片（仅管理员可用）
-     * @author RQ
-     * @date 2025/6/13 下午5:00
+     * 更新图片（仅管理员可用）
      */
     @PostMapping("/update")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -191,9 +181,7 @@ public class PictureController {
     }
 
     /**
-     * @description 根据 id 获取图片（仅管理员可用）
-     * @author RQ
-     * @date 2025/6/13 下午5:08
+     * 根据 id 获取图片（仅管理员可用）
      */
     @GetMapping("/get")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -207,9 +195,7 @@ public class PictureController {
     }
 
     /**
-     * @description 根据 id 获取图片（封装类）
-     * @author RQ
-     * @date 2025/6/13 下午5:09
+     * 根据 id 获取图片（封装类）
      */
     @GetMapping("/get/vo")
     public BaseResponse<PictureVO> getPictureVOById(long id, HttpServletRequest request) {
@@ -227,9 +213,7 @@ public class PictureController {
     }
 
     /**
-     * @description 分页获取图片列表（仅管理员可用）
-     * @author RQ
-     * @date 2025/6/13 下午5:18
+     * 分页获取图片列表（仅管理员可用）
      */
     @PostMapping("/list/page")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -244,9 +228,7 @@ public class PictureController {
     }
 
     /**
-     * @description 分页获取图片列表（封装类）
-     * @author RQ
-     * @date 2025/6/13 下午6:16
+     * 分页获取图片列表（封装类）
      */
     @PostMapping("/list/page/vo")
     public BaseResponse<Page<PictureVO>> listPictureVOByPage(@RequestBody PictureQueryRequest pictureQueryRequest, HttpServletRequest request) { // 移除 request 参数
@@ -305,9 +287,7 @@ public class PictureController {
     }
 
     /**
-     * @description 编辑图片(创建者或管理员)
-     * @author RQ
-     * @date 2025/6/13 下午6:58
+     * 编辑图片(创建者或管理员)
      */
     @PostMapping("/edit")
     @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_EDIT)
@@ -326,9 +306,7 @@ public class PictureController {
 
 
     /**
-     * @description 分页获取图片列表cache（封装类）
-     * @author RQ
-     * @date 2025/7/19 下午5:12
+     * 分页获取图片列表cache（封装类）
      */
 
     @Deprecated
@@ -342,9 +320,7 @@ public class PictureController {
 
 
     /**
-     * @description 图片审核
-     * @author RQ
-     * @date 2025/7/8 上午10:15
+     * 图片审核
      */
     @PostMapping("/review")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -390,9 +366,7 @@ public class PictureController {
 
 
     /**
-     * @description 抓取图片
-     * @author RQ
-     * @date 2025/7/17 上午9:43
+     * 抓取图片
      */
     @PostMapping("/upload/batch")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
@@ -437,9 +411,7 @@ public class PictureController {
         return ResultUtils.success(vo);
     }
    /**
-    * @description 创建 AI 扩图任务
-    * @author RQ
-    * @date 2025/9/24 下午1:48
+    * 创建 AI 扩图任务
     */
    @PostMapping("/out_painting/create_task")
    @SaSpaceCheckPermission(value = SpaceUserPermissionConstant.PICTURE_EDIT)
@@ -466,9 +438,7 @@ public class PictureController {
    }
 
     /**
-     * @description 查询 AI 扩图任务
-     * @author RQ
-     * @date 2025/9/24 下午1:48
+     * 查询 AI 扩图任务
      */
     @GetMapping("/out_painting/get_task")
     public BaseResponse<GetOutPaintingTaskResponse> getPictureOutPaintingTask(String taskId) {

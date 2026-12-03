@@ -7,8 +7,6 @@ import java.util.Map;
 /**
  * description: 一条参数化 Cypher 语句
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 public class CypherStatement {
 

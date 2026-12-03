@@ -42,9 +42,7 @@ import java.util.stream.Collectors;
 
 
 /**
- * @author RQ
- * @description 针对表【space(空间)】的数据库操作Service实现
- * @createDate 2025-08-04 18:17:26
+ * 针对表【space(空间)】的数据库操作Service实现
  */
 @Slf4j
 @Service
@@ -65,9 +63,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     private PictureService pictureService;
 
     /**
-     * @description 添加空间
-     * @author RQ
-     * @date 2025/8/15 下午7:58
+     * 添加空间
      */
     @Override
     public long addSpace(SpaceAddRequest spaceAddRequest, User loginUser) {
@@ -202,9 +198,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     }
 
     /**
-     * @description 校验空间
-     * @author RQ
-     * @date 2025/8/4 下午7:43
+     * 校验空间
      */
     @Override
     public void validSpace(Space space, boolean add) {
@@ -235,9 +229,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     }
 
     /**
-     * @description 获取空间VO, 单条数据的封装类
-     * @author RQ
-     * @date 2025/8/4 下午7:55
+     * 获取空间VO, 单条数据的封装类
      */
     @Override
     public SpaceVO getSpaceVO(Space space, HttpServletRequest request) {
@@ -255,9 +247,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     }
 
     /**
-     * @description 分页对象转为VO
-     * @author RQ
-     * @date 2025/8/4 下午8:11
+     * 分页对象转为VO
      */
     @Override
     public Page<SpaceVO> getSpaceVOPage(Page<Space> spacePage, HttpServletRequest request) {
@@ -286,9 +276,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     }
 
     /**
-     * @description 获取查询条件
-     * @author RQ
-     * @date 2025/8/4 下午8:18
+     * 获取查询条件
      */
     @Override
     public QueryWrapper<Space> getQueryWrapper(SpaceQueryRequest spaceQueryRequest) {
@@ -321,9 +309,7 @@ public class SpaceServiceImpl extends ServiceImpl<SpaceMapper, Space>
     }
 
     /**
-     * @description 填充空间信息
-     * @author RQ
-     * @date 2025/8/4 下午8:32
+     * 填充空间信息
      */
     @Override
     public void fillSpaceBySpace(Space space) {

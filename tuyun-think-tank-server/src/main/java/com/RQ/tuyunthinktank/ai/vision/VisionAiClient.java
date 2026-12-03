@@ -1,16 +1,14 @@
-package com.RQ.tuyunthinktank.api.vision;
+package com.RQ.tuyunthinktank.ai.vision;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.ContentType;
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
-import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
-import com.RQ.tuyunthinktank.api.vision.model.PictureRecognitionResult;
-import com.RQ.tuyunthinktank.api.vision.model.PictureSafetyResult;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionClient;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionException;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionResponse;
+import com.RQ.tuyunthinktank.ai.vision.model.PictureRecognitionResult;
+import com.RQ.tuyunthinktank.ai.vision.model.PictureSafetyResult;
 import com.RQ.tuyunthinktank.config.CosClientConfig;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
@@ -19,7 +17,6 @@ import com.RQ.tuyunthinktank.model.enums.PictureRiskLevelEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,18 +31,21 @@ import java.util.Map;
 /**
  * description: 使用多模态对话模型完成图片识别和内容安全检测
  *
- * @author richdu
- * @date 2026/11/27 16:20
  */
 @Slf4j
 @Component
-public class VisionAiApi {
+public class VisionAiClient {
 
-    @Resource
-    private TuyunProperties tuyunProperties;
+    private final TuyunProperties tuyunProperties;
+    private final CosClientConfig cosClientConfig;
+    private final ChatCompletionClient chatClient;
 
-    @Resource
-    private CosClientConfig cosClientConfig;
+    public VisionAiClient(TuyunProperties tuyunProperties, CosClientConfig cosClientConfig,
+                          ChatCompletionClient chatClient) {
+        this.tuyunProperties = tuyunProperties;
+        this.cosClientConfig = cosClientConfig;
+        this.chatClient = chatClient;
+    }
 
     /**
      * 一次调用同时识别图片简介、标签和建议分类
@@ -165,21 +165,22 @@ public class VisionAiApi {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model); body.put("messages", List.of(message));
         body.put("max_tokens", 1200); body.put("temperature", 0.1D);
-        String endpoint = StrUtil.removeSuffix(baseUrl, "/") + "/chat/completions";
-        try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + apiKey)
-                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
-                .body(JSONUtil.toJsonStr(body)).timeout(60000).execute()) {
-            if (!response.isOk()) throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片比较失败");
-            JSONObject root = JSONUtil.parseObj(response.body());
-            JSONArray choices = root.getJSONArray("choices");
-            if (CollUtil.isEmpty(choices)) throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回比较结果");
-            JSONObject messageObject = choices.getJSONObject(0).getJSONObject("message");
-            String answer = messageObject == null ? null : messageObject.getStr("content");
-            if (StrUtil.isBlank(answer)) throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回有效比较结果");
+        try {
+            ChatCompletionResponse response = chatClient.complete(
+                    baseUrl, apiKey, JSONUtil.toJsonStr(body), 60000);
+            String answer = response.content();
+            if (StrUtil.isBlank(answer)) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回有效比较结果");
+            }
             return answer;
         } catch (BusinessException e) {
             throw e;
+        } catch (ChatCompletionException e) {
+            if (e.getReason() == ChatCompletionException.Reason.NO_CHOICES) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回比较结果");
+            }
+            log.error("视觉比较请求异常，model={}", model, e);
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片比较失败");
         } catch (Exception e) {
             log.error("视觉比较请求异常，model={}", model, e);
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片比较失败");
@@ -208,30 +209,21 @@ public class VisionAiApi {
         body.put("max_tokens", maxTokens);
         body.put("temperature", 0.1D);
 
-        String endpoint = StrUtil.removeSuffix(baseUrl, "/") + "/chat/completions";
-        try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + apiKey)
-                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
-                .body(JSONUtil.toJsonStr(body))
-                .timeout(60000)
-                .execute()) {
-            if (!response.isOk()) {
-                log.error("视觉模型调用失败，model={}, status={}", model, response.getStatus());
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片分析失败");
-            }
-            JSONObject root = JSONUtil.parseObj(response.body());
-            JSONArray choices = root.getJSONArray("choices");
-            if (CollUtil.isEmpty(choices)) {
-                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回分析结果");
-            }
-            JSONObject messageObject = choices.getJSONObject(0).getJSONObject("message");
-            String content = messageObject == null ? null : messageObject.getStr("content");
-            if (StrUtil.isBlank(content)) {
+        try {
+            ChatCompletionResponse response = chatClient.complete(
+                    baseUrl, apiKey, JSONUtil.toJsonStr(body), 60000);
+            if (StrUtil.isBlank(response.content())) {
                 throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回有效内容");
             }
-            return content;
+            return response.content();
         } catch (BusinessException e) {
             throw e;
+        } catch (ChatCompletionException e) {
+            if (e.getReason() == ChatCompletionException.Reason.NO_CHOICES) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 未返回分析结果");
+            }
+            log.error("视觉模型请求异常，model={}", model, e);
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片分析失败");
         } catch (Exception e) {
             log.error("视觉模型请求异常，model={}", model, e);
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 图片分析失败");

@@ -8,8 +8,6 @@ import java.util.List;
 /**
  * description: 图属性检索结果
  *
- * @author richdu
- * @date 2026/11/27 17:10
  */
 @Data
 public class GraphSearchResultVO implements Serializable {

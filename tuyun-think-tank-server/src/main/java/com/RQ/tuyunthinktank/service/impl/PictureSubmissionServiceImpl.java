@@ -2,8 +2,8 @@ package com.RQ.tuyunthinktank.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import com.RQ.tuyunthinktank.api.vision.VisionAiApi;
-import com.RQ.tuyunthinktank.api.vision.model.PictureSafetyResult;
+import com.RQ.tuyunthinktank.ai.vision.VisionAiClient;
+import com.RQ.tuyunthinktank.ai.vision.model.PictureSafetyResult;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import com.RQ.tuyunthinktank.mapper.PictureMapper;
@@ -46,8 +46,6 @@ import java.util.stream.Collectors;
 /**
  * description: 图片提交版本与审核流转服务实现
  *
- * @author richdu
- * @date 2026/11/27 15:34
  */
 @Slf4j
 @Service
@@ -64,7 +62,7 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
     private UserService userService;
 
     @Resource
-    private VisionAiApi visionAiApi;
+    private VisionAiClient visionAiApi;
 
     @Resource
     private PictureIndexSyncService pictureIndexSyncService;
@@ -79,8 +77,6 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
      * name: 创建图片提交记录
      * description: 锁定图片行后分配递增轮次，并把旧待审记录标记为已替代
      *
-     * @author richdu
-     * @date 2026/11/27 15:34
      * @param picture 图片信息
      * @param requestId 提交幂等键
      * @param submitter 提交人
@@ -197,8 +193,6 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
      * name: 审核提交版本
      * description: 只允许审核仍待处理且修订号与当前图片一致的提交记录
      *
-     * @author richdu
-     * @date 2026/11/27 15:34
      * @param reviewRequest 审核请求
      * @param reviewer 审核人
      */

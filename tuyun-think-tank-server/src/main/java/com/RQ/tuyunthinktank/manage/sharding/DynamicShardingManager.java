@@ -24,9 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 /**
- * @description 动态分表管理器
- * @author RQ
- * @date 2025/12/20 下午7:19
+ * 动态分表管理器
  */
 //@Component
 @Slf4j

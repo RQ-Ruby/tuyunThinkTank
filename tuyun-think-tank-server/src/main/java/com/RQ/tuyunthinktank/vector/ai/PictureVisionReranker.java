@@ -2,13 +2,13 @@ package com.RQ.tuyunthinktank.vector.ai;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.http.ContentType;
-import cn.hutool.http.Header;
-import cn.hutool.http.HttpRequest;
-import cn.hutool.http.HttpResponse;
 import cn.hutool.json.JSONArray;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionClient;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionException;
+import com.RQ.tuyunthinktank.ai.chat.ChatCompletionResponse;
+import com.RQ.tuyunthinktank.ai.http.AiHttpException;
 import com.RQ.tuyunthinktank.common.LocalGalleryAssetResolver;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
@@ -17,7 +17,6 @@ import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
 import javax.imageio.ImageIO;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -36,8 +35,6 @@ import java.util.regex.Pattern;
 /**
  * description: 让视觉大模型对多路召回的候选图片做最终画面复核和权重排序
  *
- * @author richdu
- * @date 2026/12/2 18:10
  */
 @Slf4j
 @Component
@@ -46,18 +43,22 @@ public class PictureVisionReranker {
     private static final int MAX_IMAGE_EDGE = 480;
     private static final Pattern JSON_ARRAY_PATTERN = Pattern.compile("\\[[\\s\\S]*]");
 
-    @Resource
-    private TuyunProperties tuyunProperties;
+    private final TuyunProperties tuyunProperties;
+    private final LocalGalleryAssetResolver localGalleryAssetResolver;
+    private final ChatCompletionClient chatClient;
 
-    @Resource
-    private LocalGalleryAssetResolver localGalleryAssetResolver;
+    public PictureVisionReranker(TuyunProperties tuyunProperties,
+                                 LocalGalleryAssetResolver localGalleryAssetResolver,
+                                 ChatCompletionClient chatClient) {
+        this.tuyunProperties = tuyunProperties;
+        this.localGalleryAssetResolver = localGalleryAssetResolver;
+        this.chatClient = chatClient;
+    }
 
     /**
      * name: 视觉复核候选图片
      * description: 把用户查询和候选图片一起交给视觉大模型，返回图片编号与零到一百分的匹配度
      *
-     * @author richdu
-     * @date 2026/12/2 18:10
      * @param query 用户原始检索意图
      * @param structuredQuery 结构化画面描述
      * @param pictures 候选图片
@@ -73,8 +74,6 @@ public class PictureVisionReranker {
      * name: 视觉复核候选图片
      * description: 把各检索路线的独立候选和图片像素一起交给视觉模型，由模型自行判断并排序
      *
-     * @author richdu
-     * @date 2026/12/2 18:10
      * @param query 用户原始检索意图
      * @param structuredQuery 结构化画面描述
      * @param pictures 候选图片
@@ -122,25 +121,30 @@ public class PictureVisionReranker {
         body.put("max_tokens", 1600);
         body.put("stream", false);
 
-        String endpoint = buildChatEndpoint(config.getBaseUrl());
-        try (HttpResponse response = HttpRequest.post(endpoint)
-                .header(Header.AUTHORIZATION, "Bearer " + config.getApiKey())
-                .header(Header.CONTENT_TYPE, ContentType.JSON.getValue())
-                .body(JSONUtil.toJsonStr(body))
-                .timeout(Math.max(5000, timeoutMs))
-                .execute()) {
-            if (!response.isOk()) {
-                throw new BusinessException(ErrorCode.OPERATION_ERROR,
-                        "AI 视觉复核服务返回 HTTP " + response.getStatus());
+        try {
+            ChatCompletionResponse response = chatClient.complete(config.getBaseUrl(), config.getApiKey(),
+                    JSONUtil.toJsonStr(body), Math.max(5000, timeoutMs));
+            if (StrUtil.isBlank(response.content())) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核未返回内容");
             }
-            String result = readMessageContent(response.body());
-            JSONArray scoreArray = parseArray(result);
+            JSONArray scoreArray = parseArray(response.content());
             if (scoreArray == null) {
                 throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核未返回有效 JSON 数组");
             }
             return parseScores(scoreArray, includedPictures);
         } catch (BusinessException e) {
             throw e;
+        } catch (AiHttpException e) {
+            if (e.getStatusCode() > 0) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR,
+                        "AI 视觉复核服务返回 HTTP " + e.getStatusCode());
+            }
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核请求失败");
+        } catch (ChatCompletionException e) {
+            if (e.getReason() == ChatCompletionException.Reason.NO_CHOICES) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核未返回 choices");
+            }
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核请求失败");
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核请求失败");
         }
@@ -273,19 +277,6 @@ public class PictureVisionReranker {
         return result;
     }
 
-    private String readMessageContent(String body) {
-        JSONObject root = JSONUtil.parseObj(body);
-        JSONArray choices = root.getJSONArray("choices");
-        if (choices == null || choices.isEmpty()) {
-            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核未返回 choices");
-        }
-        JSONObject message = choices.getJSONObject(0).getJSONObject("message");
-        String content = message == null ? null : message.getStr("content");
-        if (StrUtil.isBlank(content)) {
-            throw new BusinessException(ErrorCode.OPERATION_ERROR, "AI 视觉复核未返回内容");
-        }
-        return content;
-    }
 
     private Map<Long, Double> parseScores(JSONArray array, List<PictureVO> pictures) {
         Map<Long, Double> scores = new LinkedHashMap<>();
@@ -339,8 +330,5 @@ public class PictureVisionReranker {
         return null;
     }
 
-    private String buildChatEndpoint(String baseUrl) {
-        String base = StrUtil.removeSuffix(baseUrl.trim(), "/");
-        return base.endsWith("/chat/completions") ? base : base + "/chat/completions";
-    }
+
 }

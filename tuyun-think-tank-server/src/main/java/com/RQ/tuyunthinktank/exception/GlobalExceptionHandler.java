@@ -14,9 +14,7 @@ import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * @description 全局异常处理器
- * @author RQ
- * @date 2025/5/25 下午4:27
+ * 全局异常处理器
  */
 @RestControllerAdvice
 @Slf4j

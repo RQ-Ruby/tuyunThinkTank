@@ -8,9 +8,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * @author RQ
- * @description 空间角色枚举
- * @date 2025/8/15 下午8:01
+ * 空间角色枚举
  */
 @Getter
 public enum SpaceRoleEnum {
