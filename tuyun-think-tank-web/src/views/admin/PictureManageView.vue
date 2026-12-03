@@ -21,6 +21,30 @@
       @select="handleOverviewSelect"
     />
 
+    <section class="review-launchpad">
+      <div class="review-launchpad-copy">
+        <span>{{ localeStore.ll('Admin approval entry', '管理员审批入口') }}</span>
+        <strong>{{ reviewSummary.pendingReview ?? 0 }} {{ localeStore.ll('assets waiting for human review', '张图片等待人工复核') }}</strong>
+        <p>{{ localeStore.ll('AI pre-review runs automatically when an author submits a draft. Low-risk drafts move here for the final human decision.', '作者提交入库时会自动执行 AI 初审；低风险草稿会进入这里等待管理员做最终决定。') }}</p>
+      </div>
+      <div class="review-launchpad-actions">
+        <a-button type="primary" @click="selectReviewStatus(PIC_REVIEW_STATUS_ENUM.REVIEWING)">{{ localeStore.ll('Open pending queue', '查看待审批') }}</a-button>
+        <a-button @click="selectReviewStatus(PIC_REVIEW_STATUS_ENUM.PASS)">{{ localeStore.ll('Approved', '查看已通过') }}</a-button>
+        <a-button @click="selectReviewStatus(PIC_REVIEW_STATUS_ENUM.REJECT)">{{ localeStore.ll('Rejected', '查看已拒绝') }}</a-button>
+      </div>
+    </section>
+
+    <nav class="review-status-strip" :aria-label="localeStore.ll('Filter by review status', '按审核状态筛选')">
+      <span>{{ localeStore.ll('Review status', '审核状态') }}</span>
+      <button
+        v-for="item in reviewStatusFilters"
+        :key="String(item.value ?? 'all')"
+        type="button"
+        :class="{ active: searchParams.reviewStatus === item.value }"
+        @click="selectReviewStatus(item.value)"
+      >{{ item.label }} <b>{{ item.count }}</b></button>
+    </nav>
+
     <section class="admin-filter-panel">
       <a-form layout="vertical" :model="searchParams" class="admin-filter-grid admin-filter-grid--wide" @finish="doSearch">
         <a-form-item :label="localeStore.ll('Keyword', '关键词')" name="searchText">
@@ -307,7 +331,7 @@
 
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
 import { message } from 'ant-design-vue'
@@ -339,6 +363,7 @@ import {
 import { formatSize } from '@/util'
 
 const router = useRouter()
+const route = useRoute()
 const localeStore = useLocaleStore()
 
 const columns = computed(() => [
@@ -412,11 +437,17 @@ const loadTagCategory = async () => {
   }
 }
 
+const queryReviewStatus = typeof route.query.reviewStatus === 'string' && route.query.reviewStatus !== ''
+  ? Number(route.query.reviewStatus)
+  : undefined
+const initialReviewStatus = Number.isFinite(queryReviewStatus) ? queryReviewStatus : undefined
+
 const searchParams = reactive<API.PictureQueryRequest>({
   current: 1,
   pageSize: 10,
   sortField: 'createTime',
   sortOrder: 'descend',
+  reviewStatus: initialReviewStatus,
 })
 
 const paging = computed(() => ({
@@ -426,6 +457,14 @@ const paging = computed(() => ({
   showSizeChanger: true,
   showTotal: (count: number) => localeStore.ll('Total ' + count + ' records', '共 ' + count + ' 条'),
 }))
+
+const reviewStatusFilters = computed(() => [
+  { value: undefined, label: localeStore.ll('All', '全部'), count: total.value },
+  { value: PIC_REVIEW_STATUS_ENUM.REVIEWING, label: localeStore.ll('Pending', '待审核'), count: reviewSummary.value.pendingReview ?? 0 },
+  { value: PIC_REVIEW_STATUS_ENUM.PASS, label: localeStore.ll('Approved', '已通过'), count: reviewSummary.value.completedToday ?? 0 },
+  { value: PIC_REVIEW_STATUS_ENUM.REJECT, label: localeStore.ll('Rejected', '已拒绝'), count: 0 },
+  { value: PIC_REVIEW_STATUS_ENUM.RETURN, label: localeStore.ll('Returned', '已退回'), count: reviewSummary.value.waitingResubmit ?? 0 },
+])
 
 const fetchData = async () => {
   try {
@@ -474,9 +513,9 @@ const doSearch = () => {
   fetchData()
 }
 
-const doTableChange = (page: any) => {
-  searchParams.current = page.current
-  searchParams.pageSize = page.pageSize
+const doTableChange = (page: { current?: number; pageSize?: number }) => {
+  searchParams.current = Number(page.current ?? 1)
+  searchParams.pageSize = Number(page.pageSize ?? 10)
   fetchData()
 }
 
@@ -491,8 +530,8 @@ const doDelete = async (id: string) => {
     } else {
       message.error(res.data.message || localeStore.ll('Unable to delete asset', '删除失败'))
     }
-  } catch (error: any) {
-    message.error(error?.message || localeStore.ll('Unable to delete asset', '删除失败'))
+  } catch (error: unknown) {
+    message.error(error instanceof Error && error.message ? error.message : localeStore.ll('Unable to delete asset', '删除失败'))
   } finally {
     deletingId.value = ''
   }
@@ -518,18 +557,25 @@ const loadReviewSummary = async () => {
   }
 }
 
-const handleOverviewSelect = (key: 'pending' | 'resubmit' | 'completed' | 'failed') => {
-  if (key === 'pending') {
-    searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.REVIEWING
-  } else if (key === 'resubmit') {
-    searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.RETURN
-  } else if (key === 'completed') {
-    searchParams.reviewStatus = PIC_REVIEW_STATUS_ENUM.PASS
-  } else {
-    searchParams.reviewStatus = undefined
-  }
+const selectReviewStatus = (status?: number) => {
+  searchParams.reviewStatus = status
   searchParams.current = 1
-  fetchData()
+  const nextQuery = { ...route.query }
+  if (status === undefined) delete nextQuery.reviewStatus
+  else nextQuery.reviewStatus = String(status)
+  void router.replace({ query: nextQuery })
+  void fetchData()
+}
+
+const handleOverviewSelect = (key: 'pending' | 'resubmit' | 'completed' | 'failed') => {
+  const status = key === 'pending'
+    ? PIC_REVIEW_STATUS_ENUM.REVIEWING
+    : key === 'resubmit'
+      ? PIC_REVIEW_STATUS_ENUM.RETURN
+      : key === 'completed'
+        ? PIC_REVIEW_STATUS_ENUM.PASS
+        : undefined
+  selectReviewStatus(status)
   if (key === 'failed') {
     message.info(localeStore.ll('Open a workflow to resync a failed item. Daily completion scope is shown in the workflow timeline.', '同步异常项可在审批流程抽屉中重新同步；今日完成范围以流程时间线为准。'))
   }
@@ -684,5 +730,26 @@ onMounted(() => {
 @media(max-width:1200px){.admin-filter-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:900px){.admin-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.admin-filter-grid{grid-template-columns:1fr}.admin-filter-panel{padding:14px 14px 2px}}
+
+
+.admin-page :deep(.ty-page-header){grid-template-columns:minmax(0,1fr) minmax(470px,auto);gap:18px}
+.header-actions{flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:8px;width:100%}
+.header-actions :deep(.ant-btn){flex:none;min-height:34px;padding:0 12px;font-size:11px;white-space:nowrap}
+.workflow-id-search{width:190px!important;flex:1 1 190px;min-width:145px}
+.review-launchpad{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-top:16px;padding:16px 18px;border:1px solid #e5e5e1;border-radius:14px;background:#f2f2f0}
+.review-launchpad-copy{display:flex;min-width:0;flex-direction:column;gap:4px}
+.review-launchpad-copy>span{color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.review-launchpad-copy>strong{color:var(--ty-ink);font-size:15px;font-weight:600}
+.review-launchpad-copy>p{max-width:650px;margin:0;color:var(--ty-muted);font-size:10px;line-height:1.6}
+.review-launchpad-actions{display:flex;flex:0 0 auto;gap:8px}
+.review-launchpad-actions :deep(.ant-btn){min-height:34px;font-size:10px}
+.review-status-strip{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:12px;padding:8px 2px 12px;border-bottom:1px solid var(--ty-line)}
+.review-status-strip>span{margin-right:5px;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.review-status-strip button{padding:5px 9px;color:var(--ty-muted);font-size:9px;border:1px solid transparent;border-radius:7px;background:transparent;cursor:pointer}
+.review-status-strip button:hover{color:var(--ty-ink);background:#fff}
+.review-status-strip button.active{color:#fff;border-color:var(--ty-ink);background:var(--ty-ink)}
+.review-status-strip button b{margin-left:4px;font-weight:600;opacity:.75}
+@media(max-width:1200px){.admin-page :deep(.ty-page-header){grid-template-columns:1fr}.header-actions{justify-content:flex-start;flex-wrap:wrap}.review-launchpad{align-items:flex-start;flex-direction:column}.review-launchpad-actions{width:100%}}
+@media(max-width:720px){.review-launchpad-actions{flex-wrap:wrap}.review-status-strip{gap:4px}.review-status-strip>span{width:100%}.workflow-id-search{flex:1 1 100%;width:100%!important}}
 
 </style>

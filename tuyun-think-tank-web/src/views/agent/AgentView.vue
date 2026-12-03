@@ -171,7 +171,10 @@
 
               <section v-if="editPreviewEvents(message).length" class="edit-preview-section">
                 <div v-for="preview in editPreviewEvents(message)" :key="`${preview.callId}-${preview.data?.taskId}`" class="edit-preview-card">
-                  <a-image class="edit-preview-image" :src="preview.data?.previewUrl" :preview="true" :alt="`AI edit preview ${preview.data?.taskId}`" />
+                  <router-link v-if="preview.data?.draftDetailUrl" :to="preview.data.draftDetailUrl" class="edit-preview-image-link">
+                    <a-image class="edit-preview-image" :src="preview.data?.previewUrl" :preview="false" :alt="`AI edit preview ${preview.data?.taskId}`" />
+                  </router-link>
+                  <a-image v-else class="edit-preview-image" :src="preview.data?.previewUrl" :preview="true" :alt="`AI edit preview ${preview.data?.taskId}`" />
                   <div class="edit-preview-meta">
                     <span>{{ preview.data?.kind === 'image_generation' ? localeStore.ll('AI CREATED', 'AI 创作') : 'EDIT PREVIEW' }}</span>
                     <strong>{{ localeStore.ll('Generated preview', '已生成预览') }}{{ preview.data?.ratio ? ` · ${preview.data.ratio}` : '' }}</strong>
@@ -188,7 +191,7 @@
               </div>
               <div v-else-if="message.displayContent || message.content" class="assistant-text markdown-body" :class="{ streaming: message.streaming }">
                 <div v-if="message.streaming" class="streaming-copy">{{ message.displayContent ?? message.content }}</div>
-                <div v-else v-html="renderMarkdown(message.displayContent ?? message.content)"></div><span v-if="message.streaming" class="type-caret"></span>
+                <div v-else v-html="renderMessageMarkdown(message)"></div><span v-if="message.streaming" class="type-caret"></span>
               </div>
               <div v-else-if="message.streaming" class="thinking-state">
                 <span class="thinking-symbol"><i></i><i></i><i></i></span>
@@ -207,6 +210,17 @@
                   <strong>{{ selectedCandidateCount }} {{ localeStore.ll('selected', '张已选') }}</strong>
                 </div>
                 <p class="candidate-score-note">{{ localeStore.ll('The percentage shows visual match for this request, not image quality.', '百分比表示与本次需求的画面匹配度，不代表图片质量评分。') }}</p>
+                <div v-if="selectedCandidateCount > 0" class="selection-next-step">
+                  <div>
+                    <span>{{ localeStore.ll('Next step', '下一步') }}</span>
+                    <strong>{{ selectedCandidateCount }} {{ localeStore.ll('selected. Choose an action or describe your intended use below.', '张已选。可以直接选择一个操作，或在下方补充用途。') }}</strong>
+                  </div>
+                  <div class="selection-next-actions">
+                    <button type="button" @click="fillStarter(localeStore.ll('Compare the selected image by color, composition and intended use.', '请比较这张已选图片的主色调、构图和适用场景。'))">{{ localeStore.ll('Compare', '比较差异') }}</button>
+                    <button type="button" @click="fillStarter(localeStore.ll('Submit the selected image for review and return the review status and receipt.', '请把这张已选图片提交审核，并返回审核状态和回执。'))">{{ localeStore.ll('Submit for review', '提交审核') }}</button>
+                    <button type="button" @click="fillStarter(localeStore.ll('Import the selected image into a space where I have upload permission and return the receipt.', '请把这张已选图片导入我有上传权限的空间，并返回回执。'))">{{ localeStore.ll('Import to space', '导入空间') }}</button>
+                  </div>
+                </div>
                 <div class="candidate-grid">
                   <button
                     v-for="candidate in message.candidates"
@@ -337,12 +351,12 @@ const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
 const draft = ref('')
 const generationMode = ref('auto')
 const modeOptions = computed(() => [
-  { value: 'auto', label: localeStore.ll('Auto', '自动') },
-  { value: 'standard', label: localeStore.ll('Standard', '标准') },
-  { value: 'studio', label: localeStore.ll('Studio', '旗舰') },
-  { value: 'draft', label: localeStore.ll('Draft', '极速') },
-  { value: 'transparent', label: localeStore.ll('Transparent', '透明') },
-  { value: 'blend', label: localeStore.ll('Blend', '融合') },
+  { value: 'auto', label: localeStore.ll('Auto', '智能调度') },
+  { value: 'standard', label: localeStore.ll('Standard', '标准创作') },
+  { value: 'studio', label: localeStore.ll('Studio', '旗舰精绘') },
+  { value: 'draft', label: localeStore.ll('Draft', '极速草图') },
+  { value: 'transparent', label: localeStore.ll('Transparent', '透明素材') },
+  { value: 'blend', label: localeStore.ll('Blend', '多图融合') },
 ])
 const composerInput = ref<{ focus?: () => void }>()
 const errorText = (error: unknown, fallback: string) => {
@@ -359,7 +373,38 @@ markdown.renderer.rules.link_open = (tokens, index, options, _env, self) => {
   tokens[index].attrSet('rel', 'noopener noreferrer')
   return self.renderToken(tokens, index, options)
 }
-const renderMarkdown = (text?: string) => DOMPurify.sanitize(markdown.render(text || ''))
+const escapeHtmlAttribute = (value: string) => value
+  .replace(/&/g, '&amp;')
+  .replace(/"/g, '&quot;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+markdown.renderer.rules.image = (tokens, index, options, env, self) => {
+  const token = tokens[index]
+  const source = token.attrGet('src') || ''
+  const links = (env as { imageLinks?: Record<string, string> } | undefined)?.imageLinks
+  const href = links?.[source]
+  const image = self.renderToken(tokens, index, options)
+  return href ? `<a class="generated-image-link" href="${escapeHtmlAttribute(href)}">${image}</a>` : image
+}
+const renderMarkdown = (text?: string, imageLinks: Record<string, string> = {}) =>
+  DOMPurify.sanitize(markdown.render(text || '', { imageLinks }))
+const messageImageLinks = (message: AgentUiMessage) => {
+  const links: Record<string, string> = {}
+  for (const tool of message.toolEvents ?? []) {
+    if (tool.data?.previewUrl && tool.data?.draftDetailUrl) {
+      links[String(tool.data.previewUrl)] = String(tool.data.draftDetailUrl)
+    }
+  }
+  if (Object.keys(links).length === 0) {
+    const content = message.displayContent ?? message.content
+    const imageMatch = content.match(/!\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/)
+    const draftMatch = content.match(/\/picture\/\d+/)
+    if (imageMatch && draftMatch) links[imageMatch[1]] = draftMatch[0]
+  }
+  return links
+}
+const renderMessageMarkdown = (message: AgentUiMessage) =>
+  renderMarkdown(message.displayContent ?? message.content, messageImageLinks(message))
 
 const pictureId = computed(() => {
   const value = Array.isArray(route.query.pictureId) ? route.query.pictureId[0] : route.query.pictureId
@@ -1501,6 +1546,29 @@ onMounted(async () => {
   font-size: 9px;
   line-height: 1.55;
 }
+.selection-next-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f2f2f0;
+}
+.selection-next-step > div:first-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.selection-next-step span { color: var(--ty-muted-light); font-size: 8px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.selection-next-step strong { color: var(--ty-ink); font-size: 10px; font-weight: 600; line-height: 1.5; }
+.selection-next-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 5px; }
+.selection-next-actions button { padding: 5px 8px; color: var(--ty-ink); font-size: 9px; border: 1px solid var(--ty-line-strong); border-radius: 7px; background: #fff; cursor: pointer; }
+.selection-next-actions button:hover { color: #fff; border-color: var(--ty-ink); background: var(--ty-ink); }
+.generated-image-link { display: block; width: fit-content; max-width: 100%; }
+.edit-preview-image-link { display: block; }
 .candidate-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

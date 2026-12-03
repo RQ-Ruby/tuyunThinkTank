@@ -13,8 +13,9 @@
         <router-link class="nav-link" :class="{ active: route.path === '/explore' }" to="/explore">{{ localeStore.ll('Library', '图库') }}</router-link>
         <router-link class="nav-link" :class="{ active: route.path === '/my_space' || route.path.startsWith('/space/') }" to="/my_space">{{ localeStore.ll('Spaces', '空间') }}</router-link>
         <button class="nav-link" :class="{ active: route.path === '/agent' }" @click="openAgent">{{ localeStore.ll('Image Assistant', '图片助手') }}</button>
-        <router-link v-if="isLoggedIn" class="nav-link" :class="{ active: route.path === '/my_uploads' }" to="/my_uploads">{{ localeStore.ll('Reviews', '审核') }}</router-link>
-        <router-link v-if="isAdmin" class="nav-link" :class="{ active: route.path.startsWith('/admin') }" to="/admin">{{ localeStore.ll('Admin', '管理') }}</router-link>
+        <router-link v-if="isLoggedIn && !isAdmin" class="nav-link" :class="{ active: route.path === '/my_uploads' }" to="/my_uploads">{{ localeStore.ll('Reviews', '审核') }}</router-link>
+        <router-link v-if="isAdmin" class="nav-link" :class="{ active: route.path.startsWith('/admin/pictureManage') }" :to="{ path: '/admin/pictureManage', query: { reviewStatus: '0' } }">{{ localeStore.ll('Approvals', '审批') }}</router-link>
+        <router-link v-if="isAdmin" class="nav-link" :class="{ active: route.path === '/admin' }" to="/admin">{{ localeStore.ll('Admin', '管理') }}</router-link>
         <router-link class="nav-link" :class="{ active: route.path === '/about' }" to="/about">{{ localeStore.ll('About', '关于') }}</router-link>
       </nav>
 
@@ -61,7 +62,8 @@
         <router-link to="/explore" @click="mobileMenuOpen = false">{{ localeStore.ll('Library', '图库') }}</router-link>
         <router-link to="/my_space" @click="mobileMenuOpen = false">{{ localeStore.ll('Spaces', '空间') }}</router-link>
         <button @click="openAgentFromMobile">{{ localeStore.ll('Image Assistant', '图片助手') }}</button>
-        <router-link v-if="isLoggedIn" to="/my_uploads" @click="mobileMenuOpen = false">{{ localeStore.ll('Reviews', '审核') }}</router-link>
+        <router-link v-if="isLoggedIn && !isAdmin" to="/my_uploads" @click="mobileMenuOpen = false">{{ localeStore.ll('Reviews', '审核') }}</router-link>
+        <router-link v-if="isAdmin" :to="{ path: '/admin/pictureManage', query: { reviewStatus: '0' } }" @click="mobileMenuOpen = false">{{ localeStore.ll('Approvals', '审批') }}</router-link>
         <button v-if="isAdmin" @click="router.push('/admin/pictureManage')">{{ localeStore.ll('Admin', '管理') }}</button>
         <button @click="router.push('/about')">{{ localeStore.ll('About', '关于') }}</button>
       </nav>
