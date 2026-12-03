@@ -2,9 +2,9 @@
 <!DOCTYPE mapper
         PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.RQ.tuyunthinktank.mapper.UserMapper">
+<mapper namespace="com.rq.tuyunthinktank.mapper.UserMapper">
 
-    <resultMap id="BaseResultMap" type="com.RQ.tuyunthinktank.model.entity.User">
+    <resultMap id="BaseResultMap" type="com.rq.tuyunthinktank.model.entity.User">
             <id property="id" column="id" />
             <result property="userAccount" column="userAccount" />
             <result property="userPassword" column="userPassword" />
