@@ -25,7 +25,7 @@
       <div class="review-launchpad-copy">
         <span>{{ localeStore.ll('Admin approval entry', '管理员审批入口') }}</span>
         <strong>{{ reviewSummary.pendingReview ?? 0 }} {{ localeStore.ll('assets waiting for human review', '张图片等待人工复核') }}</strong>
-        <p>{{ localeStore.ll('AI pre-review runs automatically when an author submits a draft. Low-risk drafts move here for the final human decision.', '作者提交入库时会自动执行 AI 初审；低风险草稿会进入这里等待管理员做最终决定。') }}</p>
+        <p>{{ localeStore.ll('AI pre-review runs automatically when an author submits a draft. Content that passes the rules is approved automatically; items that need review enter the human approval queue.', '作者提交入库时会自动执行 AI 初审；符合规则的内容自动通过，需要复核的内容进入人工审批队列。') }}</p>
       </div>
       <div class="review-launchpad-actions">
         <a-button type="primary" @click="selectReviewStatus(PIC_REVIEW_STATUS_ENUM.REVIEWING)">{{ localeStore.ll('Open pending queue', '查看待审批') }}</a-button>
