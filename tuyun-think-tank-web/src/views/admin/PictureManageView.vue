@@ -42,7 +42,7 @@
         type="button"
         :class="{ active: searchParams.reviewStatus === item.value }"
         @click="selectReviewStatus(item.value)"
-      >{{ item.label }} <b>{{ item.count }}</b></button>
+      >{{ item.label }}</button>
     </nav>
 
     <section class="admin-filter-panel">
