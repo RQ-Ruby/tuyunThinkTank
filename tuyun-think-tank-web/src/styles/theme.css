@@ -1333,7 +1333,7 @@ html[lang='zh-CN'] .ty-page .ty-title {
   }
 }
 
-/* Shared admin filter baseline: all management pages use the same control height and baseline. */
+/* Shared admin filter baseline: all management pages use one control height and one action width. */
 .admin-page .admin-filter-panel {
   margin-top: 24px !important;
   padding: 18px !important;
@@ -1344,15 +1344,42 @@ html[lang='zh-CN'] .ty-page .ty-title {
 
 .admin-page .admin-filter-grid,
 .admin-page .admin-filter-grid--wide {
-  display: grid !important;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-  align-items: end !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-end !important;
   gap: 16px 18px !important;
 }
 
 .admin-page .admin-filter-grid .ant-form-item {
-  min-width: 0 !important;
+  min-width: 180px !important;
+  flex: 1 1 180px !important;
   margin-bottom: 0 !important;
+}
+
+.admin-page .admin-filter-grid--wide .ant-form-item:not(.filter-action) {
+  min-width: 160px !important;
+  flex: 0 0 calc(20% - 42.8px) !important;
+  max-width: calc(20% - 42.8px) !important;
+}
+
+.admin-page .admin-filter-grid .filter-action {
+  display: flex !important;
+  flex: 0 0 124px !important;
+  min-width: 124px !important;
+  max-width: 124px !important;
+  align-items: flex-end;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.admin-page .admin-filter-grid .filter-action .ant-btn {
+  width: 124px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 18px !important;
+  line-height: 40px !important;
+  border-radius: 8px !important;
+  white-space: nowrap;
 }
 
 .admin-page .admin-filter-grid .ant-form-item-label {
@@ -1364,11 +1391,13 @@ html[lang='zh-CN'] .ty-page .ty-title {
 
 .admin-page .admin-filter-grid .ant-form-item-label > label {
   height: 16px;
+  overflow: hidden;
   color: var(--ty-muted) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   line-height: 16px !important;
   letter-spacing: 0 !important;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -1393,7 +1422,6 @@ html[lang='zh-CN'] .ty-page .ty-title {
   box-sizing: border-box;
 }
 
-.admin-page .admin-filter-grid .ant-input,
 .admin-page .admin-filter-grid .ant-input-affix-wrapper,
 .admin-page .admin-filter-grid .ant-select-selector,
 .admin-page .admin-filter-grid .ant-picker,
@@ -1404,54 +1432,75 @@ html[lang='zh-CN'] .ty-page .ty-title {
   box-shadow: none !important;
 }
 
+.admin-page .admin-filter-grid .ant-input-affix-wrapper {
+  padding: 0 11px !important;
+}
+
+.admin-page .admin-filter-grid .ant-input {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-filter-grid .ant-input-affix-wrapper > .ant-input {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+}
+
+.admin-page .admin-filter-grid .ant-form-item-control-input-content > .ant-input {
+  padding: 0 11px !important;
+  border: 1px solid var(--ty-line) !important;
+  border-radius: 8px !important;
+  background: var(--ty-surface) !important;
+}
+
 .admin-page .admin-filter-grid .ant-select-selection-item,
 .admin-page .admin-filter-grid .ant-select-selection-placeholder {
   line-height: 38px !important;
 }
 
-.admin-page .admin-filter-grid .ant-input-search-button,
-.admin-page .admin-filter-grid .filter-action .ant-btn {
+.admin-page .admin-filter-grid .ant-input-search-button {
   height: 40px !important;
   min-height: 40px !important;
   line-height: 40px !important;
-  padding: 0 18px !important;
-  border-radius: 8px !important;
 }
 
-.admin-page .admin-filter-grid .filter-action {
-  display: flex !important;
-  min-width: 0 !important;
-  align-items: flex-end;
-}
-
-.admin-page .admin-filter-grid .filter-action .ant-btn {
-  width: 100%;
-}
-
-@media (max-width: 1200px) {
-  .admin-page .admin-filter-grid,
-  .admin-page .admin-filter-grid--wide {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+@media (max-width: 900px) {
+.admin-page .admin-filter-grid--wide .ant-form-item:not(.filter-action) {
+  min-width: 160px !important;
+    flex-basis: calc(50% - 9px) !important;
+    max-width: calc(50% - 9px) !important;
   }
-}
-
-@media (max-width: 1000px) {
-  .admin-page .admin-filter-grid,
-  .admin-page .admin-filter-grid--wide {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  .admin-page .admin-filter-grid .ant-form-item {
+    flex-basis: calc(50% - 9px) !important;
   }
 }
 
 @media (max-width: 640px) {
   .admin-page .admin-filter-grid,
   .admin-page .admin-filter-grid--wide {
-    grid-template-columns: 1fr !important;
     gap: 14px !important;
+  }
+  .admin-page .admin-filter-grid .ant-form-item,
+  .admin-page .admin-filter-grid .filter-action {
+    flex: 1 1 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  .admin-page .admin-filter-grid .filter-action {
+    margin-left: 0;
+  }
+  .admin-page .admin-filter-grid .filter-action .ant-btn {
+    width: 100% !important;
   }
   .admin-page .admin-filter-grid .ant-form-item-label > label {
     white-space: normal;
   }
 }
+
 .admin-page .header-actions { align-items: center !important; }
 .admin-page .header-actions .ant-btn { height: 40px !important; min-height: 40px !important; }
 .admin-page .header-actions .ant-input-search,
