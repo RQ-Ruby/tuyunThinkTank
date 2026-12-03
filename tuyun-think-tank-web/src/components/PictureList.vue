@@ -187,4 +187,39 @@ const skeletonCount = computed(() => props.compact ? 6 : 8)
     min-height: 250px;
   }
 }
+/* Keep partial result rows visually intentional instead of leaving a hard empty edge. */
+.gallery-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.gallery-grid > * {
+  flex: 0 0 calc((100% - 72px) / 4);
+}
+
+.gallery-grid.is-compact > * {
+  flex-basis: calc((100% - 40px) / 3);
+}
+
+@media (max-width: 1100px) {
+  .gallery-grid > * {
+    flex-basis: calc((100% - 36px) / 3);
+  }
+}
+
+@media (max-width: 760px) {
+  .gallery-grid > *,
+  .gallery-grid.is-compact > * {
+    flex-basis: calc((100% - 14px) / 2);
+  }
+}
+
+@media (max-width: 520px) {
+  .gallery-grid > *,
+  .gallery-grid.is-compact > * {
+    flex-basis: 100%;
+  }
+}
 </style>

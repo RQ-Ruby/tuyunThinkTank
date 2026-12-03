@@ -4,26 +4,26 @@
     <div class="ty-container ab-hero__inner">
       <div class="ab-hero__topline">
         <span class="ab-kicker ab-kicker--light"><i></i>TUYUN / ABOUT</span>
-        <span class="ab-mono">VISUAL ASSET SYSTEM / 2026</span>
+        <span class="ab-mono">INDEPENDENT PROJECT / 2026</span>
       </div>
 
       <div class="ab-hero__layout">
         <div class="ab-hero__copy">
-          <p class="ab-hero__eyebrow">{{ localeStore.ll('A visual intelligence layer for real work', '为真实工作而生的视觉智能层') }}</p>
+          <p class="ab-hero__eyebrow">{{ localeStore.ll('An independent visual archive project', '一个独立创作者的视觉档案项目') }}</p>
           <h1>
             <span>{{ localeStore.ll('Images,', '让图片，') }}</span>
-            <span class="ab-hero__line">{{ localeStore.ll('understood.', '真正被理解。') }}</span>
+            <span class="ab-hero__line">{{ localeStore.ll('remembered.', '被再次看见。') }}</span>
           </h1>
           <p class="ab-hero__lead">
-            {{ localeStore.ll('TUYUN connects pixel-level search, visual relationships, review workflows and an operational assistant in one calm place. Every asset stays findable, explainable and ready to use.', '图云把像素级检索、视觉关系、审核流程与可执行助手放在同一个安静的工作空间。每份素材都能被找到、解释并继续使用。') }}
+            {{ localeStore.ll('TUYUN began with a personal question: when images keep growing, how do we keep them, find them and return to them when they matter? It is an independent project, and a visual memory that keeps growing.', '图云始于一个很私人的问题：当图片越来越多，我们怎样把它们留下来、找回来，并在真正需要的时候继续使用。它是一个个人项目，也是一块持续生长的视觉记忆。') }}
           </p>
           <div class="ab-hero__actions">
             <router-link class="ab-text-link ab-text-link--light" to="/explore">{{ localeStore.ll('Browse the library', '浏览公共图库') }} <span>↘</span></router-link>
-            <a class="ab-text-link" href="#architecture">{{ localeStore.ll('See the system', '查看系统能力') }} <span>↗</span></a>
+            <a class="ab-text-link" href="#story">{{ localeStore.ll('Read the story', '读这个项目') }} <span>↗</span></a>
           </div>
         </div>
 
-        <div class="ab-hero__visual" aria-label="TUYUN system visual">
+        <div class="ab-hero__visual" aria-label="TUYUN project visual">
           <div class="ab-hero__word" aria-hidden="true">TUYUN</div>
           <svg class="ab-hero__drawing" viewBox="0 0 720 650" fill="none" aria-hidden="true">
             <g class="ab-hero__drawing-lines">
@@ -62,16 +62,16 @@
             <img src="/gallery/44.jpg" alt="" loading="eager" />
             <figcaption><span>03</span><span>USE / READY</span></figcaption>
           </figure>
-          <span class="ab-hero__label ab-hero__label--a">TEXT → PIXEL</span>
-          <span class="ab-hero__label ab-hero__label--b">GRAPH / FLOW</span>
-          <span class="ab-hero__label ab-hero__label--c">AGENT / TOOLS</span>
+          <span class="ab-hero__label ab-hero__label--a">FIND / MEANING</span>
+          <span class="ab-hero__label ab-hero__label--b">KEEP / CONTEXT</span>
+          <span class="ab-hero__label ab-hero__label--c">USE / AGAIN</span>
         </div>
       </div>
 
       <div class="ab-hero__footer">
         <span>SCROLL TO EXPLORE</span>
         <i></i>
-        <span>PRODUCT / SYSTEM / AUTHOR</span>
+        <span>PROJECT / STORY / AUTHOR</span>
       </div>
     </div>
   </section>

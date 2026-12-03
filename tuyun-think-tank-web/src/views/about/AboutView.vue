@@ -2,9 +2,7 @@
   <div ref="pageRef" class="about-page" :class="{ 'is-zh': !localeStore.isEnglish }">
     <AboutHero />
     <AboutValue />
-    <AboutSystem />
-    <AboutWorkflow />
-    <AboutAgent />
+    <AboutStory />
     <AboutAuthor />
   </div>
 </template>
@@ -14,9 +12,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import AboutHero from './AboutHero.vue'
 import AboutValue from './AboutValue.vue'
-import AboutSystem from './AboutSystem.vue'
-import AboutWorkflow from './AboutWorkflow.vue'
-import AboutAgent from './AboutAgent.vue'
+import AboutStory from './AboutStory.vue'
 import AboutAuthor from './AboutAuthor.vue'
 
 const localeStore = useLocaleStore()
