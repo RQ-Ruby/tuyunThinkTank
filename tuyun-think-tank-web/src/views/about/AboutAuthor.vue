@@ -13,7 +13,7 @@
             {{ localeStore.ll('I am Ruby, a designer and builder. TUYUN is a personal project I keep returning to: a way to make visual collecting feel more thoughtful, personal and lasting.', '我是 Ruby，一名设计师与开发者。图云是我反复回来打磨的个人项目，也是我试着让视觉素材的收集更有思考、更贴近个人、更能经得起时间的一种方式。') }}
           </p>
           <div class="ab-author__signature">
-            <span class="ab-author__avatar">RQ</span>
+            <span class="ab-author__avatar">R</span>
             <div>
               <strong>Ruby</strong>
               <span>{{ localeStore.ll('Designer & builder', '设计与开发者') }}</span>
@@ -50,3 +50,4 @@ import { useLocaleStore } from '@/stores/useLocaleStore'
 
 const localeStore = useLocaleStore()
 </script>
+
