@@ -39,6 +39,13 @@ class AgentToolConfirmationPolicyTest {
         assertFalse(descriptor.isRequiresConfirmation());
     }
     @Test
+    void listMyPicturesExposesDraftFilter() {
+        ToolDescriptor descriptor = new ListMyPicturesTool().descriptor();
+        assertTrue(descriptor.getDescription().contains("drafts"));
+        assertTrue(String.valueOf(descriptor.getInputSchema()).contains("drafts"));
+    }
+
+    @Test
     void sensitiveToolsHavePerTurnBudgets() {
         Map<String, Integer> expected = Map.ofEntries(
                 Map.entry("generate_image", 2),

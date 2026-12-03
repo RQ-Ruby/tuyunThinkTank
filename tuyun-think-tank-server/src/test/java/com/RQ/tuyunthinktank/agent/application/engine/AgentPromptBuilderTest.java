@@ -28,6 +28,8 @@ class AgentPromptBuilderTest {
         assertTrue(prompt.contains("rank_pictures"));
         assertTrue(prompt.contains("limit 必须严格等于该数量"));
         assertTrue(prompt.contains("说明执行结果、操作对象和影响范围"));
+        assertTrue(prompt.contains("草稿用 drafts"));
+        assertTrue(prompt.contains("必须回答名称、草稿状态和详情链接"));
         assertFalse(prompt.contains("必须先调用对应工具并由服务端返回确认卡片"));
     }
 
