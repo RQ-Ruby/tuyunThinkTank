@@ -10,7 +10,7 @@
         <div class="space-title-block">
           <span class="space-label">WORKSPACE</span>
           <h1>{{ localeStore.entity(space.spaceName) || localeStore.ll('Workspace', '空间') }}</h1>
-          <p>{{ space.user?.userName || localeStore.ll('TUYUN workspace', '图云空间') }} · {{ space.totalCount ?? 0 }} {{ localeStore.ll('assets', '张素材') }} · {{ formatBytes(space.totalSize) }}</p>
+          <p>{{ space.user?.userName || localeStore.ll('TUYUN workspace', '图云空间') }} · {{ space.totalCount ?? 0 }} {{ localeStore.ll('total', '总素材') }} · {{ total }} {{ localeStore.ll('visible', '可见') }} · {{ formatBytes(space.totalSize) }}</p>
         </div>
         <div class="space-hero-actions">
           <router-link v-if="canUpload" :to="{ path: '/add_picture', query: { spaceId: id } }" class="hero-action primary">{{ localeStore.ll('Upload asset', '上传素材') }} ↗</router-link>
@@ -18,7 +18,7 @@
           <router-link v-if="canEditSpace" :to="{ path: '/space/edit/' + id }" class="hero-action">{{ localeStore.ll('Workspace settings', '空间设置') }}</router-link>
         </div>
       </div>
-      <div class="space-capacity"><i :style="{ width: spaceUsagePercent + '%' }"></i></div>
+      <div class="space-capacity"><i :style="{ width: spaceUsagePercent + '%', minWidth: spaceUsagePercent > 0 ? '2px' : '0' }"></i></div>
     </section>
 
     <section class="space-content ty-container">
@@ -29,7 +29,10 @@
           <button @click="doSearch">{{ localeStore.ll('Search', '搜索') }}</button>
           <button v-if="keyword" class="clear-search" @click="clearSearch">×</button>
         </div>
-        <div class="capacity-copy"><span>{{ formatBytes(space.totalSize) }} / {{ formatBytes(space.maxSize) }}</span><small>{{ spaceUsagePercent }}% USED</small></div>
+        <div class="capacity-panel">
+          <div class="capacity-metric"><div><span>{{ localeStore.ll('Assets', '素材数量') }}</span><strong>{{ space.totalCount ?? 0 }} / {{ space.maxCount ?? 0 }}</strong></div><i><b :style="{ width: spaceCountPercent + '%', minWidth: spaceCountPercent > 0 ? '2px' : '0' }"></b></i><small>{{ formatPercent(spaceCountPercent) }}%</small></div>
+          <div class="capacity-metric"><div><span>{{ localeStore.ll('Storage', '存储容量') }}</span><strong>{{ formatBytes(space.totalSize) }} / {{ formatBytes(space.maxSize) }}</strong></div><i><b :style="{ width: spaceUsagePercent + '%', minWidth: spaceUsagePercent > 0 ? '2px' : '0' }"></b></i><small>{{ formatPercent(spaceUsagePercent) }}%</small></div>
+        </div>
       </div>
 
       <PictureList :data-list="dataList" :loading="loading" compact />
@@ -67,10 +70,20 @@ const keyword = ref('')
 const coverUrl = ref('')
 
 const spaceTypeText = computed(() => localeStore.entity(space.value.spaceType == null ? '空间' : SPACE_TYPE_MAP[space.value.spaceType] || '空间'))
+const formatPercent = (value: number) => value > 0 && value <= 0.1 ? '<0.1' : String(value)
 const spaceUsagePercent = computed(() => {
   const totalSize = Number(space.value.totalSize ?? 0)
   const maxSize = Number(space.value.maxSize ?? 0)
-  return maxSize > 0 ? Number(((totalSize * 100) / maxSize).toFixed(1)) : 0
+  if (!(maxSize > 0) || !(totalSize > 0)) return 0
+  const raw = (totalSize * 100) / maxSize
+  return raw > 0 ? Math.max(0.1, Math.min(100, Number(raw.toFixed(1)))) : 0
+})
+const spaceCountPercent = computed(() => {
+  const totalCount = Number(space.value.totalCount ?? 0)
+  const maxCount = Number(space.value.maxCount ?? 0)
+  if (!(maxCount > 0) || !(totalCount > 0)) return 0
+  const raw = (totalCount * 100) / maxCount
+  return raw > 0 ? Math.max(0.1, Math.min(100, Number(raw.toFixed(1)))) : 0
 })
 const canUpload = computed(() => (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.PICTURE_UPLOAD))
 const canManageUser = computed(() => (space.value.permissionList ?? []).includes(SPACE_PERMISSION_ENUM.SPACE_USER_MANAGE))
@@ -131,5 +144,5 @@ watch(() => props.id, () => { current.value = 1; coverUrl.value = ''; void loadA
 </script>
 
 <style scoped>
-.space-hero{position:relative;min-height:520px;padding-top:20px;color:#fff;background:linear-gradient(135deg,#151515,#505050);background-position:center;background-size:cover}.space-hero-wash{position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,17,15,.18),rgba(17,17,15,.22) 45%,rgba(17,17,15,.78))}.space-hero-inner{position:relative;z-index:2;display:flex;min-height:460px;flex-direction:column;padding-top:26px;padding-bottom:34px}.space-hero-top{display:flex;justify-content:space-between;gap:20px;color:rgba(255,255,255,.65);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.space-title-block{margin-top:auto}.space-label{color:rgba(255,255,255,.5);font-size:9px;font-weight:700;letter-spacing:.18em}.space-title-block h1{margin:14px 0 8px;font-size:clamp(32px,3.4vw,44px);font-weight:450;letter-spacing:-.03em;line-height:1.1}.space-title-block p{margin:0;color:rgba(255,255,255,.65);font-size:12px}.space-hero-actions{display:flex;gap:12px;margin-top:30px}.hero-action{display:inline-flex;align-items:center;padding:10px 14px;color:#fff;font-size:10px;font-weight:700;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(8px)}.hero-action.primary{color:var(--ty-ink);background:var(--ty-surface);border-color:var(--ty-surface)}.space-capacity{position:relative;z-index:3;width:100%;height:2px;background:rgba(255,255,255,.18)}.space-capacity i{display:block;height:2px;background:#fff}.space-content{padding-top:42px;padding-bottom:var(--ty-section-y)}.space-toolbar{display:grid;grid-template-columns:auto minmax(280px,1fr) auto;align-items:center;gap:36px;padding-bottom:28px;border-bottom:1px solid var(--ty-line-strong)}.asset-count{display:flex;align-items:baseline;gap:8px}.asset-count strong{font-size:34px;font-weight:400;letter-spacing:-.05em}.asset-count span{color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.1em}.space-search{position:relative;display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--ty-line-strong)}.space-search input{height:42px;padding:0;font-size:13px;border:0;background:transparent;outline:0}.space-search button{padding:0 10px;color:var(--ty-ink);font-size:10px;font-weight:700;border:0;background:transparent;cursor:pointer}.space-search .clear-search{position:absolute;right:44px;top:7px;color:var(--ty-muted);font-size:17px}.capacity-copy{text-align:right}.capacity-copy span,.capacity-copy small{display:block}.capacity-copy span{color:var(--ty-muted);font-size:10px}.capacity-copy small{margin-top:3px;color:var(--ty-muted-light);font-size:8px;letter-spacing:.12em}.space-content :deep(.gallery-grid){margin-top:32px}.space-pagination{display:flex;justify-content:flex-end;margin-top:42px}@media(max-width:900px){.space-hero{min-height:460px}.space-hero-inner{min-height:400px}.space-toolbar{grid-template-columns:1fr;gap:18px}.capacity-copy{text-align:left}}@media(max-width:560px){.space-hero{min-height:390px}.space-hero-inner{min-height:330px}.space-title-block h1{font-size:clamp(30px,8vw,40px)}.space-hero-actions{flex-wrap:wrap}.space-content{padding-top:30px}}
+.space-hero{position:relative;min-height:520px;padding-top:20px;color:#fff;background:linear-gradient(135deg,#151515,#505050);background-position:center;background-size:cover}.space-hero-wash{position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,17,15,.18),rgba(17,17,15,.22) 45%,rgba(17,17,15,.78))}.space-hero-inner{position:relative;z-index:2;display:flex;min-height:460px;flex-direction:column;padding-top:26px;padding-bottom:34px}.space-hero-top{display:flex;justify-content:space-between;gap:20px;color:rgba(255,255,255,.65);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.space-title-block{margin-top:auto}.space-label{color:rgba(255,255,255,.5);font-size:9px;font-weight:700;letter-spacing:.18em}.space-title-block h1{margin:14px 0 8px;font-size:clamp(32px,3.4vw,44px);font-weight:450;letter-spacing:-.03em;line-height:1.1}.space-title-block p{margin:0;color:rgba(255,255,255,.65);font-size:12px}.space-hero-actions{display:flex;gap:12px;margin-top:30px}.hero-action{display:inline-flex;align-items:center;padding:10px 14px;color:#fff;font-size:10px;font-weight:700;border:1px solid rgba(255,255,255,.45);backdrop-filter:blur(8px)}.hero-action.primary{color:var(--ty-ink);background:var(--ty-surface);border-color:var(--ty-surface)}.space-capacity{position:relative;z-index:3;width:100%;height:5px;background:rgba(255,255,255,.18)}.space-capacity i{display:block;height:5px;background:#fff}.space-content{padding-top:42px;padding-bottom:var(--ty-section-y)}.space-toolbar{display:grid;grid-template-columns:auto minmax(280px,1fr) auto;align-items:center;gap:36px;padding-bottom:28px;border-bottom:1px solid var(--ty-line-strong)}.asset-count{display:flex;align-items:baseline;gap:8px}.asset-count strong{font-size:34px;font-weight:400;letter-spacing:-.05em}.asset-count span{color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.1em}.space-search{position:relative;display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--ty-line-strong)}.space-search input{height:42px;padding:0;font-size:13px;border:0;background:transparent;outline:0}.space-search button{padding:0 10px;color:var(--ty-ink);font-size:10px;font-weight:700;border:0;background:transparent;cursor:pointer}.space-search .clear-search{position:absolute;right:44px;top:7px;color:var(--ty-muted);font-size:17px}.capacity-panel{display:flex;width:190px;flex-direction:column;gap:8px}.capacity-metric{display:grid;grid-template-columns:1fr 32px;align-items:center;gap:5px 8px}.capacity-metric>div{display:flex;justify-content:space-between;gap:8px;grid-column:1/3;color:var(--ty-muted);font-size:8px}.capacity-metric strong{color:var(--ty-ink-soft);font-weight:600;white-space:nowrap}.capacity-metric i{height:6px;overflow:hidden;grid-column:1/2;border-radius:999px;background:var(--ty-paper-deep)}.capacity-metric i b{display:block;height:6px;border-radius:999px;background:var(--ty-ink)}.capacity-metric small{grid-column:2;text-align:right;color:var(--ty-muted);font-size:8px}.space-content :deep(.gallery-grid){margin-top:32px}.space-pagination{display:flex;justify-content:flex-end;margin-top:42px}@media(max-width:900px){.space-hero{min-height:460px}.space-hero-inner{min-height:400px}.space-toolbar{grid-template-columns:1fr;gap:18px}.capacity-panel{width:100%}}@media(max-width:560px){.space-hero{min-height:390px}.space-hero-inner{min-height:330px}.space-title-block h1{font-size:clamp(30px,8vw,40px)}.space-hero-actions{flex-wrap:wrap}.space-content{padding-top:30px}}
 </style>

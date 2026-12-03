@@ -6,7 +6,7 @@
       description="检查图片、标签与分类关系是否已同步到 Neo4j，并按单张或范围重新补齐。"
       :aside="total + ' ' + localeStore.ll('sync records', '条同步记录')"
     >
-      <template #aside><a-button :loading="loading" @click="refresh">{{ localeStore.ll('Refresh status', '刷新状态') }}</a-button></template>
+      <template #aside><div class="header-actions"><a-button :loading="loading" @click="refresh">{{ localeStore.ll('Refresh status', '刷新状态') }}</a-button><a-button type="primary" :loading="busyAction === 'rebuild'" :disabled="isBusy" @click="rebuildFiltered">{{ localeStore.ll('Rebuild graph', '重建知识图谱') }}</a-button></div></template>
     </TyPageHeader>
 
     <section class="admin-filter-panel">
@@ -38,7 +38,7 @@
         <a-space wrap>
           <a-button :disabled="!selectedIds.length" :loading="busyAction === 'sync'" @click="syncSelected">{{ localeStore.ll('Sync selected', '重新同步选中') }}</a-button>
           <a-button :disabled="!failedIds.length" :loading="busyAction === 'retry'" @click="retryFailed">{{ localeStore.ll('Retry failed', '重试失败') }}</a-button>
-          <a-button type="primary" :loading="busyAction === 'rebuild'" @click="rebuildFiltered">{{ localeStore.ll('Rebuild all', '全量补齐') }}</a-button>
+          <a-button type="primary" :loading="busyAction === 'rebuild'" :disabled="isBusy" @click="rebuildFiltered">{{ localeStore.ll('Rebuild knowledge graph', '重建知识图谱') }}</a-button>
         </a-space>
       </div>
 
@@ -97,6 +97,7 @@
         </template>
       </a-table>
     </a-card>
+    <IntelligenceSyncDialog :open="syncDialog.open" mode="graph" :status="syncDialog.status" :title="syncDialog.title" :description="syncDialog.description" :detail="syncDialog.detail" @close="syncDialog.open = false" @retry="rebuildFiltered" />
   </div>
 </template>
 
@@ -105,6 +106,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import IntelligenceSyncDialog from '@/components/common/IntelligenceSyncDialog.vue'
 import dayjs from 'dayjs'
 import {
   rebuildGraphUsingPost,
@@ -114,9 +116,16 @@ import {
 
 const localeStore = useLocaleStore()
 const busyAction = ref('')
+const syncDialog = reactive({
+  open: false,
+  status: 'running' as 'running' | 'success' | 'error',
+  title: '',
+  description: '',
+  detail: '',
+})
 const isBusy = computed(() => Boolean(busyAction.value))
 const loading = ref(false)
-const tableLoading = computed(() => loading.value || isBusy.value)
+const tableLoading = computed(() => loading.value)
 const STATUS_OPTIONS = computed(() => [
   { label: localeStore.ll('Pending', '待同步'), value: 'PENDING' },
   { label: localeStore.ll('Syncing', '同步中'), value: 'PROCESSING' },
@@ -263,17 +272,33 @@ const syncOne = (record: API.GraphSyncVO) => sync([rowKey(record)].filter(Boolea
 const syncSelected = () => sync(selectedIds.value, 'sync')
 const retryFailed = () => sync(failedIds.value, 'retry')
 const rebuildFiltered = async () => {
+  if (isBusy.value) return
   busyAction.value = 'rebuild'
+  syncDialog.open = true
+  syncDialog.status = 'running'
+  syncDialog.title = localeStore.ll('Rebuilding knowledge graph', '正在重建知识图谱')
+  syncDialog.description = localeStore.ll('The system is rebuilding image, tag and category relationships in Neo4j.', '系统正在重建 Neo4j 中的图片、标签与分类关系。')
+  syncDialog.detail = localeStore.ll('Up to 5,000 published images may be processed in this run.', '本次最多处理 5,000 张已发布图片。')
   try {
     const res = await rebuildGraphUsingPost({ force: true }, { timeout: 120000 })
-    if (res.data.code === 0) {
-      message.success(localeStore.ll('Full graph rebuild submitted', '已提交全量图谱补齐'))
+    if (res.data.code === 0 && res.data.data === true) {
+      syncDialog.status = 'success'
+      syncDialog.title = localeStore.ll('Knowledge graph rebuilt', '知识图谱重建完成')
+      syncDialog.description = localeStore.ll('Image, tag and category relationships are available again.', '图片、标签与分类关系已恢复可用。')
+      syncDialog.detail = localeStore.ll('Use the table below to inspect individual sync records.', '可在下方表格逐条检查同步记录。')
       await fetchData()
     } else {
-      message.error(res.data.message || localeStore.ll('Graph rebuild failed', '图谱补齐失败'))
+      syncDialog.status = 'error'
+      syncDialog.title = localeStore.ll('Some graph nodes were not rebuilt', '部分图谱节点重建失败')
+      syncDialog.description = res.data.message || localeStore.ll('The graph service reported failed items. Check the failure reason in the table.', '图谱服务返回失败项，请查看表格中的失败原因。')
+      syncDialog.detail = localeStore.ll('Successful nodes remain available. Only failed relationships need a retry.', '成功节点仍然可用，仅需重试失败的关系。')
+      await fetchData()
     }
-  } catch {
-    message.error(localeStore.ll('Graph rebuild service is unavailable', '图谱补齐接口暂不可用'))
+  } catch (error: any) {
+    syncDialog.status = 'error'
+    syncDialog.title = localeStore.ll('Graph service is unavailable', '图谱服务暂不可用')
+    syncDialog.description = error?.message || localeStore.ll('Check the Neo4j connection and try again.', '请检查 Neo4j 连接后重试。')
+    syncDialog.detail = ''
   } finally {
     busyAction.value = ''
   }

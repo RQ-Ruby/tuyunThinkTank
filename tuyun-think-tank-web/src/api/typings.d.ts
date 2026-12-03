@@ -504,6 +504,7 @@ declare namespace API {
 
   type SpaceEditRequest = {
     id?: string
+    spaceLevel?: number
     spaceName?: string
   }
 

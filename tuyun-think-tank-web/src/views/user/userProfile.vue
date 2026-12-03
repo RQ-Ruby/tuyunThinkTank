@@ -36,14 +36,8 @@
         <a-form layout="vertical" :model="formState" @finish="saveProfile">
           <a-form-item :label="localeStore.ll('Display name', '显示名称')"><a-input v-model:value="formState.userName" :placeholder="localeStore.ll('Display name', '显示名称')" /></a-form-item>
           <a-form-item :label="localeStore.ll('Public bio', '个人简介')"><a-textarea v-model:value="formState.userProfile" :rows="4" :placeholder="localeStore.ll('What kind of visual work do you focus on?', '你关注什么类型的视觉内容？')" /></a-form-item>
-          <a-form-item :label="localeStore.ll('Avatar URL', '头像地址')">
-            <div class="avatar-field">
-              <span class="avatar-preview">
-                <img v-if="formState.userAvatar && !avatarPreviewFailed" :src="formState.userAvatar" alt="" @error="avatarPreviewFailed = true" />
-                <span v-else>{{ initial }}</span>
-              </span>
-              <a-input v-model:value="formState.userAvatar" placeholder="https://..." />
-            </div>
+          <a-form-item :label="localeStore.ll('Avatar', '头像')">
+            <ImageUploadField v-model="formState.userAvatar" folder="avatar" />
           </a-form-item>
           <button class="save-button" type="submit" :disabled="saving">{{ saving ? localeStore.ll('Saving…', '保存中…') : localeStore.ll('Save profile', '保存资料') }} <span>→</span></button>
         </a-form>
@@ -54,11 +48,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import AccountNav from '@/components/layout/AccountNav.vue'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import ImageUploadField from '@/components/common/ImageUploadField.vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyMetricGrid from '@/components/common/TyMetricGrid.vue'
 import TyEmptyState from '@/components/common/TyEmptyState.vue'
@@ -76,10 +71,8 @@ const personalSpaces = ref<API.SpaceVO[]>([])
 const uploadCount = ref(0)
 const favoriteCount = ref(0)
 const saving = ref(false)
-const avatarPreviewFailed = ref(false)
 const formState = reactive<API.UserProfileUpdateRequest>({ userName: '', userAvatar: '', userProfile: '' })
 const initial = computed(() => (formState.userName || loginUser.value.userName || loginUser.value.userAccount || 'U').slice(0, 1).toUpperCase())
-watch(() => formState.userAvatar, () => { avatarPreviewFailed.value = false })
 const joinedAt = computed(() => (loginUser.value.createTime ? dayjs(loginUser.value.createTime).format('YYYY.MM') : '2026'))
 const metrics = computed(() => [
   { label: localeStore.ll('Uploads', '上传素材'), value: uploadCount.value, note: localeStore.ll('All personal uploads', '个人全部上传') },
@@ -157,9 +150,6 @@ onMounted(async () => {
 .settings-panel :deep(.ant-form-item){margin-bottom:18px}
 .settings-panel :deep(.ant-input),.settings-panel :deep(.ant-input-affix-wrapper),.settings-panel :deep(.ant-input-textarea textarea){min-height:38px!important;border:1px solid #dedede!important;border-radius:9px!important;background:#f7f7f7!important}
 .settings-panel :deep(.ant-input-textarea textarea){padding:10px 12px!important;background:#f7f7f7!important}
-.avatar-field{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:12px}
-.avatar-preview{display:grid;width:44px;height:44px;overflow:hidden;color:var(--ty-surface);font-size:13px;font-weight:700;border:1px solid #dedede;border-radius:50%;background:var(--ty-ink);place-items:center}
-.avatar-preview img{width:100%;height:100%;object-fit:cover}
 .save-button{display:flex;align-items:center;justify-content:space-between;width:100%;height:44px;padding:0 16px;color:var(--ty-surface);font-size:11px;font-weight:700;border:1px solid var(--ty-ink);border-radius:10px;background:var(--ty-ink);cursor:pointer}
 .save-button:disabled{opacity:.6}
 .account-safety{margin-top:20px;padding-top:16px;border-top:1px solid var(--ty-line)}

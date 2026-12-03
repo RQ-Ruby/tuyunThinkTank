@@ -43,7 +43,7 @@
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'user'">
             <div class="user-cell">
-              <span class="user-avatar">{{ initialOf(record) }}</span>
+              <span class="user-avatar"><img v-if="record.userAvatar" :src="record.userAvatar" alt="" /><template v-else>{{ initialOf(record) }}</template></span>
               <div><strong>{{ record.userName || localeStore.ll('Unnamed user', '未命名用户') }}</strong><span>@{{ record.userAccount }}</span><small>ID {{ record.id }}</small></div>
             </div>
           </template>
@@ -71,10 +71,10 @@
       </a-table>
     </section>
 
-    <a-modal v-model:open="open" :title="localeStore.ll('Edit user', '编辑用户')" :ok-text="localeStore.ll('Save changes', '保存修改')" :cancel-text="localeStore.ll('Cancel', '取消')" :confirm-loading="updating" @ok="handleUpdate">
+    <a-modal v-model:open="open" :width="520" :title="localeStore.ll('Edit user', '编辑用户')" :ok-text="localeStore.ll('Save changes', '保存修改')" :cancel-text="localeStore.ll('Cancel', '取消')" :confirm-loading="updating" @ok="handleUpdate">
       <a-form :model="updateForm" layout="vertical">
         <a-form-item :label="localeStore.ll('Display name', '用户名')"><a-input v-model:value="updateForm.userName" placeholder="请输入用户名" /></a-form-item>
-        <a-form-item :label="localeStore.ll('Avatar URL', '头像地址')"><a-input v-model:value="updateForm.userAvatar" placeholder="https://..." /></a-form-item>
+        <a-form-item :label="localeStore.ll('Avatar', '头像')"><ImageUploadField v-model="updateForm.userAvatar" folder="avatar" /></a-form-item>
         <a-form-item :label="localeStore.ll('Public bio', '公开简介')"><a-textarea v-model:value="updateForm.userProfile" :rows="3" :placeholder="localeStore.ll('Describe this member’s role in the archive', '描述用户在图库中的职责')" /></a-form-item>
         <a-form-item :label="localeStore.ll('User role', '用户角色')">
           <a-select v-model:value="updateForm.userRole">
@@ -92,6 +92,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import ImageUploadField from '@/components/common/ImageUploadField.vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import { deleteUserUsingPost, getUserVoByIdUsingGet, listUserVoByPageUsingPost, updateUserUsingPost } from '@/api/userController'
 
@@ -204,5 +205,5 @@ onMounted(fetchData)
 </script>
 
 <style scoped>
-.admin-page{min-height:0}.header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;color:var(--ty-muted);font-size:10px}.admin-filter-panel{margin-top:28px;padding:20px;border:1px solid var(--ty-line);border-radius:var(--ty-radius-xs);background:var(--ty-surface)}.admin-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:16px 18px}.admin-filter-grid :deep(.ant-form-item){margin-bottom:0}.filter-action{display:flex;align-items:end}.filter-action :deep(.ant-btn){width:100%}.admin-table-panel{margin-top:24px}.table-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 2px 14px;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.12em}.table-head small{font-size:10px;font-weight:400;letter-spacing:0}.user-cell{display:flex;min-width:230px;align-items:center;gap:12px}.user-avatar{display:grid;width:38px;height:38px;flex:none;color:var(--ty-surface);font-size:12px;font-weight:700;border-radius:50%;background:var(--ty-ink);place-items:center}.user-cell div{display:flex;min-width:0;flex-direction:column}.user-cell strong{font-size:12px;font-weight:600}.user-cell span{color:var(--ty-muted);font-size:10px}.user-cell small{margin-top:2px;color:var(--ty-muted-light);font-size:8px;letter-spacing:.06em}.profile-copy{max-width:300px;margin:0;color:var(--ty-muted);font-size:11px;line-height:1.6}.role-text{padding:3px 8px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line);border-radius:999px;white-space:nowrap}.role-text.admin{color:var(--ty-ink);border-color:var(--ty-line-strong);background:rgba(17,17,15,.04)}.time-text{color:var(--ty-muted);font-size:10px;white-space:nowrap}.row-actions{display:flex;align-items:center;gap:12px}.row-actions :deep(.ant-btn){font-size:10px}@media(max-width:1000px){.admin-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.header-actions{align-items:flex-start;flex-direction:column;gap:10px}.admin-filter-grid{grid-template-columns:1fr}.table-head{align-items:flex-start;flex-direction:column;gap:4px}.admin-filter-panel{margin-top:24px}}
+.admin-page{min-height:0}.header-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;color:var(--ty-muted);font-size:10px}.admin-filter-panel{margin-top:28px;padding:20px;border:1px solid var(--ty-line);border-radius:var(--ty-radius-xs);background:var(--ty-surface)}.admin-filter-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:16px 18px}.admin-filter-grid :deep(.ant-form-item){margin-bottom:0}.filter-action{display:flex;align-items:end}.filter-action :deep(.ant-btn){width:100%}.admin-table-panel{margin-top:24px}.table-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 2px 14px;color:var(--ty-muted);font-size:9px;font-weight:700;letter-spacing:.12em}.table-head small{font-size:10px;font-weight:400;letter-spacing:0}.user-cell{display:flex;min-width:230px;align-items:center;gap:12px}.user-avatar{display:grid;width:38px;height:38px;flex:none;overflow:hidden;color:var(--ty-surface);font-size:12px;font-weight:700;border:1px solid var(--ty-line);border-radius:50%;background:var(--ty-ink);place-items:center}.user-avatar img{width:100%;height:100%;object-fit:cover}.user-cell div{display:flex;min-width:0;flex-direction:column}.user-cell strong{font-size:12px;font-weight:600}.user-cell span{color:var(--ty-muted);font-size:10px}.user-cell small{margin-top:2px;color:var(--ty-muted-light);font-size:8px;letter-spacing:.06em}.profile-copy{max-width:300px;margin:0;color:var(--ty-muted);font-size:11px;line-height:1.6}.role-text{padding:3px 8px;color:var(--ty-muted);font-size:9px;border:1px solid var(--ty-line);border-radius:999px;white-space:nowrap}.role-text.admin{color:var(--ty-ink);border-color:var(--ty-line-strong);background:rgba(17,17,15,.04)}.time-text{color:var(--ty-muted);font-size:10px;white-space:nowrap}.row-actions{display:flex;align-items:center;gap:12px}.row-actions :deep(.ant-btn){font-size:10px}@media(max-width:1000px){.admin-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.header-actions{align-items:flex-start;flex-direction:column;gap:10px}.admin-filter-grid{grid-template-columns:1fr}.table-head{align-items:flex-start;flex-direction:column;gap:4px}.admin-filter-panel{margin-top:24px}}
 </style>

@@ -37,3 +37,20 @@ export async function testUploadFileUsingPost(
     ...(options || {}),
   })
 }
+
+/** uploadImage POST /api/file/image/upload */
+export async function uploadImageUsingPost(
+  file: File,
+  folder: 'avatar' | 'space-cover' = 'avatar',
+  options?: { [key: string]: any },
+) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return request<API.BaseResponseString_>('/api/file/image/upload', {
+    method: 'POST',
+    params: { folder },
+    data: formData,
+    requestType: 'form',
+    ...(options || {}),
+  })
+}

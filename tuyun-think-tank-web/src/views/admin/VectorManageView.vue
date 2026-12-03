@@ -6,7 +6,7 @@
       description="检查图片的像素多模态向量状态，按单张、勾选或失败范围触发补算与重算。"
       :aside="total + ' ' + localeStore.ll('index records', '条索引记录')"
     >
-      <template #aside><a-button :loading="loading" @click="refresh">{{ localeStore.ll('Refresh status', '刷新状态') }}</a-button></template>
+      <template #aside><div class="header-actions"><a-button :loading="loading" @click="refresh">{{ localeStore.ll('Refresh status', '刷新状态') }}</a-button><a-button type="primary" :loading="busyAction === 'all'" :disabled="isBusy" @click="reindexFiltered">{{ localeStore.ll('Reindex vectors', '重新向量化') }}</a-button></div></template>
     </TyPageHeader>
 
     <section class="admin-filter-panel">
@@ -38,7 +38,7 @@
         <a-space wrap>
           <a-button :disabled="!selectedIds.length" :loading="busyAction === 'reindex'" @click="reindexSelected">{{ localeStore.ll('Reindex selected', '重算选中') }}</a-button>
           <a-button :disabled="!failedIds.length" :loading="busyAction === 'retry'" @click="retryFailed">{{ localeStore.ll('Retry failed', '重试失败') }}</a-button>
-          <a-button type="primary" :loading="busyAction === 'all'" @click="reindexFiltered">{{ localeStore.ll('Reindex all', '全量重算') }}</a-button>
+          <a-button type="primary" :loading="busyAction === 'all'" :disabled="isBusy" @click="reindexFiltered">{{ localeStore.ll('Reindex all vectors', '重新向量化全部') }}</a-button>
         </a-space>
       </div>
 
@@ -93,6 +93,7 @@
         </template>
       </a-table>
     </a-card>
+    <IntelligenceSyncDialog :open="syncDialog.open" mode="vector" :status="syncDialog.status" :title="syncDialog.title" :description="syncDialog.description" :detail="syncDialog.detail" @close="syncDialog.open = false" @retry="reindexFiltered" />
   </div>
 </template>
 
@@ -101,6 +102,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import IntelligenceSyncDialog from '@/components/common/IntelligenceSyncDialog.vue'
 import dayjs from 'dayjs'
 import {
   listVectorIndexUsingPost,
@@ -110,9 +112,16 @@ import {
 
 const localeStore = useLocaleStore()
 const busyAction = ref('')
+const syncDialog = reactive({
+  open: false,
+  status: 'running' as 'running' | 'success' | 'error',
+  title: '',
+  description: '',
+  detail: '',
+})
 const isBusy = computed(() => Boolean(busyAction.value))
 const loading = ref(false)
-const tableLoading = computed(() => loading.value || isBusy.value)
+const tableLoading = computed(() => loading.value)
 const STATUS_OPTIONS = computed(() => [
   { label: localeStore.ll('Pending', '待处理'), value: 'PENDING' },
   { label: localeStore.ll('Processing', '处理中'), value: 'PROCESSING' },
@@ -281,17 +290,32 @@ const retryFailed = async () => {
   }
 }
 const reindexFiltered = async () => {
+  if (isBusy.value) return
   busyAction.value = 'all'
+  syncDialog.open = true
+  syncDialog.status = 'running'
+  syncDialog.title = localeStore.ll('Submitting vector reindex', '正在提交重新向量化')
+  syncDialog.description = localeStore.ll('The system is sending the request to the vector index service.', '系统正在向向量索引服务提交任务。')
+  syncDialog.detail = localeStore.ll('The backend will process up to 5,000 images in the background.', '后端将在后台处理最多 5,000 张图片。')
   try {
     const res = await reindexVectorUsingPost({ force: true }, { timeout: 120000 })
-    if (res.data.code === 0) {
-      message.success(localeStore.ll('Full vector reindex submitted', '已提交全量向量重算'))
+    if (res.data.code === 0 && res.data.data === true) {
+      syncDialog.status = 'success'
+      syncDialog.title = localeStore.ll('Vector reindex submitted', '重新向量化已提交')
+      syncDialog.description = localeStore.ll('The task is in the background queue. Refresh this page to follow its progress.', '任务已进入后台队列。刷新本页即可查看进度。')
+      syncDialog.detail = localeStore.ll('Processed assets will switch to the latest index version one by one.', '已处理的图片会逐张切换到最新索引版本。')
       await fetchData()
     } else {
-      message.error(res.data.message || localeStore.ll('Vector reindex failed', '向量重算失败'))
+      syncDialog.status = 'error'
+      syncDialog.title = localeStore.ll('Vector reindex was not accepted', '重新向量化未提交成功')
+      syncDialog.description = res.data.message || localeStore.ll('The vector service rejected this request.', '向量服务未接受本次请求。')
+      syncDialog.detail = ''
     }
-  } catch {
-    message.error(localeStore.ll('Vector reindex service is unavailable', '向量重算接口暂不可用'))
+  } catch (error: any) {
+    syncDialog.status = 'error'
+    syncDialog.title = localeStore.ll('Vector service is unavailable', '向量服务暂不可用')
+    syncDialog.description = error?.message || localeStore.ll('Check the service connection and try again.', '请检查服务连接后重试。')
+    syncDialog.detail = ''
   } finally {
     busyAction.value = ''
   }

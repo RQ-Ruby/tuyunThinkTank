@@ -1332,3 +1332,129 @@ html[lang='zh-CN'] .ty-page .ty-title {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Shared admin filter baseline: all management pages use the same control height and baseline. */
+.admin-page .admin-filter-panel {
+  margin-top: 24px !important;
+  padding: 18px !important;
+  border: 1px solid var(--ty-line) !important;
+  border-radius: 12px !important;
+  background: var(--ty-surface) !important;
+}
+
+.admin-page .admin-filter-grid,
+.admin-page .admin-filter-grid--wide {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  align-items: end !important;
+  gap: 16px 18px !important;
+}
+
+.admin-page .admin-filter-grid .ant-form-item {
+  min-width: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.admin-page .admin-filter-grid .ant-form-item-label {
+  min-height: 23px;
+  padding: 0 0 7px !important;
+  display: flex;
+  align-items: flex-end;
+}
+
+.admin-page .admin-filter-grid .ant-form-item-label > label {
+  height: 16px;
+  color: var(--ty-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 16px !important;
+  letter-spacing: 0 !important;
+  white-space: nowrap;
+}
+
+.admin-page .admin-filter-grid .ant-form-item-control,
+.admin-page .admin-filter-grid .ant-form-item-control-input,
+.admin-page .admin-filter-grid .ant-form-item-control-input-content {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+
+.admin-page .admin-filter-grid .ant-input,
+.admin-page .admin-filter-grid .ant-input-affix-wrapper,
+.admin-page .admin-filter-grid .ant-select-selector,
+.admin-page .admin-filter-grid .ant-picker,
+.admin-page .admin-filter-grid .ant-input-number,
+.admin-page .admin-filter-grid .ant-select-auto-complete {
+  width: 100% !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  line-height: 40px !important;
+  box-sizing: border-box;
+}
+
+.admin-page .admin-filter-grid .ant-input,
+.admin-page .admin-filter-grid .ant-input-affix-wrapper,
+.admin-page .admin-filter-grid .ant-select-selector,
+.admin-page .admin-filter-grid .ant-picker,
+.admin-page .admin-filter-grid .ant-input-number {
+  border: 1px solid var(--ty-line) !important;
+  border-radius: 8px !important;
+  background: var(--ty-surface) !important;
+  box-shadow: none !important;
+}
+
+.admin-page .admin-filter-grid .ant-select-selection-item,
+.admin-page .admin-filter-grid .ant-select-selection-placeholder {
+  line-height: 38px !important;
+}
+
+.admin-page .admin-filter-grid .ant-input-search-button,
+.admin-page .admin-filter-grid .filter-action .ant-btn {
+  height: 40px !important;
+  min-height: 40px !important;
+  line-height: 40px !important;
+  padding: 0 18px !important;
+  border-radius: 8px !important;
+}
+
+.admin-page .admin-filter-grid .filter-action {
+  display: flex !important;
+  min-width: 0 !important;
+  align-items: flex-end;
+}
+
+.admin-page .admin-filter-grid .filter-action .ant-btn {
+  width: 100%;
+}
+
+@media (max-width: 1200px) {
+  .admin-page .admin-filter-grid,
+  .admin-page .admin-filter-grid--wide {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 1000px) {
+  .admin-page .admin-filter-grid,
+  .admin-page .admin-filter-grid--wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-page .admin-filter-grid,
+  .admin-page .admin-filter-grid--wide {
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .admin-page .admin-filter-grid .ant-form-item-label > label {
+    white-space: normal;
+  }
+}
+.admin-page .header-actions { align-items: center !important; }
+.admin-page .header-actions .ant-btn { height: 40px !important; min-height: 40px !important; }
+.admin-page .header-actions .ant-input-search,
+.admin-page .header-actions .workflow-id-search { min-height: 40px !important; }
+.admin-page .header-actions .ant-input-search .ant-input { height: 40px !important; min-height: 40px !important; }
+.admin-page .header-actions .ant-input-search .ant-input-search-button { height: 40px !important; min-height: 40px !important; }

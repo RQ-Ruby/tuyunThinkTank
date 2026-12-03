@@ -5,6 +5,7 @@ import com.rq.tuyunthinktank.common.DeleteRequest;
 import com.rq.tuyunthinktank.common.ResultUtils;
 import com.rq.tuyunthinktank.config.TuyunProperties;
 import com.rq.tuyunthinktank.constant.UserConstant;
+import com.rq.tuyunthinktank.exception.BusinessException;
 import com.rq.tuyunthinktank.exception.ErrorCode;
 import com.rq.tuyunthinktank.exception.ThrowUtils;
 import com.rq.tuyunthinktank.manage.auth.SpaceUserAuthManager;
@@ -212,11 +213,9 @@ public class SpaceController {
         // 1. 基础参数校验
         ThrowUtils.throwIf(spaceEditRequest == null || spaceEditRequest.getId() <= 0,
                 ErrorCode.PARAMS_ERROR, "请求参数非法");
-        // 2. 转换DTO到实体
+        // 2. 转换 DTO 到实体
         Space space = new Space();
         BeanUtils.copyProperties(spaceEditRequest, space);
-        // 填充创建信息
-        spaceService.fillSpaceBySpace(space);
         // 更新编辑时间
         space.setEditTime(new Date());
         // 3. 业务规则校验
@@ -227,6 +226,12 @@ public class SpaceController {
         ThrowUtils.throwIf(!oldSpace.getUserId().equals(loginUser.getId()) &&
                         !UserRoleEnum.ADMIN.getValue().equals(loginUser.getUserRole()),
                 ErrorCode.NO_AUTH_ERROR);
+        // 只有空间级别真正变化时才重算额度；普通改名不能覆盖管理员自定义容量
+        if (spaceEditRequest.getSpaceLevel() != null
+                && !spaceEditRequest.getSpaceLevel().equals(oldSpace.getSpaceLevel())) {
+            ThrowUtils.throwIf(!userService.isAdmin(loginUser), ErrorCode.NO_AUTH_ERROR, "只有管理员可以调整空间容量级别");
+            spaceService.fillSpaceBySpace(space);
+        }
         spaceService.validSpace(space,false);
         // 5. 操作数据库
         boolean result = spaceService.updateById(space);

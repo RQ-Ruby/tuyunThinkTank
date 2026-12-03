@@ -15,7 +15,7 @@
         <transition name="page" mode="out-in"><component :is="Component" /></transition>
       </router-view>
     </main>
-    <AppFooter v-if="!isAdminArea && !isAgentArea" />
+    <AppFooter v-if="showFooter" />
   </div>
 </template>
 
@@ -30,6 +30,7 @@ const route = useRoute()
 const hideLayout = computed(() => Boolean(route.meta.hideLayout))
 const isAdminArea = computed(() => route.path.startsWith('/admin'))
 const isAgentArea = computed(() => route.path === '/agent')
+const showFooter = computed(() => ['/', '/explore', '/my_space', '/my_uploads', '/favorites', '/tag-explore', '/about', '/admin'].includes(route.path))
 </script>
 
 <style scoped>
