@@ -1,0 +1,17 @@
+{
+  "name": "tuyun-agent-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:deploy": "playwright test --grep @deploy",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:agent": "playwright test --grep @agent",
+    "test:extended": "playwright test --grep @extended"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "dotenv": "18.0.10"
+  }
+}

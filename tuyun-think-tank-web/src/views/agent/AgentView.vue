@@ -303,7 +303,7 @@
           <div class="composer-shell">
             <div class="composer-modebar">
               <span>{{ localeStore.ll('Mode', '模式') }}</span>
-              <div class="mode-options">
+              <div class="mode-options" data-testid="agent-mode-options">
                 <button
                   v-for="option in modeOptions"
                   :key="option.value"
@@ -316,6 +316,8 @@
             <a-textarea
               ref="composerInput"
               v-model:value="draft"
+              data-testid="agent-composer"
+              :data-chat-id="agent.activeChat?.id ?? ''"
               :auto-size="{ minRows: 1, maxRows: 6 }"
               :placeholder="localeStore.ll('Describe the subject, use case or comparison you need…', '描述主体、用途，或你想比较的内容…')"
               @pressEnter="handleEnter"
