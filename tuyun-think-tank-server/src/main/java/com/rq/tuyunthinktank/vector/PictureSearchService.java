@@ -14,7 +14,7 @@ import com.rq.tuyunthinktank.model.enums.PictureReviewStatusEnum;
 import com.rq.tuyunthinktank.model.vo.PictureVO;
 import com.rq.tuyunthinktank.service.PicturePermissionService;
 import com.rq.tuyunthinktank.service.PictureService;
-import com.rq.tuyunthinktank.service.UserService;
+import com.rq.tuyunthinktank.service.PictureVOAssembler;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +52,7 @@ public class PictureSearchService {
     private PicturePermissionService picturePermissionService;
 
     @Resource
-    private UserService userService;
+    private PictureVOAssembler pictureVOAssembler;
 
     @Resource
     private PictureVectorService pictureVectorService;
@@ -139,12 +139,10 @@ public class PictureSearchService {
             }
         });
 
-        Map<Long, User> userMap = loadUsers(visible);
-        List<PictureMatchVO> matches = new ArrayList<>(ranked.size());
-        for (RankedPicture item : ranked) {
-            matches.add(toMatchVO(item.picture, userMap, (double) item.score, item.matchReason));
-        }
-        return PictureMatchPageFactory.toPage(matches, request.getCurrent(), request.getPageSize());
+        List<Picture> orderedPictures = ranked.stream().map(item -> item.picture).toList();
+        Map<Long, User> userMap = pictureVOAssembler.loadUsers(orderedPictures);
+        pictureVOAssembler.requireUsers(orderedPictures, userMap);
+        return toRankedPage(ranked, userMap, request.getCurrent(), request.getPageSize());
     }
 
     /**
@@ -296,7 +294,7 @@ public class PictureSearchService {
         for (Picture picture : visiblePictures) {
             visibleIds.add(picture.getId());
         }
-        Map<Long, User> userMap = loadUsers(visiblePictures);
+        Map<Long, User> userMap = pictureVOAssembler.loadUsers(visiblePictures);
         List<PictureMatchVO> result = new ArrayList<>();
         for (PictureVectorCandidate candidate : candidates) {
             Picture picture = pictureMap.get(candidate.getPictureId());
@@ -406,23 +404,27 @@ public class PictureSearchService {
         return terms;
     }
 
-    private Map<Long, User> loadUsers(List<Picture> pictures) {
-        Set<Long> userIds = pictures.stream().map(Picture::getUserId)
-                .filter(userId -> userId != null && userId > 0).collect(java.util.stream.Collectors.toSet());
-        if (userIds.isEmpty()) return Collections.emptyMap();
-        return userService.listByIds(userIds).stream()
-                .collect(java.util.stream.Collectors.toMap(User::getId, user -> user));
+    private Page<PictureMatchVO> toRankedPage(List<RankedPicture> ranked, Map<Long, User> userMap,
+                                               int current, int pageSize) {
+        Page<PictureMatchVO> page = new Page<>(current, pageSize, ranked.size());
+        long fromLong = (long) (current - 1) * pageSize;
+        if (fromLong >= ranked.size()) {
+            page.setRecords(Collections.emptyList());
+            return page;
+        }
+        int from = (int) fromLong;
+        int to = (int) Math.min((long) ranked.size(), fromLong + pageSize);
+        List<PictureMatchVO> records = new ArrayList<>(to - from);
+        for (int i = from; i < to; i++) {
+            RankedPicture item = ranked.get(i);
+            records.add(toMatchVO(item.picture, userMap, (double) item.score, item.matchReason));
+        }
+        page.setRecords(records);
+        return page;
     }
-
     private PictureMatchVO toMatchVO(Picture picture, Map<Long, User> userMap,
                                      Double score, String matchReason) {
-        PictureVO pictureVO = PictureVO.objToVo(picture);
-        Long userId = picture.getUserId();
-        if (userId != null && userId > 0) {
-            User user = userMap.get(userId);
-            ThrowUtils.throwIf(user == null, ErrorCode.OPERATION_ERROR, "关联用户不存在");
-            pictureVO.setUser(userService.getUserVO(user));
-        }
+        PictureVO pictureVO = pictureVOAssembler.toVO(picture, userMap);
         PictureMatchVO vo = new PictureMatchVO();
         vo.setPicture(pictureVO);
         vo.setScore(score);

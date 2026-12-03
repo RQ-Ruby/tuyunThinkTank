@@ -30,6 +30,7 @@ import com.rq.tuyunthinktank.model.vo.PictureTagCategory;
 import com.rq.tuyunthinktank.model.vo.PictureVO;
 import com.rq.tuyunthinktank.service.PictureService;
 import com.rq.tuyunthinktank.service.PicturePermissionService;
+import com.rq.tuyunthinktank.service.PictureVOAssembler;
 import com.rq.tuyunthinktank.service.PictureSubmissionService;
 import com.rq.tuyunthinktank.service.index.PictureIndexSyncService;
 import com.rq.tuyunthinktank.service.SpaceService;
@@ -72,6 +73,8 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     private PictureStorageCleanup pictureStorageCleanup;
     @Resource
     private UserService userService;
+    @Resource
+    private PictureVOAssembler pictureVOAssembler;
     @Resource
     private FilePictureUpload filePictureUpload;
     @Resource
@@ -502,16 +505,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
      */
     @Override
     public PictureVO getPictureVO(Picture picture, HttpServletRequest request) {
-        PictureVO pictureVO = PictureVO.objToVo(picture);
-        // 关联用户信息（通过图片实体的 userId 字段）
-        Long userId = picture.getUserId();
-        if (userId != null && userId > 0) {
-            User user = userService.getById(userId);
-            ThrowUtils.throwIf(user == null, ErrorCode.OPERATION_ERROR, "关联用户不存在");
-            pictureVO.setUser(userService.getUserVO(user));
-        }
-
-        return pictureVO;
+        return pictureVOAssembler.toVOs(List.of(picture)).get(0);
     }
 
     /**

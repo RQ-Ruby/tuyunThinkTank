@@ -17,6 +17,7 @@ import com.rq.tuyunthinktank.model.enums.PictureReviewStatusEnum;
 import com.rq.tuyunthinktank.model.vo.PictureVO;
 import com.rq.tuyunthinktank.service.PicturePermissionService;
 import com.rq.tuyunthinktank.service.PictureService;
+import com.rq.tuyunthinktank.service.PictureVOAssembler;
 import com.rq.tuyunthinktank.vector.PictureMatchVO;
 import com.rq.tuyunthinktank.vector.PictureMatchPageFactory;
 import com.rq.tuyunthinktank.vector.PictureQueryPlan;
@@ -60,6 +61,9 @@ public class PictureAiSearchService {
 
     @Resource
     private PictureService pictureService;
+
+    @Resource
+    private PictureVOAssembler pictureVOAssembler;
 
     @Resource
     private PicturePermissionService picturePermissionService;
@@ -121,12 +125,12 @@ public class PictureAiSearchService {
             return PictureMatchPageFactory.emptyPage(request.getCurrent(), request.getPageSize());
         }
 
-        List<PictureVO> previews = new ArrayList<>(orderedCandidates.size());
+        List<Picture> previewPictures = orderedCandidates.stream().map(RecallCandidate::getPicture).toList();
+        List<PictureVO> previews = pictureVOAssembler.toVOs(previewPictures);
         Map<Long, List<String>> routeMembership = new LinkedHashMap<>();
-        for (RecallCandidate candidate : orderedCandidates) {
-            PictureVO preview = pictureService.getPictureVO(candidate.getPicture(), null);
-            candidate.setPictureVO(preview);
-            previews.add(preview);
+        for (int i = 0; i < orderedCandidates.size(); i++) {
+            RecallCandidate candidate = orderedCandidates.get(i);
+            candidate.setPictureVO(previews.get(i));
             routeMembership.put(candidate.getPictureId(), new ArrayList<>(candidate.getRoutes()));
         }
 

@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 三期向量索引管理接口。
@@ -105,16 +106,28 @@ public class PictureVectorAdminController {
             }
             return ResultUtils.success(Boolean.TRUE);
         }
+        enqueueExistingPictures(pictureIds);
+        return ResultUtils.success(Boolean.TRUE);
+    }
+
+    private void enqueueExistingPictures(List<Long> pictureIds) {
+        if (pictureIds == null || pictureIds.isEmpty()) return;
+        List<Long> uniqueIds = pictureIds.stream().filter(Objects::nonNull).distinct().toList();
+        Map<Long, Picture> pictureMap = new java.util.LinkedHashMap<>();
+        for (int start = 0; start < uniqueIds.size(); start += 500) {
+            int end = Math.min(start + 500, uniqueIds.size());
+            for (Picture picture : pictureService.listByIds(uniqueIds.subList(start, end))) {
+                pictureMap.put(picture.getId(), picture);
+            }
+        }
         for (Long pictureId : pictureIds) {
-            Picture picture = pictureService.getById(pictureId);
+            Picture picture = pictureMap.get(pictureId);
             if (picture != null) {
                 pictureIndexSyncService.enqueueAfterCommit(pictureId, picture.getRevision(),
                         Collections.singletonList(PictureIndexSyncService.TARGET_VECTOR));
             }
         }
-        return ResultUtils.success(Boolean.TRUE);
     }
-
     @PostMapping("/retry")
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<Boolean> retry(@RequestBody VectorIndexBatchRequest request) {
@@ -128,13 +141,7 @@ public class PictureVectorAdminController {
         if (request.getPictureIds() != null) {
             pictureIds.addAll(request.getPictureIds());
         }
-        for (Long pictureId : pictureIds) {
-            Picture picture = pictureService.getById(pictureId);
-            if (picture != null) {
-                pictureIndexSyncService.enqueueAfterCommit(pictureId, picture.getRevision(),
-                        Collections.singletonList(PictureIndexSyncService.TARGET_VECTOR));
-            }
-        }
+        enqueueExistingPictures(pictureIds);
         return ResultUtils.success(Boolean.TRUE);
     }
 }

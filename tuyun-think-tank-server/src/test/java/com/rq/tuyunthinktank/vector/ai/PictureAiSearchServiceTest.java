@@ -8,6 +8,7 @@ import com.rq.tuyunthinktank.model.entity.Picture;
 import com.rq.tuyunthinktank.model.vo.PictureVO;
 import com.rq.tuyunthinktank.service.PicturePermissionService;
 import com.rq.tuyunthinktank.service.PictureService;
+import com.rq.tuyunthinktank.service.PictureVOAssembler;
 import com.rq.tuyunthinktank.vector.PictureMatchVO;
 import com.rq.tuyunthinktank.vector.PictureQueryPlan;
 import com.rq.tuyunthinktank.vector.PictureQueryUnderstandingService;
@@ -44,6 +45,7 @@ class PictureAiSearchServiceTest {
     @Mock private PictureQueryUnderstandingService queryUnderstandingService;
     @Mock private PictureVectorService pictureVectorService;
     @Mock private PictureService pictureService;
+    @Mock private PictureVOAssembler pictureVOAssembler;
     @Mock private PicturePermissionService picturePermissionService;
     @Mock private PictureGraphService pictureGraphService;
     @Mock private PictureVisionReranker pictureVisionReranker;
@@ -72,15 +74,17 @@ class PictureAiSearchServiceTest {
                 picture(2L, "林间晨光", "[\"绿色\",\"森林\"]"));
         when(pictureService.listByIds(anyList())).thenReturn(pictures);
         when(picturePermissionService.filterViewable(anyList(), isNull())).thenReturn(pictures);
-        when(pictureService.getPictureVO(any(Picture.class), isNull())).thenAnswer(invocation -> {
-            Picture source = invocation.getArgument(0);
-            PictureVO vo = new PictureVO();
-            vo.setId(source.getId());
-            vo.setName(source.getName());
-            vo.setTags(List.of("蓝色", "海洋"));
-            vo.setUrl("/gallery/22.jpg");
-            vo.setThumbnailUrl("/gallery/22.jpg");
-            return vo;
+        when(pictureVOAssembler.toVOs(anyList())).thenAnswer(invocation -> {
+            List<Picture> sources = invocation.getArgument(0);
+            return sources.stream().map(source -> {
+                PictureVO vo = new PictureVO();
+                vo.setId(source.getId());
+                vo.setName(source.getName());
+                vo.setTags(List.of("蓝色", "海洋"));
+                vo.setUrl("/gallery/22.jpg");
+                vo.setThumbnailUrl("/gallery/22.jpg");
+                return vo;
+            }).toList();
         });
         when(pictureVisionReranker.score(eq("蓝色"), eq(plan.getStructuredText()), anyList(), anyMap(), anyInt()))
                 .thenReturn(Map.of(1L, 95D, 2L, 20D));
