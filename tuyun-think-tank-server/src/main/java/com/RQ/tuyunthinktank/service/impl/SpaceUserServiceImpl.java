@@ -2,7 +2,6 @@ package com.RQ.tuyunthinktank.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
-import cn.hutool.core.util.ObjectUtil;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
@@ -12,7 +11,7 @@ import com.RQ.tuyunthinktank.model.dto.spaceuser.SpaceUserQueryRequest;
 import com.RQ.tuyunthinktank.model.entity.Space;
 import com.RQ.tuyunthinktank.model.entity.SpaceUser;
 import com.RQ.tuyunthinktank.model.entity.User;
-import com.RQ.tuyunthinktank.model.vo.SpaceRoleEnum;
+import com.RQ.tuyunthinktank.model.enums.SpaceRoleEnum;
 import com.RQ.tuyunthinktank.model.vo.SpaceUserVO;
 import com.RQ.tuyunthinktank.model.vo.SpaceVO;
 import com.RQ.tuyunthinktank.model.vo.UserVO;

@@ -4,7 +4,7 @@ import cn.hutool.json.JSONUtil;
 import com.RQ.tuyunthinktank.agent.application.tool.AgentToolArguments;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
-import com.RQ.tuyunthinktank.service.PictureIndexSyncService;
+import com.RQ.tuyunthinktank.service.index.PictureIndexSyncService;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;

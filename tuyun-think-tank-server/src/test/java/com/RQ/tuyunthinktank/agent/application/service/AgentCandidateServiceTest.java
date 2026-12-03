@@ -3,6 +3,7 @@ package com.RQ.tuyunthinktank.agent.application.service;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentCandidateBatch;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentCandidateItem;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentSelection;
+import com.RQ.tuyunthinktank.agent.domain.react.AgentSelectionView;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentCandidateBatchMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentCandidateItemMapper;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentSelectionMapper;
@@ -23,6 +24,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -127,6 +129,22 @@ class AgentCandidateServiceTest {
         assertEquals(99L, existing.getSelectedBy());
     }
 
+    @Test
+    void activeSelectionsBatchesItemsAndPreservesSelectionOrder() {
+        AgentSelection first = selection(21L, 41L);
+        AgentSelection second = selection(22L, 42L);
+        when(selectionMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(first, second));
+        AgentCandidateItem firstItem = candidateItem(21L, 1, 41L);
+        AgentCandidateItem secondItem = candidateItem(22L, 2, 42L);
+        when(itemMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(secondItem, firstItem));
+
+        List<AgentSelectionView> views = service.activeSelections(11L);
+
+        assertEquals(2, views.size());
+        assertEquals(1, views.get(0).getSequenceNo());
+        assertEquals(2, views.get(1).getSequenceNo());
+        verify(itemMapper).selectList(any(QueryWrapper.class));
+    }
     private AgentCandidateItem candidateItem() {
         AgentCandidateItem item = new AgentCandidateItem();
         item.setId(21L);
@@ -138,6 +156,24 @@ class AgentCandidateServiceTest {
         return item;
     }
 
+    private AgentSelection selection(Long itemId, Long pictureId) {
+        AgentSelection selection = new AgentSelection();
+        selection.setChatId(11L);
+        selection.setBatchId(31L);
+        selection.setItemId(itemId);
+        selection.setPictureId(pictureId);
+        selection.setPictureRevision(2);
+        return selection;
+    }
+
+    private AgentCandidateItem candidateItem(Long id, int sequenceNo, Long pictureId) {
+        AgentCandidateItem item = new AgentCandidateItem();
+        item.setId(id);
+        item.setBatchId(31L);
+        item.setSequenceNo(sequenceNo);
+        item.setPictureId(pictureId);
+        return item;
+    }
     private AgentCandidateBatch candidateBatch() {
         AgentCandidateBatch batch = new AgentCandidateBatch();
         batch.setId(31L);

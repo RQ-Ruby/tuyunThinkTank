@@ -5,11 +5,9 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentAttach
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentChat;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentToolCall;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentTurn;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Builder;
 import lombok.Data;
 
-import java.util.Collections;
 import java.util.List;
 
 @Data
@@ -21,10 +19,4 @@ public class ToolContext {
     private AgentToolCall toolCall;
     private Long pictureId;
     private List<AgentAttachment> attachments;
-    private ObjectMapper objectMapper;
-    private AgentToolReporter reporter;
-
-    public List<AgentAttachment> safeAttachments() {
-        return attachments == null ? Collections.emptyList() : attachments;
-    }
 }

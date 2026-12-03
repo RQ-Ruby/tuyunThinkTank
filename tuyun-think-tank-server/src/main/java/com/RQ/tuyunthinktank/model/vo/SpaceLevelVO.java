@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.model.dto.space;
+package com.RQ.tuyunthinktank.model.vo;
 
 import lombok.Data;
 
@@ -6,7 +6,7 @@ import lombok.Data;
  * 空间等级
  */
 @Data
-public class SpaceLevel {
+public class SpaceLevelVO {
 
     private int value;
 
@@ -16,7 +16,7 @@ public class SpaceLevel {
 
     private long maxSize;
 
-    public SpaceLevel(int value, String text, long maxCount, long maxSize) {
+    public SpaceLevelVO(int value, String text, long maxCount, long maxSize) {
         this.value = value;
         this.text = text;
         this.maxCount = maxCount;

@@ -4,7 +4,6 @@ import com.RQ.tuyunthinktank.agent.domain.enums.AgentResultStatus;
 import com.RQ.tuyunthinktank.agent.domain.enums.AgentToolCallStatus;
 import com.RQ.tuyunthinktank.agent.domain.enums.AgentTurnStatus;
 import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
-import com.RQ.tuyunthinktank.agent.domain.tool.AgentToolReporter;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
@@ -50,7 +49,6 @@ class AgentConfirmationServiceTest {
     @Mock private AgentToolRegistry registry;
     @Mock private AgentToolCallMapper toolCallMapper;
     @Mock private AgentEventPublisher eventPublisher;
-    @Mock private AgentToolReporter reporter;
     @Mock private ObjectMapper objectMapper;
     @Mock private UserService userService;
     @Mock private TuyunProperties properties;

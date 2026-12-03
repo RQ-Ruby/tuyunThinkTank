@@ -10,7 +10,6 @@ import com.RQ.tuyunthinktank.agent.domain.model.ModelToolCall;
 import com.RQ.tuyunthinktank.agent.domain.react.AgentTurnContext;
 import com.RQ.tuyunthinktank.agent.domain.react.ReActEngine;
 import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
-import com.RQ.tuyunthinktank.agent.domain.tool.AgentToolReporter;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
@@ -36,10 +35,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.stream.Collectors;
 
 /** 使用 OpenAI-compatible tool_calls 的薄 ReAct 状态机。 */
 @Slf4j
@@ -55,7 +52,6 @@ public class AgentReActEngine implements ReActEngine {
     @Resource private AgentChatService chatService;
     @Resource private AgentTitleService titleService;
     @Resource private AgentToolRegistry registry;
-    @Resource private AgentToolReporter reporter;
     @Resource private AgentEventPublisher eventPublisher;
     @Resource private AgentToolCallMapper toolCallMapper;
     @Resource private AgentTurnMapper turnMapper;
@@ -213,7 +209,7 @@ public class AgentReActEngine implements ReActEngine {
         }
         ToolContext toolContext = ToolContext.builder().actor(context.getActor()).chat(context.getChat())
                 .turn(context.getTurn()).toolCall(row).pictureId(context.getPictureId()).attachments(context.getAttachments())
-                .objectMapper(objectMapper).reporter(reporter).build();
+                .build();
         ToolResult result;
         try {
             result = runWithTimeout(tool, toolContext, args, descriptor.getTimeoutMs());
@@ -298,7 +294,7 @@ public class AgentReActEngine implements ReActEngine {
                 ? List.of("还能按什么条件筛选？", "帮我总结一下当前会话")
                 : List.of("第二名为什么更适合？", "还有构图相近的作品吗？");
         ToolContext toolContext = ToolContext.builder().actor(context.getActor()).chat(context.getChat())
-                .turn(context.getTurn()).attachments(context.getAttachments()).objectMapper(objectMapper).reporter(reporter).build();
+                .turn(context.getTurn()).attachments(context.getAttachments()).build();
         try { tool.execute(toolContext, Map.of("items", items)); }
         catch (Exception e) { log.debug("兜底追问写入失败: {}", e.getMessage()); }
     }

@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.review.api.dto;
+package com.RQ.tuyunthinktank.review.api.vo;
 
 import lombok.Data;
 

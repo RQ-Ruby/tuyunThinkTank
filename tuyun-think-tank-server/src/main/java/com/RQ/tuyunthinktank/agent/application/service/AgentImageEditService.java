@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -36,7 +35,7 @@ public class AgentImageEditService {
     @Resource private AgentEditTaskMapper taskMapper;
     @Resource private PictureService pictureService;
     @Resource private PicturePermissionService permissionService;
-    @Resource private DashScopeOutPaintingClient aliYunAiApi;
+    @Resource private DashScopeOutPaintingClient outPaintingClient;
     @Resource private TuyunProperties properties;
     @Resource private ObjectMapper objectMapper;
     @Resource private com.RQ.tuyunthinktank.config.CosClientConfig cosClientConfig;
@@ -63,7 +62,7 @@ public class AgentImageEditService {
             CreateOutPaintingTaskRequest.Parameters parameters = new CreateOutPaintingTaskRequest.Parameters();
             parameters.setN(1);
             request.setParameters(parameters);
-            CreateOutPaintingTaskResponse response = aliYunAiApi.createOutPaintingTask(request);
+            CreateOutPaintingTaskResponse response = outPaintingClient.createOutPaintingTask(request);
             if (response.getOutput() == null || response.getOutput().getTaskId() == null) {
                 task.setStatus("FAILED"); task.setErrorMessage("扩图任务未返回任务编号");
             } else {

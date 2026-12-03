@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.manage.auth.annotation;
+package com.RQ.tuyunthinktank.manage.auth.config;
 
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.strategy.SaAnnotationStrategy;

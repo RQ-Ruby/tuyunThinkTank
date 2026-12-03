@@ -19,7 +19,7 @@ import com.RQ.tuyunthinktank.model.enums.PictureSubmissionStatusEnum;
 import com.RQ.tuyunthinktank.model.vo.PictureSubmissionVO;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureSubmissionService;
-import com.RQ.tuyunthinktank.service.PictureIndexSyncService;
+import com.RQ.tuyunthinktank.service.index.PictureIndexSyncService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.RQ.tuyunthinktank.review.application.event.PictureReviewedEvent;
 import com.RQ.tuyunthinktank.review.application.event.PictureSubmittedEvent;
@@ -62,7 +62,7 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
     private UserService userService;
 
     @Resource
-    private VisionAiClient visionAiApi;
+    private VisionAiClient visionAiClient;
 
     @Resource
     private PictureIndexSyncService pictureIndexSyncService;
@@ -138,7 +138,7 @@ public class PictureSubmissionServiceImpl extends ServiceImpl<PictureSubmissionM
         String detectionReason = "AI 安全检测失败，已转人工审核";
         boolean autoPass = false;
         try {
-            PictureSafetyResult safetyResult = visionAiApi.detectPictureSafety(lockedPicture.getUrl());
+            PictureSafetyResult safetyResult = visionAiClient.detectPictureSafety(lockedPicture.getUrl());
             riskLevel = safetyResult.getRiskLevel();
             detectionStatus = PictureDetectionStatusEnum.SUCCESS.getValue();
             detectionReason = safetyResult.getRiskReason();

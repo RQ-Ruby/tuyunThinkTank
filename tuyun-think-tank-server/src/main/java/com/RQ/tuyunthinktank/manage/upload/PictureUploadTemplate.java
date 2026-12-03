@@ -10,7 +10,6 @@ import com.RQ.tuyunthinktank.config.CosClientConfig;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
-import com.RQ.tuyunthinktank.manage.SaveManage;
 import com.RQ.tuyunthinktank.model.dto.file.UploadPictureResult;
 import com.qcloud.cos.model.PutObjectResult;
 import com.qcloud.cos.model.ciModel.persistence.CIUploadResult;
@@ -48,7 +47,7 @@ public abstract class PictureUploadTemplate {
     private static final Pattern INVALID_FILE_NAME_CHARS = Pattern.compile("[<>:\"/\\\\|?*]");
 
     @Resource
-    protected SaveManage cosManager;  // 对象存储管理组件
+    protected CosObjectStorage cosObjectStorage;  // 对象存储管理组件
 
     @Resource
     protected CosClientConfig cosClientConfig;  // COS客户端配置
@@ -93,10 +92,10 @@ public abstract class PictureUploadTemplate {
             try {
                 CIUploadResult ciUploadResult;
                 if (tempFile.length() > cosClientConfig.getMultipartUploadThreshold()) {
-                    cosManager.putObjectByTransferManager(uploadPath, tempFile);
-                    ciUploadResult = cosManager.processUploadedPicture(uploadPath, tempFile);
+                    cosObjectStorage.putObjectByTransferManager(uploadPath, tempFile);
+                    ciUploadResult = cosObjectStorage.processUploadedPicture(uploadPath, tempFile);
                 } else {
-                    PutObjectResult putObjectResult = cosManager.putPicture(uploadPath, tempFile);
+                    PutObjectResult putObjectResult = cosObjectStorage.putPicture(uploadPath, tempFile);
                     ciUploadResult = putObjectResult.getCiUploadResult();
                 }
                 ImageInfo imageInfo = ciUploadResult.getOriginalInfo().getImageInfo();

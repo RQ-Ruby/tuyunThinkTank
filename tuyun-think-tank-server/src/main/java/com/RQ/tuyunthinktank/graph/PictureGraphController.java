@@ -4,7 +4,6 @@ import com.RQ.tuyunthinktank.annotation.AuthCheck;
 import com.RQ.tuyunthinktank.common.BaseResponse;
 import com.RQ.tuyunthinktank.common.ResultUtils;
 import com.RQ.tuyunthinktank.constant.UserConstant;
-import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.graph.dto.GraphExploreRequest;
 import com.RQ.tuyunthinktank.graph.dto.GraphRetryRequest;
 import com.RQ.tuyunthinktank.graph.dto.GraphSearchRequest;
@@ -14,7 +13,7 @@ import com.RQ.tuyunthinktank.graph.vo.GraphRetryResultVO;
 import com.RQ.tuyunthinktank.graph.vo.GraphSearchResultVO;
 import com.RQ.tuyunthinktank.graph.vo.GraphSyncStatusVO;
 import com.RQ.tuyunthinktank.model.entity.User;
-import com.RQ.tuyunthinktank.service.UserService;
+import com.RQ.tuyunthinktank.manage.auth.LoginUserResolver;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,7 +43,7 @@ public class PictureGraphController {
      * 用户服务
      */
     @Resource
-    private UserService userService;
+    private LoginUserResolver loginUserResolver;
 
     /**
      * name: 主题相关推荐
@@ -59,7 +58,7 @@ public class PictureGraphController {
     public BaseResponse<GraphRecommendationVO> recommend(@RequestParam Long pictureId,
                                                          @RequestParam(defaultValue = "8") int limit,
                                                          HttpServletRequest request) {
-        User loginUser = getLoginUserOrNull(request);
+        User loginUser = loginUserResolver.resolveOrNull(request);
         return ResultUtils.success(pictureGraphService.recommend(pictureId, limit, loginUser));
     }
 
@@ -74,7 +73,7 @@ public class PictureGraphController {
     @PostMapping("/explore")
     public BaseResponse<GraphExploreVO> explore(@RequestBody GraphExploreRequest exploreRequest,
                                                 HttpServletRequest request) {
-        User loginUser = getLoginUserOrNull(request);
+        User loginUser = loginUserResolver.resolveOrNull(request);
         return ResultUtils.success(pictureGraphService.explore(exploreRequest, loginUser));
     }
 
@@ -89,7 +88,7 @@ public class PictureGraphController {
     @PostMapping("/search")
     public BaseResponse<GraphSearchResultVO> search(@RequestBody GraphSearchRequest searchRequest,
                                                     HttpServletRequest request) {
-        User loginUser = getLoginUserOrNull(request);
+        User loginUser = loginUserResolver.resolveOrNull(request);
         return ResultUtils.success(pictureGraphService.searchByAttributes(searchRequest, loginUser));
     }
 
@@ -123,13 +122,5 @@ public class PictureGraphController {
     @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
     public BaseResponse<GraphRetryResultVO> retry(@RequestBody GraphRetryRequest retryRequest) {
         return ResultUtils.success(pictureGraphService.retry(retryRequest));
-    }
-
-    private User getLoginUserOrNull(HttpServletRequest request) {
-        try {
-            return userService.getLoginUser(request);
-        } catch (BusinessException ignored) {
-            return null;
-        }
     }
 }

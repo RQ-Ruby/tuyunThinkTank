@@ -1,13 +1,14 @@
-package com.RQ.tuyunthinktank.service;
+package com.RQ.tuyunthinktank.service.index;
 
 import com.RQ.tuyunthinktank.event.PictureIndexRequestedEvent;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.graph.PictureGraphException;
 import com.RQ.tuyunthinktank.graph.PictureGraphService;
+import com.RQ.tuyunthinktank.model.PicturePublicationRules;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.PictureIndexSync;
-import com.RQ.tuyunthinktank.model.enums.PictureReviewStatusEnum;
+import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.vector.PictureVectorService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -64,7 +65,7 @@ public class PictureIndexOrchestrator {
         }
         try {
             Picture picture = pictureService.getById(pictureId);
-            boolean published = isPublished(picture);
+            boolean published = PicturePublicationRules.isPublished(picture);
             if (PictureIndexSyncService.TARGET_VECTOR.equals(target)) {
                 if (published) {
                     pictureVectorService.indexPicture(picture);
@@ -113,11 +114,5 @@ public class PictureIndexOrchestrator {
             log.error("图片索引失败状态更新异常，pictureId={}, revision={}, target={}",
                     pictureId, revision, target, stateException);
         }
-    }
-
-    private boolean isPublished(Picture picture) {
-        return picture != null
-                && !Integer.valueOf(1).equals(picture.getIsDraft())
-                && Integer.valueOf(PictureReviewStatusEnum.PASS.getValue()).equals(picture.getReviewStatus());
     }
 }

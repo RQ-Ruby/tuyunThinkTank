@@ -1,7 +1,8 @@
-package com.RQ.tuyunthinktank.service;
+package com.RQ.tuyunthinktank.service.index;
 
 import com.RQ.tuyunthinktank.event.PictureIndexRequestedEvent;
 import com.RQ.tuyunthinktank.graph.PictureGraphService;
+import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.PictureIndexSync;
 import com.RQ.tuyunthinktank.model.enums.PictureReviewStatusEnum;

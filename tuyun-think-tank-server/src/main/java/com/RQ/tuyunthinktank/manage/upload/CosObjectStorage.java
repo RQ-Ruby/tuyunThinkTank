@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.manage;
+package com.RQ.tuyunthinktank.manage.upload;
 
 import cn.hutool.core.io.FileUtil;
 import com.RQ.tuyunthinktank.config.CosClientConfig;
@@ -17,7 +17,6 @@ import com.qcloud.cos.transfer.Upload;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import javax.annotation.Resource;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,16 +27,18 @@ import java.util.List;
  */
 @Slf4j
 @Component
-public class SaveManage {
+public class CosObjectStorage {
 
-    @Resource
-    private CosClientConfig cosClientConfig;
+    private final CosClientConfig cosClientConfig;
+    private final COSClient cosClient;
+    private final TransferManager transferManager;
 
-    @Resource
-    private COSClient cosClient;
-
-    @Resource
-    private TransferManager transferManager;
+    public CosObjectStorage(CosClientConfig cosClientConfig, COSClient cosClient,
+                            TransferManager transferManager) {
+        this.cosClientConfig = cosClientConfig;
+        this.cosClient = cosClient;
+        this.transferManager = transferManager;
+    }
 
 
     /**

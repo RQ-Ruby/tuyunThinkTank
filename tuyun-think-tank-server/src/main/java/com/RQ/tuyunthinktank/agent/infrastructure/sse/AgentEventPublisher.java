@@ -133,11 +133,11 @@ public class AgentEventPublisher {
         }
     }
 
-    private void sendHeartbeat(SseEmitter emitter, String data) {
+    private void sendHeartbeat(Long turnId, SseEmitter emitter, String data) {
         try {
             emitter.send(SseEmitter.event().name("heartbeat").data(data));
         } catch (Exception e) {
-            // 心跳失败由下一次发送或客户端关闭时清理
+            removeEmitter(turnId, emitter);
         }
     }
 
@@ -145,7 +145,7 @@ public class AgentEventPublisher {
         for (Map.Entry<Long, CopyOnWriteArrayList<SseEmitter>> entry : emitters.entrySet()) {
             String data = toJson(Map.of("timestamp", OffsetDateTime.now().toString()));
             for (SseEmitter emitter : entry.getValue()) {
-                sendHeartbeat(emitter, data);
+                sendHeartbeat(entry.getKey(), emitter, data);
             }
         }
     }

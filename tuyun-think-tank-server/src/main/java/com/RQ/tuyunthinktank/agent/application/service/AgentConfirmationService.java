@@ -5,7 +5,6 @@ import com.RQ.tuyunthinktank.agent.domain.enums.AgentToolCallStatus;
 import com.RQ.tuyunthinktank.agent.domain.enums.AgentTurnStatus;
 import com.RQ.tuyunthinktank.agent.domain.model.AgentActor;
 import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
-import com.RQ.tuyunthinktank.agent.domain.tool.AgentToolReporter;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolResult;
 import com.RQ.tuyunthinktank.agent.infrastructure.persistence.entity.AgentChat;
@@ -33,7 +32,6 @@ public class AgentConfirmationService {
     @Resource private AgentToolRegistry registry;
     @Resource private AgentToolCallMapper toolCallMapper;
     @Resource private AgentEventPublisher eventPublisher;
-    @Resource private AgentToolReporter reporter;
     @Resource private ObjectMapper objectMapper;
     @Resource private UserService userService;
     @Resource private TuyunProperties properties;
@@ -125,7 +123,7 @@ public class AgentConfirmationService {
             args = args == null ? new LinkedHashMap<>() : new LinkedHashMap<>(args);
             args.put("confirmed", true);
             ToolContext context = ToolContext.builder().actor(actor).chat(chat).turn(turn).toolCall(call)
-                    .objectMapper(objectMapper).reporter(reporter).build();
+                    .build();
             result = tool.execute(context, args);
             if (result == null) {
                 result = ToolResult.failed("工具没有返回执行结果", "EMPTY_TOOL_RESULT", false);

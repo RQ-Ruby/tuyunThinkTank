@@ -19,7 +19,7 @@ import java.util.Map;
 @Component
 public class GetEditResultTool implements AgentTool {
     @Resource private AgentImageEditService editService;
-    @Resource private DashScopeOutPaintingClient aliYunAiApi;
+    @Resource private DashScopeOutPaintingClient outPaintingClient;
     @Resource private AgentEditTaskMapper taskMapper;
 
     @Override public ToolDescriptor descriptor() {
@@ -36,7 +36,7 @@ public class GetEditResultTool implements AgentTool {
         catch (Exception e) { return ToolResult.denied("预览任务不存在"); }
         if (task.getExternalTaskId() != null && !"SUCCEEDED".equals(task.getStatus())) {
             try {
-                GetOutPaintingTaskResponse response = aliYunAiApi.getOutPaintingTask(task.getExternalTaskId());
+                GetOutPaintingTaskResponse response = outPaintingClient.getOutPaintingTask(task.getExternalTaskId());
                 if (response.getOutput() != null) {
                     task.setStatus(response.getOutput().getTaskStatus());
                     if (response.getOutput().getOutputImageUrl() != null) task.setPreviewUrl(response.getOutput().getOutputImageUrl());

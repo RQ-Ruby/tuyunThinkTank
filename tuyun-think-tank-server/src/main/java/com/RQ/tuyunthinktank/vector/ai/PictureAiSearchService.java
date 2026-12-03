@@ -10,6 +10,7 @@ import com.RQ.tuyunthinktank.graph.PictureGraphService;
 import com.RQ.tuyunthinktank.graph.dto.GraphExploreRequest;
 import com.RQ.tuyunthinktank.graph.vo.GraphExploreVO;
 import com.RQ.tuyunthinktank.graph.vo.GraphPictureMatchVO;
+import com.RQ.tuyunthinktank.model.PicturePublicationRules;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.PictureReviewStatusEnum;
@@ -17,6 +18,7 @@ import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.vector.PictureMatchVO;
+import com.RQ.tuyunthinktank.vector.PictureMatchPageFactory;
 import com.RQ.tuyunthinktank.vector.PictureQueryPlan;
 import com.RQ.tuyunthinktank.vector.PictureQueryUnderstandingService;
 import com.RQ.tuyunthinktank.vector.PictureVectorCandidate;
@@ -84,7 +86,7 @@ public class PictureAiSearchService {
      */
     public Page<PictureMatchVO> search(SemanticSearchRequest request, User loginUser) {
         ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR, "请求参数不能为空");
-        validatePage(request.getCurrent(), request.getPageSize());
+        PictureMatchPageFactory.validatePage(request.getCurrent(), request.getPageSize(), tuyunProperties);
         String query = firstNotBlank(request.getQuery(), request.getSearchText());
         ThrowUtils.throwIf(StrUtil.isBlank(query), ErrorCode.PARAMS_ERROR, "画面描述不能为空");
         if (query.length() > 1000) {
@@ -116,7 +118,7 @@ public class PictureAiSearchService {
         }
         List<RecallCandidate> orderedCandidates = interleaveVisibleCandidates(routes, candidates, pictureMap, rerankLimit);
         if (orderedCandidates.isEmpty()) {
-            return emptyPage(request.getCurrent(), request.getPageSize());
+            return PictureMatchPageFactory.emptyPage(request.getCurrent(), request.getPageSize());
         }
 
         List<PictureVO> previews = new ArrayList<>(orderedCandidates.size());
@@ -140,7 +142,7 @@ public class PictureAiSearchService {
         }
 
         List<PictureMatchVO> matches = buildMatches(orderedCandidates, aiScores, aiEvaluated);
-        return toPage(matches, request.getCurrent(), request.getPageSize());
+        return PictureMatchPageFactory.toPage(matches, request.getCurrent(), request.getPageSize());
     }
 
     private void recallByVector(PictureQueryPlan plan, int limit,
@@ -287,7 +289,7 @@ public class PictureAiSearchService {
         List<Picture> pictures = pictureService.listByIds(new ArrayList<>(ids));
         List<Picture> published = new ArrayList<>();
         for (Picture picture : pictures) {
-            if (isPublished(picture) && (spaceId == null || Objects.equals(spaceId, picture.getSpaceId()))) {
+            if (PicturePublicationRules.isPublished(picture) && (spaceId == null || Objects.equals(spaceId, picture.getSpaceId()))) {
                 published.add(picture);
             }
         }
@@ -418,41 +420,6 @@ public class PictureAiSearchService {
             }
         }
         return hits;
-    }
-
-    private boolean isPublished(Picture picture) {
-        return picture != null
-                && !Integer.valueOf(1).equals(picture.getIsDraft())
-                && Integer.valueOf(PictureReviewStatusEnum.PASS.getValue()).equals(picture.getReviewStatus());
-    }
-
-    private Page<PictureMatchVO> toPage(List<PictureMatchVO> matches, int current, int pageSize) {
-        Page<PictureMatchVO> page = new Page<>(current, pageSize, matches.size());
-        long fromLong = (long) (current - 1) * pageSize;
-        if (fromLong >= matches.size()) {
-            page.setRecords(Collections.emptyList());
-            return page;
-        }
-        int from = (int) fromLong;
-        int to = (int) Math.min((long) matches.size(), fromLong + pageSize);
-        page.setRecords(new ArrayList<>(matches.subList(from, to)));
-        return page;
-    }
-
-    private Page<PictureMatchVO> emptyPage(int current, int pageSize) {
-        Page<PictureMatchVO> page = new Page<>(current, pageSize, 0);
-        page.setRecords(Collections.emptyList());
-        return page;
-    }
-
-    private void validatePage(int current, int pageSize) {
-        if (current <= 0 || pageSize <= 0) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "分页参数错误");
-        }
-        int maxPageSize = Math.max(1, tuyunProperties.getBatch().getMaxPageSize());
-        if (pageSize > maxPageSize) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "单页数量超过配置限制");
-        }
     }
 
     private String firstNotBlank(String first, String second) {

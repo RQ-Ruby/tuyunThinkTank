@@ -1,6 +1,5 @@
 package com.RQ.tuyunthinktank.service.impl;
 
-import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjUtil;
 import cn.hutool.core.util.RandomUtil;
@@ -14,7 +13,7 @@ import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
-import com.RQ.tuyunthinktank.manage.FileManage;
+import com.RQ.tuyunthinktank.manage.upload.PictureStorageCleanup;
 import com.RQ.tuyunthinktank.manage.auth.SpaceUserAuthManager;
 import com.RQ.tuyunthinktank.manage.auth.model.SpaceUserPermissionConstant;
 import com.RQ.tuyunthinktank.manage.upload.FilePictureUpload;
@@ -32,7 +31,7 @@ import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureSubmissionService;
-import com.RQ.tuyunthinktank.service.PictureIndexSyncService;
+import com.RQ.tuyunthinktank.service.index.PictureIndexSyncService;
 import com.RQ.tuyunthinktank.service.SpaceService;
 import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -70,7 +69,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         implements PictureService {
 
     @Resource
-    private FileManage fileManage;
+    private PictureStorageCleanup pictureStorageCleanup;
     @Resource
     private UserService userService;
     @Resource
@@ -95,7 +94,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
     @Resource
     private TransactionTemplate transactionTemplate;
     @Resource
-    private DashScopeOutPaintingClient aliYunAiApi;
+    private DashScopeOutPaintingClient outPaintingClient;
 
     @Resource
     private TuyunProperties tuyunProperties;
@@ -316,7 +315,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
         });
 
         if (finalOldPicture != null && !Objects.equals(finalOldPicture.getUrl(), picture.getUrl())) {
-            fileManage.clearPictureFile(finalOldPicture);
+            pictureStorageCleanup.clearPictureFile(finalOldPicture);
         }
         if (finalId != null) {
             invalidatePictureDetailCache(finalId);
@@ -445,8 +444,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
                 sortOrder.equals("ascend"),  // 判断排序方向
                 sortField);  // 排序字段
 
-        // 排序
-        queryWrapper.orderBy(StrUtil.isNotEmpty(sortField), sortOrder.equals("ascend"), sortField);
+
         return queryWrapper;
     }
 
@@ -655,11 +653,6 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             }
 
         }
-        // 打印所有图片URL
-        for (String imgUrl : imgUrlList) {
-            System.out.println(imgUrl);
-        }
-
 
         return uploadCount;  // 返回实际成功数量
 
@@ -790,7 +783,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
 
         // 3. 异步清理文件（在事务提交后执行）
         // 说明：分离文件操作与数据库事务，避免分布式文件系统延迟影响事务性能
-        fileManage.clearPictureFile(oldPicture);
+        pictureStorageCleanup.clearPictureFile(oldPicture);
         invalidatePictureDetailCache(pictureId);
         invalidatePictureListCache();
         pictureIndexSyncService.enqueueAfterCommit(pictureId, oldPicture.getRevision(),
@@ -1044,7 +1037,7 @@ public class PictureServiceImpl extends ServiceImpl<PictureMapper, Picture>
             outPaintingRequest.setParameters(createPictureOutPaintingTaskRequest.getParameters());
         }
         // 4. 调用 AI 服务创建扩图任务
-        return aliYunAiApi.createOutPaintingTask(outPaintingRequest);
+        return outPaintingClient.createOutPaintingTask(outPaintingRequest);
     }
 
 }

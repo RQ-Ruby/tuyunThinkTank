@@ -30,7 +30,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import javax.annotation.Resource;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,7 +75,7 @@ public class AgentTurnService {
         AgentTurnContext context = AgentTurnContext.builder().actor(actor).chat(chat).turn(turn)
                 .userMessage(request.getMessage()).generationMode(request.getGenerationMode()).pictureId(request.getPictureId())
                 .attachments(attachments).tools(tools)
-                .eventPublisher(eventPublisher).selections(candidateService.activeSelections(chatId))
+                .selections(candidateService.activeSelections(chatId))
                 .lastBatchSummary(candidateService.lastBatchSummary(chatId)).build();
         agentExecutor.execute(() -> reActEngine.run(context));
         return toStart(turn);

@@ -18,7 +18,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.Date;
 
 /** 本地文件存储回退：COS 不可用时仍能完成本地开发和审批测试。 */
 @Slf4j
@@ -89,7 +88,10 @@ public class LocalPictureStorage {
     /** 解析 WebP 头；解析失败时返回 0x0，图片仍可保存和检索。 */
     private int[] webpDimensions(File file) {
         try {
-            byte[] bytes = Files.readAllBytes(file.toPath());
+            byte[] bytes;
+            try (java.io.InputStream input = Files.newInputStream(file.toPath())) {
+                bytes = input.readNBytes(30);
+            }
             if (bytes.length < 30 || bytes[0] != 'R' || bytes[1] != 'I' || bytes[2] != 'F' || bytes[3] != 'F') return null;
             String type = new String(bytes, 12, 4, java.nio.charset.StandardCharsets.US_ASCII);
             if ("VP8X".equals(type)) {

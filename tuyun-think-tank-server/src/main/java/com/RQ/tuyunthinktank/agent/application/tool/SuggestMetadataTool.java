@@ -20,7 +20,7 @@ import java.util.Map;
 public class SuggestMetadataTool implements AgentTool {
     @Resource private PictureService pictureService;
     @Resource private PicturePermissionService permissionService;
-    @Resource private VisionAiClient visionAiApi;
+    @Resource private VisionAiClient visionAiClient;
 
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("suggest_metadata").displayName("生成图片资料").category("AI")
@@ -36,7 +36,7 @@ public class SuggestMetadataTool implements AgentTool {
         if (picture == null || !permissionService.canView(picture, context.getActor().getUser())) {
             return ToolResult.denied("图片不存在或没有查看权限");
         }
-        PictureRecognitionResult result = visionAiApi.recognizePicture(picture.getUrl());
+        PictureRecognitionResult result = visionAiClient.recognizePicture(picture.getUrl());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("pictureId", id);
         data.put("description", result.getDescription());

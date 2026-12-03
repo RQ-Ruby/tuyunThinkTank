@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.model.vo;
+package com.RQ.tuyunthinktank.model.enums;
 
 import cn.hutool.core.util.ObjUtil;
 import lombok.Getter;

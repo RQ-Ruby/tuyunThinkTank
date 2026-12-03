@@ -7,11 +7,14 @@ import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
+import com.RQ.tuyunthinktank.model.PicturePublicationRules;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.PictureReviewStatusEnum;
+import com.RQ.tuyunthinktank.model.vo.PictureVO;
 import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureService;
+import com.RQ.tuyunthinktank.service.UserService;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +52,9 @@ public class PictureSearchService {
     private PicturePermissionService picturePermissionService;
 
     @Resource
+    private UserService userService;
+
+    @Resource
     private PictureVectorService pictureVectorService;
 
     @Resource
@@ -69,7 +75,7 @@ public class PictureSearchService {
      */
     public Page<PictureMatchVO> keywordSearch(KeywordSearchRequest request, User loginUser) {
         ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR, "请求参数不能为空");
-        validatePage(request.getCurrent(), request.getPageSize());
+        PictureMatchPageFactory.validatePage(request.getCurrent(), request.getPageSize(), tuyunProperties);
         String keyword = firstNotBlank(request.getKeyword(), request.getSearchText());
         if (StrUtil.isNotBlank(keyword) && keyword.length() > 200) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "搜索词不能超过 200 字");
@@ -133,11 +139,12 @@ public class PictureSearchService {
             }
         });
 
+        Map<Long, User> userMap = loadUsers(visible);
         List<PictureMatchVO> matches = new ArrayList<>(ranked.size());
         for (RankedPicture item : ranked) {
-            matches.add(toMatchVO(item.picture, (double) item.score, item.matchReason));
+            matches.add(toMatchVO(item.picture, userMap, (double) item.score, item.matchReason));
         }
-        return toPage(matches, request.getCurrent(), request.getPageSize());
+        return PictureMatchPageFactory.toPage(matches, request.getCurrent(), request.getPageSize());
     }
 
     /**
@@ -149,7 +156,7 @@ public class PictureSearchService {
      */
     public Page<PictureMatchVO> semanticSearch(SemanticSearchRequest request, User loginUser) {
         ThrowUtils.throwIf(request == null, ErrorCode.PARAMS_ERROR, "请求参数不能为空");
-        validatePage(request.getCurrent(), request.getPageSize());
+        PictureMatchPageFactory.validatePage(request.getCurrent(), request.getPageSize(), tuyunProperties);
         String query = firstNotBlank(request.getQuery(), request.getSearchText());
         ThrowUtils.throwIf(StrUtil.isBlank(query), ErrorCode.PARAMS_ERROR, "画面描述不能为空");
         if (query.length() > 1000) {
@@ -179,7 +186,7 @@ public class PictureSearchService {
     public Page<PictureMatchVO> similarByPicture(SimilarSearchRequest request, User loginUser) {
         ThrowUtils.throwIf(request == null || request.getPictureId() == null,
                 ErrorCode.PARAMS_ERROR, "参考图片 ID 不能为空");
-        validatePage(request.getCurrent(), request.getPageSize());
+        PictureMatchPageFactory.validatePage(request.getCurrent(), request.getPageSize(), tuyunProperties);
         ensureVectorReady();
         Long spaceId = request.getSpaceId();
         if (spaceId != null) {
@@ -188,7 +195,7 @@ public class PictureSearchService {
         final Picture source = pictureService.getById(request.getPictureId());
         ThrowUtils.throwIf(source == null, ErrorCode.NOT_FOUND_ERROR, "参考图片不存在");
         picturePermissionService.assertCanView(source, loginUser);
-        ThrowUtils.throwIf(!isPublished(source), ErrorCode.PARAMS_ERROR, "只有已发布图片可以作为参考图");
+        ThrowUtils.throwIf(!PicturePublicationRules.isPublished(source), ErrorCode.PARAMS_ERROR, "只有已发布图片可以作为参考图");
         if (spaceId != null && !Objects.equals(spaceId, source.getSpaceId())) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "参考图片不属于指定空间");
         }
@@ -216,7 +223,7 @@ public class PictureSearchService {
      */
     public Page<PictureMatchVO> similarByFile(MultipartFile file, Long spaceId, int current,
                                                int pageSize, User loginUser) {
-        validatePage(current, pageSize);
+        PictureMatchPageFactory.validatePage(current, pageSize, tuyunProperties);
         ensureVectorReady();
         if (spaceId != null) {
             picturePermissionService.assertCanViewSpace(spaceId, loginUser);
@@ -259,7 +266,7 @@ public class PictureSearchService {
             }
             limit = nextLimit;
         }
-        return toPage(matches, current, pageSize);
+        return PictureMatchPageFactory.toPage(matches, current, pageSize);
     }
 
     private List<PictureMatchVO> resolveMatches(List<PictureVectorCandidate> candidates, Long spaceId,
@@ -279,7 +286,7 @@ public class PictureSearchService {
         List<Picture> pictures = pictureService.listByIds(ids);
         Map<Long, Picture> pictureMap = new LinkedHashMap<>();
         for (Picture picture : pictures) {
-            if (isPublished(picture) && (spaceId == null || Objects.equals(spaceId, picture.getSpaceId()))) {
+            if (PicturePublicationRules.isPublished(picture) && (spaceId == null || Objects.equals(spaceId, picture.getSpaceId()))) {
                 pictureMap.put(picture.getId(), picture);
             }
         }
@@ -289,11 +296,12 @@ public class PictureSearchService {
         for (Picture picture : visiblePictures) {
             visibleIds.add(picture.getId());
         }
+        Map<Long, User> userMap = loadUsers(visiblePictures);
         List<PictureMatchVO> result = new ArrayList<>();
         for (PictureVectorCandidate candidate : candidates) {
             Picture picture = pictureMap.get(candidate.getPictureId());
             if (picture != null && visibleIds.contains(picture.getId())) {
-                result.add(toMatchVO(picture, candidate.getScore(), candidate.getMatchReason()));
+                result.add(toMatchVO(picture, userMap, candidate.getScore(), candidate.getMatchReason()));
             }
         }
         return result;
@@ -384,22 +392,6 @@ public class PictureSearchService {
         }
     }
 
-    private boolean isPublished(Picture picture) {
-        return picture != null
-                && !Integer.valueOf(1).equals(picture.getIsDraft())
-                && Integer.valueOf(PictureReviewStatusEnum.PASS.getValue()).equals(picture.getReviewStatus());
-    }
-
-    private void validatePage(int current, int pageSize) {
-        if (current <= 0 || pageSize <= 0) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "分页参数错误");
-        }
-        int maxPageSize = Math.max(1, tuyunProperties.getBatch().getMaxPageSize());
-        if (pageSize > maxPageSize) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "单页数量超过配置限制");
-        }
-    }
-
     private List<String> splitTerms(String text) {
         String[] parts = text.trim().split("\\s+");
         List<String> terms = new ArrayList<>();
@@ -414,22 +406,25 @@ public class PictureSearchService {
         return terms;
     }
 
-    private Page<PictureMatchVO> toPage(List<PictureMatchVO> matches, int current, int pageSize) {
-        Page<PictureMatchVO> page = new Page<>(current, pageSize, matches.size());
-        long fromLong = (long) (current - 1) * pageSize;
-        if (fromLong >= matches.size()) {
-            page.setRecords(Collections.emptyList());
-            return page;
-        }
-        int from = (int) fromLong;
-        int to = (int) Math.min((long) matches.size(), fromLong + pageSize);
-        page.setRecords(new ArrayList<>(matches.subList(from, to)));
-        return page;
+    private Map<Long, User> loadUsers(List<Picture> pictures) {
+        Set<Long> userIds = pictures.stream().map(Picture::getUserId)
+                .filter(userId -> userId != null && userId > 0).collect(java.util.stream.Collectors.toSet());
+        if (userIds.isEmpty()) return Collections.emptyMap();
+        return userService.listByIds(userIds).stream()
+                .collect(java.util.stream.Collectors.toMap(User::getId, user -> user));
     }
 
-    private PictureMatchVO toMatchVO(Picture picture, Double score, String matchReason) {
+    private PictureMatchVO toMatchVO(Picture picture, Map<Long, User> userMap,
+                                     Double score, String matchReason) {
+        PictureVO pictureVO = PictureVO.objToVo(picture);
+        Long userId = picture.getUserId();
+        if (userId != null && userId > 0) {
+            User user = userMap.get(userId);
+            ThrowUtils.throwIf(user == null, ErrorCode.OPERATION_ERROR, "关联用户不存在");
+            pictureVO.setUser(userService.getUserVO(user));
+        }
         PictureMatchVO vo = new PictureMatchVO();
-        vo.setPicture(pictureService.getPictureVO(picture, null));
+        vo.setPicture(pictureVO);
         vo.setScore(score);
         vo.setMatchReason(matchReason);
         return vo;

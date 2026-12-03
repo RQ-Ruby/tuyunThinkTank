@@ -1,12 +1,10 @@
 package com.RQ.tuyunthinktank.controller;
-import cn.hutool.json.JSONUtil;
 import com.RQ.tuyunthinktank.annotation.AuthCheck;
 import com.RQ.tuyunthinktank.common.BaseResponse;
 import com.RQ.tuyunthinktank.common.DeleteRequest;
 import com.RQ.tuyunthinktank.common.ResultUtils;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.constant.UserConstant;
-import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import com.RQ.tuyunthinktank.manage.auth.SpaceUserAuthManager;
@@ -15,6 +13,7 @@ import com.RQ.tuyunthinktank.model.entity.Space;
 import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.SpaceLevelEnum;
 import com.RQ.tuyunthinktank.model.enums.UserRoleEnum;
+import com.RQ.tuyunthinktank.model.vo.SpaceLevelVO;
 import com.RQ.tuyunthinktank.model.vo.SpaceVO;
 import com.RQ.tuyunthinktank.service.SpaceService;
 import com.RQ.tuyunthinktank.service.UserService;
@@ -54,12 +53,12 @@ public class SpaceController {
  * 获取空间级别列表
  */
     @GetMapping("/list/level")
-    public BaseResponse<List<SpaceLevel>> listSpaceLevel() {
-        // 将枚举值流式处理为SpaceLevel对象列表
-        List<SpaceLevel> spaceLevelList = Arrays.stream(SpaceLevelEnum.values())
+    public BaseResponse<List<SpaceLevelVO>> listSpaceLevel() {
+        // 将枚举值流式处理为SpaceLevelVO对象列表
+        List<SpaceLevelVO> spaceLevelList = Arrays.stream(SpaceLevelEnum.values())
                 .map(spaceLevelEnum ->
                         // 构造空间级别传输对象
-                        new SpaceLevel(
+                        new SpaceLevelVO(
                                 spaceLevelEnum.getValue(),     // 级别标识值
                                 spaceLevelEnum.getText(),      // 级别描述文本
                                 spaceLevelEnum.getMaxCount(),  // 允许的最大文件数

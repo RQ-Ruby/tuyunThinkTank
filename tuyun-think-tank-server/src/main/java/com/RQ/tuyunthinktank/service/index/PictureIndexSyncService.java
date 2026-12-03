@@ -1,4 +1,4 @@
-package com.RQ.tuyunthinktank.service;
+package com.RQ.tuyunthinktank.service.index;
 
 import com.RQ.tuyunthinktank.event.PictureIndexRequestedEvent;
 import com.RQ.tuyunthinktank.mapper.PictureIndexSyncMapper;
@@ -87,6 +87,15 @@ public class PictureIndexSyncService {
     public PictureIndexSync getByPictureAndTarget(Long pictureId, String targetType) {
         return pictureIndexSyncMapper.selectOne(new QueryWrapper<PictureIndexSync>()
                 .eq("picture_id", pictureId)
+                .eq("target_type", targetType));
+    }
+
+    public List<PictureIndexSync> listByPictureIdsAndTarget(Collection<Long> pictureIds, String targetType) {
+        if (pictureIds == null || pictureIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return pictureIndexSyncMapper.selectList(new QueryWrapper<PictureIndexSync>()
+                .in("picture_id", pictureIds)
                 .eq("target_type", targetType));
     }
 

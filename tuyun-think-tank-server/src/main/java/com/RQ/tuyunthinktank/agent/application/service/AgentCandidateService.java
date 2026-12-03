@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /** 候选批次、卡片选择和“上一批第二张”语义的持久化服务。 */
@@ -212,9 +213,14 @@ public class AgentCandidateService {
         List<AgentSelection> selections = selectionMapper.selectList(new QueryWrapper<AgentSelection>()
                 .eq("chatId", chatId).eq("isActive", 1).orderByAsc("selectedAt"));
         if (selections.isEmpty()) return Collections.emptyList();
+        List<Long> itemIds = selections.stream().map(AgentSelection::getItemId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, AgentCandidateItem> itemMap = itemIds.isEmpty() ? Collections.emptyMap()
+                : itemMapper.selectList(new QueryWrapper<AgentCandidateItem>().in("id", itemIds)).stream()
+                .collect(java.util.stream.Collectors.toMap(AgentCandidateItem::getId, item -> item));
         List<AgentSelectionView> views = new ArrayList<>();
         for (AgentSelection selection : selections) {
-            AgentCandidateItem item = itemMapper.selectById(selection.getItemId());
+            AgentCandidateItem item = itemMap.get(selection.getItemId());
             if (item == null) continue;
             views.add(AgentSelectionView.builder()
                     .batchId(selection.getBatchId())

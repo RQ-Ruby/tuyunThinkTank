@@ -2,13 +2,11 @@ package com.RQ.tuyunthinktank.manage.upload;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
-import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.annotation.Resource;
 import java.io.File;
 import java.util.Locale;
 
@@ -17,9 +15,6 @@ import java.util.Locale;
  */
 @Service
 public class FilePictureUpload extends PictureUploadTemplate {
-    @Resource
-    private TuyunProperties tuyunProperties;
-
     @Override
     protected void validPicture(Object inputSource) {
         MultipartFile multipartFile = (MultipartFile) inputSource;
@@ -30,14 +25,14 @@ public class FilePictureUpload extends PictureUploadTemplate {
 
         // 2. 文件大小校验
         long fileSize = multipartFile.getSize();
-        ThrowUtils.throwIf(fileSize > tuyunProperties.getUpload().getFileMaxSize(),
+        ThrowUtils.throwIf(fileSize > properties.getUpload().getFileMaxSize(),
                 ErrorCode.PARAMS_ERROR, "文件大小不能超过20MB");
 
         // 3. 文件格式校验
         String originalFilename = multipartFile.getOriginalFilename();
         String fileExtension = StrUtil.blankToDefault(FileUtil.getSuffix(originalFilename), "")
                 .toLowerCase(Locale.ROOT);
-        ThrowUtils.throwIf(!tuyunProperties.getUpload().getAllowedExtensions().contains(fileExtension),
+        ThrowUtils.throwIf(!properties.getUpload().getAllowedExtensions().contains(fileExtension),
                 ErrorCode.PARAMS_ERROR, "仅支持JPG/PNG/WEBP格式");
     }
 

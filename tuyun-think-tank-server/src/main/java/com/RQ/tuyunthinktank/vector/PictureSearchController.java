@@ -2,9 +2,8 @@ package com.RQ.tuyunthinktank.vector;
 
 import com.RQ.tuyunthinktank.common.BaseResponse;
 import com.RQ.tuyunthinktank.common.ResultUtils;
-import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.model.entity.User;
-import com.RQ.tuyunthinktank.service.UserService;
+import com.RQ.tuyunthinktank.manage.auth.LoginUserResolver;
 import com.RQ.tuyunthinktank.vector.ai.PictureAiSearchService;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.http.MediaType;
@@ -29,7 +28,7 @@ public class PictureSearchController {
     private PictureSearchService pictureSearchService;
 
     @Resource
-    private UserService userService;
+    private LoginUserResolver loginUserResolver;
 
     @Resource
     private PictureAiSearchService pictureAiSearchService;
@@ -44,7 +43,7 @@ public class PictureSearchController {
     @PostMapping("/keyword")
     public BaseResponse<Page<PictureMatchVO>> keyword(@RequestBody KeywordSearchRequest request,
                                                        HttpServletRequest httpRequest) {
-        User loginUser = getLoginUserOrNull(httpRequest);
+        User loginUser = loginUserResolver.resolveOrNull(httpRequest);
         return ResultUtils.success(pictureSearchService.keywordSearch(request, loginUser));
     }
 
@@ -58,7 +57,7 @@ public class PictureSearchController {
     @PostMapping("/semantic")
     public BaseResponse<Page<PictureMatchVO>> semantic(@RequestBody SemanticSearchRequest request,
                                                         HttpServletRequest httpRequest) {
-        User loginUser = getLoginUserOrNull(httpRequest);
+        User loginUser = loginUserResolver.resolveOrNull(httpRequest);
         if (request != null && Boolean.TRUE.equals(request.getAiEnabled())) {
             return ResultUtils.success(pictureAiSearchService.search(request, loginUser));
         }
@@ -82,7 +81,7 @@ public class PictureSearchController {
             @RequestParam(value = "current", defaultValue = "1") int current,
             @RequestParam(value = "pageSize", defaultValue = "10") int pageSize,
             HttpServletRequest httpRequest) {
-        User loginUser = getLoginUserOrNull(httpRequest);
+        User loginUser = loginUserResolver.resolveOrNull(httpRequest);
         return ResultUtils.success(pictureSearchService.similarByFile(
                 file, spaceId, current, pageSize, loginUser));
     }
@@ -97,18 +96,10 @@ public class PictureSearchController {
     @PostMapping("/similar/by-id")
     public BaseResponse<Page<PictureMatchVO>> similarById(@RequestBody SimilarSearchRequest request,
                                                            HttpServletRequest httpRequest) {
-        User loginUser = getLoginUserOrNull(httpRequest);
+        User loginUser = loginUserResolver.resolveOrNull(httpRequest);
         return ResultUtils.success(pictureSearchService.similarByPicture(request, loginUser));
     }
 
     /**
      * 游客访问公共图库时允许没有登录态，后续权限服务会继续校验。
-     */
-    private User getLoginUserOrNull(HttpServletRequest request) {
-        try {
-            return userService.getLoginUser(request);
-        } catch (BusinessException ignored) {
-            return null;
-        }
-    }
-}
+     */}

@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.apache.tika.Tika;
 import org.springframework.web.multipart.MultipartFile;
 
-import javax.annotation.Resource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,11 +25,13 @@ public class AgentAttachmentService {
 
     private static final Tika TIKA = new Tika();
 
-    @Resource
-    private AgentAttachmentMapper attachmentMapper;
+    private final AgentAttachmentMapper attachmentMapper;
+    private final TuyunProperties properties;
 
-    @Resource
-    private TuyunProperties properties;
+    public AgentAttachmentService(AgentAttachmentMapper attachmentMapper, TuyunProperties properties) {
+        this.attachmentMapper = attachmentMapper;
+        this.properties = properties;
+    }
 
     public AgentAttachment upload(MultipartFile file, Long userId) throws IOException {
         if (file == null || file.isEmpty()) throw new BusinessException(ErrorCode.PARAMS_ERROR, "附件不能为空");
@@ -85,8 +86,22 @@ public class AgentAttachmentService {
 
     public List<AgentAttachment> getOwned(List<String> ids, Long userId) {
         if (ids == null || ids.isEmpty()) return new ArrayList<>();
+        List<String> uniqueIds = new ArrayList<>();
+        for (String id : ids) {
+            if (id == null || id.isBlank()) throw new BusinessException(ErrorCode.PARAMS_ERROR, "附件编号不能为空");
+            if (!uniqueIds.contains(id)) uniqueIds.add(id);
+        }
+        List<AgentAttachment> rows = attachmentMapper.selectList(new QueryWrapper<AgentAttachment>()
+                .in("id", uniqueIds)
+                .eq("userId", userId));
+        java.util.Map<String, AgentAttachment> attachmentMap = new java.util.HashMap<>();
+        for (AgentAttachment attachment : rows) attachmentMap.put(attachment.getId(), attachment);
         List<AgentAttachment> result = new ArrayList<>();
-        for (String id : ids) result.add(getOwned(id, userId));
+        for (String id : ids) {
+            AgentAttachment attachment = attachmentMap.get(id);
+            if (attachment == null) throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "附件不存在");
+            result.add(attachment);
+        }
         return result;
     }
 

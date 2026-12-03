@@ -9,7 +9,6 @@ import com.RQ.tuyunthinktank.agent.domain.model.ModelResponse;
 import com.RQ.tuyunthinktank.agent.domain.model.ModelToolCall;
 import com.RQ.tuyunthinktank.agent.domain.react.AgentTurnContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.AgentTool;
-import com.RQ.tuyunthinktank.agent.domain.tool.AgentToolReporter;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolContext;
 import com.RQ.tuyunthinktank.agent.domain.tool.ToolDescriptor;
 import com.RQ.tuyunthinktank.agent.infrastructure.ai.AgentModelClient;
@@ -64,8 +63,6 @@ class AgentReActEngineTest {
     private AgentTitleService titleService;
     @Mock
     private AgentToolRegistry registry;
-    @Mock
-    private AgentToolReporter reporter;
     @Mock
     private AgentEventPublisher eventPublisher;
     @Mock

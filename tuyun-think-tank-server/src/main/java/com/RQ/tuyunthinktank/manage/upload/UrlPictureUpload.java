@@ -2,13 +2,11 @@ package com.RQ.tuyunthinktank.manage.upload;
 
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.StrUtil;
-import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.Resource;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -28,10 +26,6 @@ public class UrlPictureUpload extends PictureUploadTemplate {
     private static final int CONNECT_TIMEOUT_MILLIS = 5_000;
     private static final int READ_TIMEOUT_MILLIS = 15_000;
     private static final int BUFFER_SIZE = 8 * 1024;
-
-    @Resource
-    private TuyunProperties tuyunProperties;
-
     @Override
     protected void validPicture(Object inputSource) {
         String fileUrl = (String) inputSource;
@@ -75,7 +69,7 @@ public class UrlPictureUpload extends PictureUploadTemplate {
                         "远程图片下载失败，HTTP 状态码：" + statusCode);
             }
 
-            long maxSize = tuyunProperties.getUpload().getUrlMaxSize();
+            long maxSize = properties.getUpload().getUrlMaxSize();
             long contentLength = connection.getContentLengthLong();
             if (contentLength > maxSize) {
                 throw new BusinessException(ErrorCode.PARAMS_ERROR, "远程图片大小超过限制");

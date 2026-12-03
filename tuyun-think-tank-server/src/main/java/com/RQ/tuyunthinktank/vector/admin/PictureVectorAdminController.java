@@ -7,7 +7,7 @@ import com.RQ.tuyunthinktank.constant.UserConstant;
 import com.RQ.tuyunthinktank.model.entity.Picture;
 import com.RQ.tuyunthinktank.model.entity.PictureIndexSync;
 import com.RQ.tuyunthinktank.model.vo.PictureVO;
-import com.RQ.tuyunthinktank.service.PictureIndexSyncService;
+import com.RQ.tuyunthinktank.service.index.PictureIndexSyncService;
 import com.RQ.tuyunthinktank.service.PictureService;
 import com.RQ.tuyunthinktank.vector.PictureVectorProperties;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -21,6 +21,7 @@ import javax.annotation.Resource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 三期向量索引管理接口。
@@ -53,10 +54,13 @@ public class PictureVectorAdminController {
         }
         wrapper.orderByDesc("updateTime");
         Page<Picture> picturePage = pictureService.page(new Page<>(current, pageSize), wrapper);
+        List<Long> pictureIds = picturePage.getRecords().stream().map(Picture::getId).toList();
+        Map<Long, PictureIndexSync> syncMap = pictureIndexSyncService
+                .listByPictureIdsAndTarget(pictureIds, PictureIndexSyncService.TARGET_VECTOR).stream()
+                .collect(java.util.stream.Collectors.toMap(PictureIndexSync::getPictureId, sync -> sync, (left, right) -> left));
         List<VectorIndexVO> records = new ArrayList<>();
         for (Picture picture : picturePage.getRecords()) {
-            PictureIndexSync sync = pictureIndexSyncService.getByPictureAndTarget(
-                    picture.getId(), PictureIndexSyncService.TARGET_VECTOR);
+            PictureIndexSync sync = syncMap.get(picture.getId());
             String status = sync == null ? "MISSING" : sync.getStatus();
             if (request != null && request.getStatus() != null && !request.getStatus().trim().isEmpty()
                     && !request.getStatus().equalsIgnoreCase(status)) {

@@ -17,7 +17,7 @@ import com.RQ.tuyunthinktank.model.entity.User;
 import com.RQ.tuyunthinktank.model.enums.SpaceLevelEnum;
 import com.RQ.tuyunthinktank.model.enums.SpaceTypeEnum;
 import com.RQ.tuyunthinktank.model.entity.SpaceUser;
-import com.RQ.tuyunthinktank.model.vo.SpaceRoleEnum;
+import com.RQ.tuyunthinktank.model.enums.SpaceRoleEnum;
 import com.RQ.tuyunthinktank.service.SpaceUserService;
 import com.RQ.tuyunthinktank.model.vo.SpaceVO;
 import com.RQ.tuyunthinktank.service.SpaceService;

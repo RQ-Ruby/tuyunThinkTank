@@ -25,7 +25,7 @@ public class ReadPicturesTool implements AgentTool {
     @Resource private PicturePermissionService permissionService;
     @Resource private AgentToolSupport support;
     @Resource private AgentToolReporter reporter;
-    @Resource private VisionAiClient visionAiApi;
+    @Resource private VisionAiClient visionAiClient;
 
     @Override public ToolDescriptor descriptor() {
         return ToolDescriptor.builder().name("read_pictures").displayName("查看图片").category("检索")
@@ -56,7 +56,7 @@ public class ReadPicturesTool implements AgentTool {
         if (question != null && !question.isBlank() && pictures.size() > 1) {
             List<String> urls = new ArrayList<>();
             for (Map<String, Object> picture : pictures) urls.add(String.valueOf(picture.get("url")));
-            visualAnalysis = visionAiApi.answerAboutPictures(urls, question);
+            visualAnalysis = visionAiClient.answerAboutPictures(urls, question);
         }
         Map<String, Object> data = new LinkedHashMap<>(); data.put("pictures", pictures); data.put("batch", batch); data.put("visualAnalysis", visualAnalysis);
         return ToolResult.ok("已读取 " + pictures.size() + " 张图片", data);

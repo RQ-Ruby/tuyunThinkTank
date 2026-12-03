@@ -1,6 +1,5 @@
 package com.RQ.tuyunthinktank.controller;
 
-import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.RQ.tuyunthinktank.annotation.AuthCheck;
@@ -15,7 +14,6 @@ import com.RQ.tuyunthinktank.common.DeleteRequest;
 import com.RQ.tuyunthinktank.common.ResultUtils;
 import com.RQ.tuyunthinktank.config.TuyunProperties;
 import com.RQ.tuyunthinktank.constant.UserConstant;
-import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.RQ.tuyunthinktank.exception.ThrowUtils;
 import com.RQ.tuyunthinktank.manage.auth.SpaceUserAuthManager;
@@ -36,22 +34,17 @@ import com.RQ.tuyunthinktank.service.PicturePermissionService;
 import com.RQ.tuyunthinktank.service.PictureSubmissionService;
 import com.RQ.tuyunthinktank.service.SpaceService;
 import com.RQ.tuyunthinktank.service.UserService;
+import com.RQ.tuyunthinktank.manage.auth.LoginUserResolver;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.beans.BeanUtils;
-import org.springframework.util.DigestUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
-import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 图片管理
@@ -65,13 +58,15 @@ public class PictureController {
     @Resource
     private UserService userService;
     @Resource
+    private LoginUserResolver loginUserResolver;
+    @Resource
     private StringRedisTemplate stringRedisTemplate;
     @Resource
     private SpaceService spaceService;
     @Resource
-    private DashScopeOutPaintingClient aliYunAiApi;
+    private DashScopeOutPaintingClient outPaintingClient;
     @Resource
-    private VisionAiClient visionAiApi;
+    private VisionAiClient visionAiClient;
     @Resource
     private SpaceUserAuthManager spaceUserAuthManager;
     @Resource
@@ -203,7 +198,7 @@ public class PictureController {
         // 查询缓存 / 数据库
         Picture picture = pictureService.getPictureByIdWithCache(id);
         ThrowUtils.throwIf(picture == null, ErrorCode.NOT_FOUND_ERROR);
-        User loginUser = getLoginUserOrNull(request);
+        User loginUser = loginUserResolver.resolveOrNull(request);
         picturePermissionService.assertCanView(picture, loginUser);
         Space space = picture.getSpaceId() == null ? null : spaceService.getById(picture.getSpaceId());
         List<String> permissionList = spaceUserAuthManager.getPermissionList(space, loginUser);
@@ -240,7 +235,7 @@ public class PictureController {
         ThrowUtils.throwIf(size > tuyunProperties.getBatch().getMaxPageSize(), ErrorCode.PARAMS_ERROR, "单页数量超过配置限制");
         // 空间权限校验
         Long spaceId = pictureQueryRequest.getSpaceId();
-        User loginUser = getLoginUserOrNull(request);
+        User loginUser = loginUserResolver.resolveOrNull(request);
 // 公开图库
         if (spaceId == null) {
             // 普通用户默认只能查看已过审的公开数据
@@ -405,7 +400,7 @@ public class PictureController {
         }
         ThrowUtils.throwIf(StrUtil.isBlank(imageUrl), ErrorCode.PARAMS_ERROR, "图片地址不能为空");
         ThrowUtils.throwIf(imageUrl.length() > 512, ErrorCode.PARAMS_ERROR, "图片地址过长");
-        PictureRecognitionResult result = visionAiApi.recognizePicture(imageUrl);
+        PictureRecognitionResult result = visionAiClient.recognizePicture(imageUrl);
         PictureRecognitionVO vo = new PictureRecognitionVO();
         BeanUtils.copyProperties(result, vo);
         return ResultUtils.success(vo);
@@ -445,7 +440,7 @@ public class PictureController {
         //1. 校验参数
         ThrowUtils.throwIf(StrUtil.isBlank(taskId), ErrorCode.PARAMS_ERROR);
         // 2. 调用 AI 服务查询任务状态
-        GetOutPaintingTaskResponse task = aliYunAiApi.getOutPaintingTask(taskId);
+        GetOutPaintingTaskResponse task = outPaintingClient.getOutPaintingTask(taskId);
         // 3.校验任务是否存在
         ThrowUtils.throwIf(task == null, ErrorCode.PARAMS_ERROR, "任务不存在");
         return ResultUtils.success(task);
@@ -454,14 +449,6 @@ public class PictureController {
     /**
      * 游客访问公共图库时允许没有登录态，其他场景由权限服务继续判断
      */
-    private User getLoginUserOrNull(HttpServletRequest request) {
-        try {
-            return userService.getLoginUser(request);
-        } catch (BusinessException ignored) {
-            return null;
-        }
-    }
-
     private void notifyPictureSaved(com.RQ.tuyunthinktank.model.vo.PictureVO picture, User loginUser) {
         if (picture == null || picture.getId() == null) {
             return;
