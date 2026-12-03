@@ -57,7 +57,7 @@
       </aside>
     </section>
 
-    <section class="asset-discovery ty-container">
+    <section v-if="picture.id && !isDraft" class="asset-discovery ty-container">
       <header class="discovery-heading">
         <span class="ty-kicker">{{ localeStore.ll('Explore further', '继续浏览') }}</span>
         <h2>{{ localeStore.ll('Related works', '相关作品') }}</h2>
@@ -204,6 +204,7 @@ const similarLoading = ref(false)
 const relatedLoadError = ref(false)
 const similarLoadError = ref(false)
 const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
+const isDraft = computed(() => picture.value.isDraft === 1)
 const authorInitial = computed(() => {
   const value = picture.value.user?.userName || picture.value.user?.userAccount || 'T'
   return String(value).trim().slice(0, 1).toUpperCase()
@@ -382,7 +383,13 @@ const loadPicturePage = async () => {
   relatedLoadError.value = false
   similarLoadError.value = false
   const loaded = await fetchPictureDetail()
-  if (loaded) await Promise.allSettled([checkFavorite(), loadRecommendations(), loadSimilarPictures()])
+  if (loaded) {
+    if (isDraft.value) {
+      await checkFavorite()
+    } else {
+      await Promise.allSettled([checkFavorite(), loadRecommendations(), loadSimilarPictures()])
+    }
+  }
 }
 
 watch(() => props.id, () => void loadPicturePage(), { immediate: true })
