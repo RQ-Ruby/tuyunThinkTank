@@ -12,7 +12,7 @@
           <p class="ab-hero__eyebrow">{{ localeStore.ll('An independent visual archive project', '一个独立创作者的视觉档案项目') }}</p>
           <h1>
             <span>{{ localeStore.ll('Images,', '让图片，') }}</span>
-            <span class="ab-hero__line">{{ localeStore.ll('remembered.', '被再次看见。') }}</span>
+            <span class="ab-hero__line">{{ localeStore.ll('kept close.', '留在它该在的地方。') }}</span>
           </h1>
           <p class="ab-hero__lead">
             {{ localeStore.ll('TUYUN began with a personal question: when images keep growing, how do we keep them, find them and return to them when they matter? It is an independent project, and a visual memory that keeps growing.', '图云始于一个很私人的问题：当图片越来越多，我们怎样把它们留下来、找回来，并在真正需要的时候继续使用。它是一个个人项目，也是一块持续生长的视觉记忆。') }}

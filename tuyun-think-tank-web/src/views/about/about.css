@@ -2381,3 +2381,109 @@
     max-width: 540px;
   }
 }
+
+.ab-story__value {
+  margin-top: clamp(52px, 7vw, 96px);
+  padding-top: 22px;
+  border-top: 1px solid var(--ab-line);
+}
+
+.ab-story__value-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 30px;
+}
+
+.ab-story__value-head > span {
+  color: var(--ab-faint);
+  font-family: var(--ty-font-serif);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.ab-story__value-head h3 {
+  max-width: 620px;
+  margin: 0;
+  color: var(--ab-ink);
+  font-size: clamp(20px, 2.2vw, 30px);
+  font-weight: 450;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.ab-story__value-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--ab-line-soft);
+}
+
+.ab-story__value-grid article {
+  min-height: 180px;
+  padding: 22px 28px 26px 0;
+  border-right: 1px solid var(--ab-line-soft);
+}
+
+.ab-story__value-grid article + article {
+  padding-left: 28px;
+}
+
+.ab-story__value-grid article:last-child {
+  border-right: 0;
+}
+
+.ab-story__value-grid article > span {
+  color: var(--ab-faint);
+  font-family: var(--ty-font-serif);
+  font-size: 9px;
+}
+
+.ab-story__value-grid strong {
+  display: block;
+  margin-top: 27px;
+  color: var(--ab-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ab-story__value-grid p {
+  max-width: 280px;
+  margin: 9px 0 0;
+  color: var(--ab-muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.about-page.is-zh .ab-story__value-head h3 {
+  letter-spacing: 0;
+}
+
+@media (max-width: 800px) {
+  .ab-story__value-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ab-story__value-head h3 {
+    text-align: left;
+  }
+
+  .ab-story__value-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ab-story__value-grid article,
+  .ab-story__value-grid article + article {
+    min-height: 0;
+    padding: 20px 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--ab-line-soft);
+  }
+
+  .ab-story__value-grid article:last-child {
+    border-bottom: 0;
+  }
+}

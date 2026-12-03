@@ -8,14 +8,14 @@
 
       <div class="ab-author__layout">
         <div class="ab-author__copy">
-          <h2>{{ localeStore.ll('One person can make something whole.', '一个人，也能长期做一件完整的事。') }}</h2>
+          <h2>{{ localeStore.ll('The project is still going.', '这个项目还在继续。') }}</h2>
           <p>
-            {{ localeStore.ll('I am Richdu / RQ, a designer and builder. TUYUN is my independent project: an attempt to make visual collecting feel more thoughtful, more personal and more lasting.', '我是 Richdu / RQ，一名设计师与开发者。图云是我的个人项目，也是一次尝试：让收集视觉素材这件事更有思考、更贴近个人，也更经得起时间。') }}
+            {{ localeStore.ll('I am Ruby, a designer and builder. TUYUN is a personal project I keep returning to: a way to make visual collecting feel more thoughtful, personal and lasting.', '我是 Ruby，一名设计师与开发者。图云是我反复回来打磨的个人项目，也是我试着让视觉素材的收集更有思考、更贴近个人、更能经得起时间的一种方式。') }}
           </p>
           <div class="ab-author__signature">
             <span class="ab-author__avatar">RQ</span>
             <div>
-              <strong>Richdu / RQ</strong>
+              <strong>Ruby</strong>
               <span>{{ localeStore.ll('Designer & builder', '设计与开发者') }}</span>
             </div>
           </div>

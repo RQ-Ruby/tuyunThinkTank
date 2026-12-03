@@ -34,6 +34,30 @@
       <blockquote class="ab-story__quote">
         {{ localeStore.ll('What I hope TUYUN leaves behind is not only a collection of images, but a record of how a person learned to see, choose and organize them.', '我希望图云最终留下的，不只是一批图片，而是一个人如何理解、选择和组织视觉内容的过程。') }}
       </blockquote>
+
+      <div class="ab-story__value" data-reveal>
+        <div class="ab-story__value-head">
+          <span>03 / VALUE</span>
+          <h3>{{ localeStore.ll('This matters beyond one person.', '这件事情的意义，不只属于我一个人。') }}</h3>
+        </div>
+        <div class="ab-story__value-grid">
+          <article>
+            <span>01</span>
+            <strong>{{ localeStore.ll('For creators', '对创作者') }}</strong>
+            <p>{{ localeStore.ll('Less time spent searching for files, and more room to remember why an image mattered in the first place.', '少花一点时间翻找文件，多留一点空间记住一张图片最初为什么重要。') }}</p>
+          </article>
+          <article>
+            <span>02</span>
+            <strong>{{ localeStore.ll('For teams', '对团队') }}</strong>
+            <p>{{ localeStore.ll('A shared visual language keeps context, permissions and decisions together when work changes hands.', '共同的视觉语言让上下文、权限和决定在交接时仍然留在一起。') }}</p>
+          </article>
+          <article>
+            <span>03</span>
+            <strong>{{ localeStore.ll('For visual culture', '对公共视觉文化') }}</strong>
+            <p>{{ localeStore.ll('Images become findable, traceable and reusable pieces of memory instead of loose files that disappear over time.', '图片不再只是慢慢消失的零散文件，而会成为可找到、可追溯、可继续使用的记忆。') }}</p>
+          </article>
+        </div>
+      </div>
     </div>
   </section>
 </template>

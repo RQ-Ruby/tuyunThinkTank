@@ -7,7 +7,7 @@
       </div>
 
       <div class="ab-value__intro">
-        <h2>{{ localeStore.ll('Good images deserve to be treated with care.', '好素材，值得被认真对待。') }}</h2>
+        <h2>{{ localeStore.ll('Less wasted searching.', '少一点无效寻找。') }}</h2>
         <p>
           {{ localeStore.ll('I built TUYUN around a simple belief: visual work becomes more valuable when the image, its context and the reason it was chosen stay together. This is a personal tool for keeping that thread.', '我做图云的出发点很简单：一张图片的价值，不只在于画面本身，还在于它为什么被选中、被放在哪里，以及后来怎样继续被使用。这是一个帮助我保留这条线索的个人工具。') }}
         </p>
