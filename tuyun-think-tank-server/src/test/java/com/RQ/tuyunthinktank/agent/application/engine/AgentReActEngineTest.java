@@ -1,6 +1,7 @@
 package com.RQ.tuyunthinktank.agent.application.engine;
 
 import com.RQ.tuyunthinktank.agent.application.service.AgentChatService;
+import com.RQ.tuyunthinktank.agent.application.service.AgentTitleService;
 import com.RQ.tuyunthinktank.agent.application.service.AgentToolRegistry;
 import com.RQ.tuyunthinktank.agent.domain.enums.AgentTurnStatus;
 import com.RQ.tuyunthinktank.agent.domain.model.AgentActor;
@@ -32,6 +33,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +47,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -56,6 +60,8 @@ class AgentReActEngineTest {
     private AgentPromptBuilder promptBuilder = new AgentPromptBuilder();
     @Mock
     private AgentChatService chatService;
+    @Mock
+    private AgentTitleService titleService;
     @Mock
     private AgentToolRegistry registry;
     @Mock
@@ -235,4 +241,138 @@ class AgentReActEngineTest {
         assertEquals(9L, capturedCall.getValue().getConfirmedBy());
         assertTrue(capturedCall.getValue().getArgumentJson().contains("\"confirmed\":true"));
     }
-}
+    @Test
+    void perToolBudgetDeniesExcessCallsAndLetsModelFinish() {
+        User user = new User();
+        user.setId(17L);
+        AgentActor actor = AgentActor.builder().userId(17L).user(user).admin(false).build();
+        AgentChat chat = new AgentChat();
+        chat.setId(41L);
+        AgentTurn turn = new AgentTurn();
+        turn.setId(42L);
+        turn.setChatId(41L);
+        turn.setTurnNo(2);
+        turn.setClientRequestId("request-tool-budget");
+        turn.setStatus(AgentTurnStatus.RUNNING);
+
+        AtomicInteger executions = new AtomicInteger();
+        AgentTool limitedTool = new AgentTool() {
+            @Override
+            public ToolDescriptor descriptor() {
+                return ToolDescriptor.builder().name("limited_tool").displayName("受限工具")
+                        .readOnly(false).timeoutMs(1000).maxCallsPerTurn(1).build();
+            }
+
+            @Override
+            public com.RQ.tuyunthinktank.agent.domain.tool.ToolResult execute(
+                    ToolContext context, Map<String, Object> arguments) {
+                executions.incrementAndGet();
+                return com.RQ.tuyunthinktank.agent.domain.tool.ToolResult.ok("第一次执行成功", Map.of("ok", true));
+            }
+        };
+        ModelToolCall firstCall = new ModelToolCall();
+        firstCall.setId("call-limited-1");
+        firstCall.setName("limited_tool");
+        firstCall.setArguments("{\"n\":1}");
+        ModelToolCall secondCall = new ModelToolCall();
+        secondCall.setId("call-limited-2");
+        secondCall.setName("limited_tool");
+        secondCall.setArguments("{\"n\":2}");
+        ModelResponse first = new ModelResponse();
+        first.setToolCalls(List.of(firstCall, secondCall));
+        ModelResponse second = new ModelResponse();
+        second.setContent("已使用一次受限工具，并完成回答。");
+
+        AgentTurnContext context = AgentTurnContext.builder()
+                .actor(actor).chat(chat).turn(turn).userMessage("执行受限操作")
+                .tools(List.of(limitedTool)).build();
+        when(chatService.modelHistory(eq(41L), anyInt())).thenReturn(List.of());
+        when(modelClient.complete(anyList(), anyList())).thenReturn(first, second);
+        when(toolCallMapper.selectOne(any())).thenReturn(null);
+        doAnswer(invocation -> {
+            AgentToolCall row = invocation.getArgument(0);
+            row.setId(910L);
+            return 1;
+        }).when(toolCallMapper).insert(any(AgentToolCall.class));
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(agentExecutor).execute(any(Runnable.class));
+
+        engine.run(context);
+
+        assertEquals(1, executions.get());
+        assertEquals(AgentTurnStatus.SUCCEEDED, turn.getStatus());
+        ArgumentCaptor<List> messageLists = ArgumentCaptor.forClass(List.class);
+        verify(modelClient, times(2)).complete(messageLists.capture(), anyList());
+        assertTrue(String.valueOf(messageLists.getAllValues().get(1)).contains("TOOL_CALL_LIMIT_EXCEEDED"));
+    }
+
+    @Test
+    void globalToolBudgetDeniesExtraCallsAndForcesFinalAnswerWithoutTools() {
+        User user = new User();
+        user.setId(18L);
+        AgentActor actor = AgentActor.builder().userId(18L).user(user).admin(false).build();
+        AgentChat chat = new AgentChat();
+        chat.setId(51L);
+        AgentTurn turn = new AgentTurn();
+        turn.setId(52L);
+        turn.setChatId(51L);
+        turn.setTurnNo(2);
+        turn.setClientRequestId("request-global-budget");
+        turn.setStatus(AgentTurnStatus.RUNNING);
+
+        AtomicInteger executions = new AtomicInteger();
+        AgentTool unlimitedTool = new AgentTool() {
+            @Override
+            public ToolDescriptor descriptor() {
+                return ToolDescriptor.builder().name("unlimited_tool").displayName("普通工具")
+                        .readOnly(true).timeoutMs(1000).build();
+            }
+
+            @Override
+            public com.RQ.tuyunthinktank.agent.domain.tool.ToolResult execute(
+                    ToolContext context, Map<String, Object> arguments) {
+                executions.incrementAndGet();
+                return com.RQ.tuyunthinktank.agent.domain.tool.ToolResult.ok("工具执行成功", Map.of("ok", true));
+            }
+        };
+        List<ModelToolCall> calls = java.util.stream.IntStream.rangeClosed(1, 41)
+                .mapToObj(index -> {
+                    ModelToolCall call = new ModelToolCall();
+                    call.setId("call-global-" + index);
+                    call.setName("unlimited_tool");
+                    call.setArguments("{\"n\":" + index + "}");
+                    return call;
+                }).toList();
+        ModelResponse first = new ModelResponse();
+        first.setToolCalls(calls);
+        ModelResponse second = new ModelResponse();
+        second.setContent("工具额度已用完，已根据已有结果完成回答。");
+
+        AgentTurnContext context = AgentTurnContext.builder()
+                .actor(actor).chat(chat).turn(turn).userMessage("连续执行工具")
+                .tools(List.of(unlimitedTool)).build();
+        when(chatService.modelHistory(eq(51L), anyInt())).thenReturn(List.of());
+        when(modelClient.complete(anyList(), anyList())).thenReturn(first, second);
+        when(toolCallMapper.selectOne(any())).thenReturn(null);
+        AtomicLong ids = new AtomicLong(920L);
+        doAnswer(invocation -> {
+            AgentToolCall row = invocation.getArgument(0);
+            row.setId(ids.getAndIncrement());
+            return 1;
+        }).when(toolCallMapper).insert(any(AgentToolCall.class));
+        doAnswer(invocation -> {
+            ((Runnable) invocation.getArgument(0)).run();
+            return null;
+        }).when(agentExecutor).execute(any(Runnable.class));
+
+        engine.run(context);
+
+        assertEquals(40, executions.get());
+        assertEquals(40, turn.getStepCount());
+        assertEquals(AgentTurnStatus.SUCCEEDED, turn.getStatus());
+        ArgumentCaptor<List> toolsLists = ArgumentCaptor.forClass(List.class);
+        verify(modelClient, times(2)).complete(anyList(), toolsLists.capture());
+        assertTrue(toolsLists.getAllValues().get(1).isEmpty());
+    }}

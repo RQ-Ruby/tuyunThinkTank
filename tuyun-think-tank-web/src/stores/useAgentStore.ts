@@ -6,7 +6,9 @@ import {
   cancelAgentTurn,
   confirmAgentAction,
   createAgentChat,
+  deleteAgentChat,
   getAgentChat,
+  renameAgentChat,
   getAgentFollowups,
   getLatestAgentBatch,
   listAgentChats,
@@ -31,6 +33,14 @@ export interface AgentCandidate {
   selected?: boolean
 }
 
+export interface AgentCandidateBatch {
+  batchId: number
+  batchNo?: number
+  sourceTool?: string
+  title?: string
+  items: AgentCandidate[]
+}
+
 export interface AgentToolEvent {
   callId?: string
   toolCallId?: number
@@ -49,6 +59,8 @@ export interface AgentUiMessage {
   displayContent?: string
   type?: 'text' | 'candidates' | 'error'
   candidates?: AgentCandidate[]
+  candidateBatches?: AgentCandidateBatch[]
+  candidateSourceTool?: string
   toolEvents?: AgentToolEvent[]
   streaming?: boolean
   createdAt?: string
@@ -100,6 +112,7 @@ export const useAgentStore = defineStore('agent', () => {
   let lastSeq = 0
   let typewriterTimer: number | null = null
   let typewriterTarget: AgentUiMessage | null = null
+  const displayableCandidateSources = new Set(['rank_pictures', 'list_my_pictures', 'find_similar', 'recommend_related'])
 
   const hasMessages = computed(() => messages.value.length > 0)
 
@@ -117,8 +130,10 @@ export const useAgentStore = defineStore('agent', () => {
     try {
       const res = await listAgentChats()
       chats.value = (res.data.data ?? []).filter((chat: AgentChatVO) => Number(chat.lastTurnNo ?? 0) > 0)
+      const active = chats.value.find((chat) => chat.id === activeChat.value?.id)
+      if (active && activeChat.value) activeChat.value = { ...activeChat.value, ...active }
     } catch {
-      chats.value = []
+      // Silent refresh failures keep the current conversation list stable.
     }
   }
 
@@ -156,10 +171,34 @@ export const useAgentStore = defineStore('agent', () => {
     try {
       const latest = await getLatestAgentBatch(chatId)
       const items = latest.data.data?.items ?? []
-      if (items.length) {
-        messages.value.push({ key: `batch-${latest.data.data.batchId}`, role: 'assistant', content: '', type: 'candidates', candidates: items })
+      const sourceTool = latest.data.data?.sourceTool
+      if (items.length && displayableCandidateSources.has(sourceTool)) {
+        messages.value.push({ key: `batch-${latest.data.data.batchId}`, role: 'assistant', content: '', type: 'candidates', candidates: items, candidateSourceTool: sourceTool })
       }
     } catch { }
+  }
+
+  async function renameChat(chatId: number, title: string) {
+    const nextTitle = title.trim()
+    if (!nextTitle) throw new Error(localeStore.ll('Conversation title cannot be empty', '会话标题不能为空'))
+    const res = await renameAgentChat(chatId, nextTitle)
+    if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to rename conversation', '重命名会话失败'))
+    const chat = chats.value.find((item) => item.id === chatId)
+    if (chat) chat.title = nextTitle
+    if (activeChat.value?.id === chatId) activeChat.value = { ...activeChat.value, title: nextTitle }
+  }
+
+  async function deleteChat(chatId: number) {
+    const wasActive = activeChat.value?.id === chatId
+    const contextSpaceId = activeChat.value?.contextSpaceId
+    const res = await deleteAgentChat(chatId)
+    if (res.data.code !== 0) throw new Error(res.data.message || localeStore.ll('Unable to delete conversation', '删除会话失败'))
+    if (wasActive) suspendTurn()
+    chats.value = chats.value.filter((item) => item.id !== chatId)
+    if (!wasActive) return
+    const nextChat = chats.value[0]
+    if (nextChat) await openChat(nextChat.id)
+    else await newChat(contextSpaceId)
   }
 
   function isGenericTitle(title?: string) {
@@ -285,10 +324,20 @@ export const useAgentStore = defineStore('agent', () => {
     if (type === 'candidate.batch') {
       const assistant = currentAssistant()
       if (assistant && payload.items?.length) {
-        assistant.type = assistant.content ? 'text' : 'candidates'
-        assistant.candidates = payload.items.map((item: any) => ({
-          ...item, batchId: payload.batchId, pictureId: item.pictureId, selected: false,
-        }))
+        assistant.candidateBatches = assistant.candidateBatches ?? []
+        const batch: AgentCandidateBatch = {
+          batchId: payload.batchId,
+          batchNo: payload.batchNo,
+          sourceTool: payload.sourceTool || payload.toolName,
+          title: payload.title,
+          items: payload.items.map((item: any) => ({
+            ...item, batchId: payload.batchId, pictureId: item.pictureId, selected: false,
+          })),
+        }
+        const existingIndex = assistant.candidateBatches.findIndex((item) => item.batchId === batch.batchId)
+        if (existingIndex >= 0) assistant.candidateBatches.splice(existingIndex, 1, batch)
+        else assistant.candidateBatches.push(batch)
+        progress.value = payload.title || localeStore.ll('Reviewing the image candidates', '正在整理图片候选')
       }
       return
     }
@@ -396,11 +445,29 @@ export const useAgentStore = defineStore('agent', () => {
     if (assistant) {
       assistant.displayContent = assistant.content
       assistant.streaming = false
+      if (success) applyFinalCandidateBatch(assistant)
     }
     running.value = false
     progress.value = success ? '' : localeStore.ll('This turn was stopped', '本轮已停止')
     currentTurnId.value = null
     closeSource()
+    if (success) {
+      void loadChats()
+      window.setTimeout(() => void loadChats(), 900)
+      window.setTimeout(() => void loadChats(), 2400)
+    }
+  }
+  function applyFinalCandidateBatch(assistant: AgentUiMessage) {
+    const batches = assistant.candidateBatches ?? []
+    if (!batches.length) return
+    const ranked = [...batches].reverse().find((batch) => batch.sourceTool === 'rank_pictures')
+    const allowedSources = displayableCandidateSources
+    const fallback = [...batches].reverse().find((batch) => allowedSources.has(batch.sourceTool || ''))
+    const finalBatch = ranked ?? fallback
+    if (!finalBatch?.items.length) return
+    assistant.candidates = finalBatch.items
+    assistant.candidateSourceTool = finalBatch.sourceTool
+    assistant.type = assistant.content ? 'text' : 'candidates'
   }
   function suspendTurn() {
     if (!running.value && currentTurnId.value === null) return
@@ -448,7 +515,7 @@ export const useAgentStore = defineStore('agent', () => {
 
   return {
     isOpen, chats, activeChat, messages, followups, attachments, running, progress, confirmation, actionPending, actionError, selectionPendingId, hasMessages,
-    open, close, toggle, bootstrap, loadChats, newChat, openChat, send, selectCandidate, confirmAction, suspendTurn,
+    open, close, toggle, bootstrap, loadChats, newChat, openChat, renameChat, deleteChat, send, selectCandidate, confirmAction, suspendTurn,
     cancel, attach, removeAttachment, refreshFollowups,
   }
 })

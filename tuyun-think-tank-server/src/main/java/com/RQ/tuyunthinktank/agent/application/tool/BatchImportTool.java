@@ -24,7 +24,7 @@ public class BatchImportTool implements AgentTool {
                         "targetSpaceId", AgentSchema.property("integer", "目标空间编号"),
                         "submit", AgentSchema.property("boolean", "是否提交审核"),
                         "confirmed", AgentSchema.property("boolean", "用户确认")), "sourcePictureIds", "targetSpaceId"))
-                .readOnly(false).requiresConfirmation(true).timeoutMs(60000).sortOrder(220).build();
+                .readOnly(false).requiresConfirmation(true).timeoutMs(60000).sortOrder(220).maxCallsPerTurn(1).build();
     }
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {
         List<String> raw = AgentToolArguments.strings(args, "sourcePictureIds");

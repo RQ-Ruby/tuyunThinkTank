@@ -16,6 +16,7 @@ import com.RQ.tuyunthinktank.agent.infrastructure.persistence.mapper.AgentTurnMa
 import com.RQ.tuyunthinktank.exception.BusinessException;
 import com.RQ.tuyunthinktank.exception.ErrorCode;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +33,8 @@ import java.util.UUID;
 /** Agent 会话、轮次、消息和追问的持久化入口。 */
 @Service
 public class AgentChatService {
+    private static final List<String> GENERIC_CHAT_TITLES = List.of(
+            "新的图库对话", "New archive conversation", "Untitled", "未命名对话", "新的对话", "新会话");
 
     @Resource
     private AgentChatMapper chatMapper;
@@ -92,6 +95,72 @@ public class AgentChatService {
         return turn;
     }
 
+    public AgentChatVO renameChat(Long chatId, Long userId, String title) {
+        AgentChat chat = getOwnedChat(chatId, userId);
+        String normalizedTitle = validateTitle(title);
+        chat.setTitle(normalizedTitle);
+        chat.setUpdateTime(new Date());
+        chatMapper.updateById(chat);
+        return toVO(chat);
+    }
+
+    /**
+     * 删除只做逻辑删除，保留消息和轮次用于审计。会话仍在排队、处理中或等待确认时禁止删除。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public boolean deleteChat(Long chatId, Long userId) {
+        AgentChat chat = chatMapper.selectForUpdate(chatId);
+        if (chat == null || !Integer.valueOf(0).equals(chat.getIsDelete()) || !userId.equals(chat.getUserId())) {
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "会话不存在或已被删除");
+        }
+        Long activeTurns = turnMapper.selectCount(new QueryWrapper<AgentTurn>()
+                .eq("chatId", chatId)
+                .in("status", List.of(AgentTurnStatus.QUEUED, AgentTurnStatus.RUNNING,
+                        AgentTurnStatus.WAITING_CONFIRMATION)));
+        if (activeTurns != null && activeTurns > 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "当前会话仍在处理，请停止本轮对话后再删除");
+        }
+        chatMapper.deleteById(chatId);
+        return true;
+    }
+
+    /**
+     * 自动标题只允许更新仍处于通用占位标题的会话，避免覆盖用户刚改过的标题。
+     */
+    public boolean updateAutoTitleIfGeneric(Long chatId, Long userId, String title) {
+        if (chatId == null || userId == null || title == null || title.isBlank()) return false;
+        String normalizedTitle = limit(title, 32, null);
+        if (normalizedTitle == null || normalizedTitle.isBlank()) return false;
+        UpdateWrapper<AgentChat> update = new UpdateWrapper<AgentChat>()
+                .eq("id", chatId)
+                .eq("userId", userId)
+                .eq("isDelete", 0)
+                .and(wrapper -> wrapper.isNull("title").or().eq("title", "").or().in("title", GENERIC_CHAT_TITLES))
+                .set("title", normalizedTitle)
+                .set("updateTime", new Date());
+        return chatMapper.update(null, update) > 0;
+    }
+
+    public boolean isGenericChatTitle(String title) {
+        if (title == null || title.isBlank()) return true;
+        String normalized = title.trim();
+        return GENERIC_CHAT_TITLES.stream().anyMatch(normalized::equals)
+                || normalized.contains("新的图库对话") || normalized.contains("New archive conversation")
+                || normalized.contains("Untitled") || normalized.contains("未命名对话")
+                || normalized.contains("新的对话") || normalized.contains("新会话");
+    }
+
+    private String validateTitle(String title) {
+        if (title == null || title.isBlank()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "会话标题不能为空");
+        }
+        String normalized = title.trim();
+        if (normalized.length() > 64) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "会话标题不能超过 64 个字符");
+        }
+        return normalized;
+    }
+
     /**
      * 创建一轮对话并返回幂等结果。使用聊天行锁保证 turnNo 不并发跳号。
      */
@@ -122,9 +191,6 @@ public class AgentChatService {
         turn.setUpdateTime(new Date());
         turnMapper.insert(turn);
         chat.setLastTurnNo(turnNo);
-        if (turnNo == 1 && isGenericChatTitle(chat.getTitle())) {
-            chat.setTitle(limit(userMessage, 32, "新的图库对话"));
-        }
         chat.setLastMessageAt(new Date());
         if (contextSpaceId != null) chat.setContextSpaceId(contextSpaceId);
         chatMapper.updateById(chat);
@@ -255,10 +321,7 @@ public class AgentChatService {
                 .lastMessageAt(chat.getLastMessageAt()).createTime(chat.getCreateTime()).build();
     }
 
-    private boolean isGenericChatTitle(String title) {
-        if (title == null || title.isBlank()) return true;
-        return title.contains("新的图库对话") || title.contains("New archive conversation") || title.contains("Untitled");
-    }
+
 
     private String limit(String value, int max, String fallback) {
         if (value == null || value.isBlank()) return fallback;

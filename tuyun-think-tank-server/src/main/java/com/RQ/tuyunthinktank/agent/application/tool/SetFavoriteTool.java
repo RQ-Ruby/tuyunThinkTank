@@ -25,7 +25,7 @@ public class SetFavoriteTool implements AgentTool {
                 .inputSchema(AgentSchema.schema(Map.of(
                         "pictureId", AgentSchema.property("integer", "图片编号"),
                         "favorite", AgentSchema.property("boolean", "true 收藏，false 取消")), "pictureId", "favorite"))
-                .readOnly(false).requiresConfirmation(true).timeoutMs(8000).sortOrder(130).build();
+                .readOnly(false).requiresConfirmation(true).timeoutMs(8000).sortOrder(130).maxCallsPerTurn(4).build();
     }
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {
         Long id = AgentToolArguments.longValue(args, "pictureId");

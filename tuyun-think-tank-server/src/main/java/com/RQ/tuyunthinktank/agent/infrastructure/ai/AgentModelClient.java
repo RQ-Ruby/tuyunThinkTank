@@ -44,7 +44,7 @@ public class AgentModelClient {
     public ModelResponse complete(List<Map<String, Object>> messages, List<AgentTool> tools) {
         TuyunProperties.Chat primary = properties.getAi().getChat();
         try {
-            return call(primary.getBaseUrl(), primary.getApiKey(), primary.getModel(), messages, tools);
+            return call(primary.getBaseUrl(), primary.getApiKey(), primary.getModel(), messages, tools, 4096);
         } catch (Exception primaryError) {
             log.warn("Agent 主模型调用失败，尝试阿里云回退: {}", primaryError.getMessage());
             TuyunProperties.VisionFallback fallback = properties.getAi().getVisionFallback();
@@ -53,7 +53,7 @@ public class AgentModelClient {
                 throw new IllegalStateException("Agent 模型服务不可用", primaryError);
             }
             try {
-                return call(fallback.getBaseUrl(), fallback.getApiKey(), fallback.getModel(), messages, tools);
+                return call(fallback.getBaseUrl(), fallback.getApiKey(), fallback.getModel(), messages, tools, 4096);
             } catch (Exception fallbackError) {
                 log.error("Agent 阿里云回退模型也失败: {}", fallbackError.getMessage());
                 throw new IllegalStateException("Agent 模型服务不可用", fallbackError);
@@ -61,8 +61,43 @@ public class AgentModelClient {
         }
     }
 
+    /**
+     * 使用无工具、小上下文的文本调用。标题总结等辅助任务不携带工具 Schema，
+     * 避免模型把会话摘要误当成一次图库操作。
+     */
+    public String completeText(List<Map<String, Object>> messages, int maxTokens) {
+        TuyunProperties.Ai ai = properties.getAi();
+        TuyunProperties.Chat primary = ai == null ? null : ai.getChat();
+        try {
+            ModelResponse response = call(primary.getBaseUrl(), primary.getApiKey(), primary.getModel(),
+                    messages, List.of(), maxTokens);
+            return requireText(response, "标题总结模型未返回内容");
+        } catch (Exception primaryError) {
+            log.warn("标题总结主模型调用失败，尝试回退模型: {}", primaryError.getMessage());
+            TuyunProperties.VisionFallback fallback = ai == null ? null : ai.getVisionFallback();
+            if (fallback == null || StrUtil.isBlank(fallback.getBaseUrl()) || StrUtil.isBlank(fallback.getApiKey())
+                    || StrUtil.isBlank(fallback.getModel())) {
+                throw new IllegalStateException("标题总结模型服务不可用", primaryError);
+            }
+            try {
+                ModelResponse response = call(fallback.getBaseUrl(), fallback.getApiKey(), fallback.getModel(),
+                        messages, List.of(), maxTokens);
+                return requireText(response, "标题总结回退模型未返回内容");
+            } catch (Exception fallbackError) {
+                throw new IllegalStateException("标题总结模型服务不可用", fallbackError);
+            }
+        }
+    }
+
+    private String requireText(ModelResponse response, String errorMessage) {
+        if (response == null || StrUtil.isBlank(response.getContent())) {
+            throw new IllegalStateException(errorMessage);
+        }
+        return response.getContent().trim();
+    }
+
     private ModelResponse call(String baseUrl, String apiKey, String model,
-                               List<Map<String, Object>> messages, List<AgentTool> tools) {
+                               List<Map<String, Object>> messages, List<AgentTool> tools, int maxTokens) {
         if (StrUtil.isBlank(baseUrl) || StrUtil.isBlank(apiKey) || StrUtil.isBlank(model)) {
             throw new IllegalStateException("Agent 模型配置不完整");
         }
@@ -71,7 +106,7 @@ public class AgentModelClient {
         body.put("messages", messages);
         body.put("stream", false);
         body.put("temperature", 0.2D);
-        body.put("max_tokens", 4096);
+        body.put("max_tokens", maxTokens > 0 ? maxTokens : 4096);
         if (tools != null && !tools.isEmpty()) {
             body.put("tools", toToolSchemas(tools));
             body.put("tool_choice", "auto");

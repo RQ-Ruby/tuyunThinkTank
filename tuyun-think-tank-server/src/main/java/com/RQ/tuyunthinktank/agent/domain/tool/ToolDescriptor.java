@@ -19,6 +19,8 @@ public class ToolDescriptor {
     private boolean requiresConfirmation;
     private boolean internal;
     private int timeoutMs;
+    /** 单轮调用上限；0 表示不限制。 */
+    private int maxCallsPerTurn;
     private List<String> allowedRoles;
     private int sortOrder;
 

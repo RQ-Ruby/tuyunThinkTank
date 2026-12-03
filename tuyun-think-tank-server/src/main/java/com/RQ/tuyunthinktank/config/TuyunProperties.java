@@ -128,9 +128,9 @@ public class TuyunProperties {
     @Data
     public static class Agent {
         private boolean enabled = true;
-        private int maxModelCalls = 10;
-        private int maxToolSteps = 14;
-        private long turnMaxDurationMs = 180000L;
+        private int maxModelCalls = 40;
+        private int maxToolSteps = 40;
+        private long turnMaxDurationMs = 240000L;
         private long modelTimeoutMs = 60000L;
         private long visionTimeoutMs = 90000L;
         private int maxHistoryMessages = 24;

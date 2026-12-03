@@ -27,7 +27,7 @@ public class RecordReviewDecisionTool implements AgentTool {
                         "decision", AgentSchema.enumProperty("string", "审核决定", "approve", "reject", "return"),
                         "reason", AgentSchema.property("string", "审核意见"),
                         "confirmed", AgentSchema.property("boolean", "用户确认")), "submissionId", "decision"))
-                .readOnly(false).requiresConfirmation(true).allowedRoles(List.of("ADMIN")).timeoutMs(15000).sortOrder(240).build();
+                .readOnly(false).requiresConfirmation(true).allowedRoles(List.of("ADMIN")).timeoutMs(15000).sortOrder(240).maxCallsPerTurn(1).build();
     }
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {
         if (!context.getActor().isAdmin()) return ToolResult.denied("只有系统管理员可以记录审核决定");

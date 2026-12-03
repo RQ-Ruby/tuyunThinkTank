@@ -28,7 +28,7 @@ public class EditMetadataTool implements AgentTool {
                         "introduction", AgentSchema.property("string", "新简介"),
                         "category", AgentSchema.property("string", "新分类"),
                         "tags", AgentSchema.array("新标签列表")), "pictureId"))
-                .readOnly(false).requiresConfirmation(true).timeoutMs(15000).sortOrder(160).build();
+                .readOnly(false).requiresConfirmation(true).timeoutMs(15000).sortOrder(160).maxCallsPerTurn(4).build();
     }
 
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {

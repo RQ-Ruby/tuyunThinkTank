@@ -46,6 +46,15 @@ public class ToolResult {
                 .build();
     }
 
+    public static ToolResult denied(String message, String errorCode) {
+        return ToolResult.builder()
+                .status(AgentResultStatus.DENIED)
+                .message(message)
+                .errorCode(errorCode)
+                .data(new LinkedHashMap<>())
+                .build();
+    }
+
     public static ToolResult failed(String message, String errorCode, boolean retryable) {
         return ToolResult.builder()
                 .status(retryable ? AgentResultStatus.RETRYABLE_ERROR : AgentResultStatus.FAILED)

@@ -25,7 +25,7 @@ public class SubmitPictureTool implements AgentTool {
                 .inputSchema(AgentSchema.schema(Map.of(
                         "pictureId", AgentSchema.property("integer", "草稿图片编号"),
                         "requestId", AgentSchema.property("string", "提交幂等编号，可不填")
-                ), "pictureId")).readOnly(false).requiresConfirmation(true).timeoutMs(15000).sortOrder(70).build();
+                ), "pictureId")).readOnly(false).requiresConfirmation(true).timeoutMs(15000).sortOrder(70).maxCallsPerTurn(3).build();
     }
 
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {

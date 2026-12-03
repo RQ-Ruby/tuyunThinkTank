@@ -28,7 +28,7 @@ public class GenerateImageTool implements AgentTool {
                         "prompt", AgentSchema.property("string", "完整的画面描述、风格、构图和用途"),
                         "mode", AgentSchema.enumProperty("string", "用户选择的创作模式", "standard", "studio", "draft", "transparent", "blend"),
                         "referencePictureId", AgentSchema.property("integer", "可选，参考图片编号")), "prompt"))
-                .readOnly(false).requiresConfirmation(false).timeoutMs(150000).sortOrder(175).build();
+                .readOnly(false).requiresConfirmation(false).timeoutMs(150000).sortOrder(175).maxCallsPerTurn(2).build();
     }
 
     @Override

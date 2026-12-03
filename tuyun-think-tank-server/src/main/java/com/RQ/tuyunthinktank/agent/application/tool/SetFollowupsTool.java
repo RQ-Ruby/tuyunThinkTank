@@ -23,7 +23,7 @@ public class SetFollowupsTool implements AgentTool {
         return ToolDescriptor.builder().name("set_followups").displayName("更新追问").category("对话")
                 .description("覆盖当前会话的建议追问。必须在每轮最终回答前调用一次；没有合适追问时传空列表。")
                 .inputSchema(AgentSchema.schema(Map.of("items", AgentSchema.array("0 到 4 个简短追问")), "items"))
-                .readOnly(false).requiresConfirmation(false).internal(true).timeoutMs(5000).sortOrder(90).build();
+                .readOnly(false).requiresConfirmation(false).internal(true).timeoutMs(5000).sortOrder(90).maxCallsPerTurn(1).build();
     }
 
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {

@@ -29,28 +29,51 @@
         </div>
 
         <div class="conversation-list">
-          <button
+          <div
             v-for="(chat, index) in agent.chats"
             :key="chat.id"
-            type="button"
             class="conversation-item"
-            :class="{ active: agent.activeChat?.id === chat.id }"
+            :class="{ active: agent.activeChat?.id === chat.id, deleting: deletingChatId === chat.id }"
+            role="button"
+            tabindex="0"
             @click="changeChat(chat.id)"
+            @keydown.enter.self.prevent="changeChat(chat.id)"
           >
             <span class="conversation-number">{{ String(index + 1).padStart(2, '0') }}</span>
-            <span class="conversation-copy">
-              <strong>{{ localeStore.entity(chat.title) || localeStore.ll('Untitled conversation', '未命名会话') }}</strong>
+            <span class="conversation-copy" @dblclick.stop="beginChatRename(chat)">
+              <input
+                v-if="editingChatId === chat.id"
+                v-model="editingChatTitle"
+                class="conversation-rename-input"
+                :aria-label="localeStore.ll('Conversation title', '会话标题')"
+                maxlength="64"
+                @click.stop
+                @dblclick.stop
+                @keydown.enter.prevent.stop="saveChatTitle(chat)"
+                @keydown.esc.prevent.stop="cancelChatRename"
+                @blur="saveChatTitle(chat)"
+              />
+              <strong v-else :title="localeStore.ll('Double-click to rename', '双击重命名')">{{ localeStore.entity(chat.title) || localeStore.ll('Untitled conversation', '未命名会话') }}</strong>
               <small>{{ conversationMeta(chat.lastTurnNo) }}</small>
             </span>
-            <span class="conversation-arrow">→</span>
-          </button>
+            <button
+              type="button"
+              class="conversation-delete"
+              :disabled="deletingChatId === chat.id"
+              :aria-label="localeStore.ll('Delete conversation', '删除会话')"
+              @click.stop="removeChat(chat)"
+            >
+              <LoadingOutlined v-if="deletingChatId === chat.id" spin />
+              <DeleteOutlined v-else />
+            </button>
+          </div>
+
           <button v-if="!agent.chats.length" type="button" class="conversation-item empty active" @click="newChat">
             <span class="conversation-number">01</span>
             <span class="conversation-copy">
               <strong>{{ localeStore.ll('New conversation', '新的会话') }}</strong>
               <small>{{ localeStore.ll('Start here', '从这里开始') }}</small>
             </span>
-            <span class="conversation-arrow">→</span>
           </button>
         </div>
 
@@ -198,7 +221,7 @@
                 <span>{{ displayProgress }}</span>
               </div>
 
-              <section v-if="message.candidates?.length" class="candidate-section">
+              <section v-if="message.candidates?.length && !hasImageTool(message)" class="candidate-section">
                 <div class="candidate-heading">
                   <span>{{ localeStore.ll('Selected for this brief', '为本次需求筛选') }}</span>
                   <strong>{{ message.candidates.length }} {{ localeStore.ll('images', '张') }}</strong>
@@ -323,11 +346,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { message } from 'ant-design-vue'
+import { message, Modal } from 'ant-design-vue'
 import {
   CheckCircleFilled,
   CheckOutlined,
   CloseCircleFilled,
+  DeleteOutlined,
   LoadingOutlined,
   PaperClipOutlined,
   PictureOutlined,
@@ -338,6 +362,7 @@ import MarkdownIt from 'markdown-it'
 import DOMPurify from 'dompurify'
 import PageFlowBackground from '@/components/common/PageFlowBackground.vue'
 import TyPageHeader from '@/components/common/TyPageHeader.vue'
+import type { AgentChatVO } from '@/api/agentController'
 import { useAgentStore, type AgentUiMessage } from '@/stores/useAgentStore'
 import { useLocaleStore } from '@/stores/useLocaleStore'
 import { useLoginUserStore } from '@/stores/useLoginUserStore'
@@ -348,6 +373,10 @@ const localeStore = useLocaleStore()
 const loginUserStore = useLoginUserStore()
 const agent = useAgentStore()
 const isAdmin = computed(() => loginUserStore.loginUser.userRole === 'admin')
+const editingChatId = ref<number | null>(null)
+const editingChatTitle = ref('')
+const renamingChat = ref(false)
+const deletingChatId = ref<number | null>(null)
 const draft = ref('')
 const generationMode = ref('auto')
 const modeOptions = computed(() => [
@@ -543,6 +572,7 @@ const displayToolSummary = (summary: string | undefined, status: string) => {
   return summary || (status === 'running' ? localeStore.ll('In progress', '进行中') : status === 'cancelled' ? localeStore.ll('Cancelled', '已取消') : status === 'failed' ? localeStore.ll('Failed', '失败') : localeStore.ll('Completed', '已完成'))
 }
 
+const hasImageTool = (message: AgentUiMessage) => Boolean(message.toolEvents?.some((tool) => tool.toolName === 'edit_image_preview' || tool.toolName === 'generate_image' || tool.data?.kind === 'image_preview' || tool.data?.kind === 'image_generation'))
 const editPreviewEvents = (message: AgentUiMessage) => message.toolEvents?.filter((tool) => (tool.data?.kind === 'image_preview' || tool.data?.kind === 'image_generation') && tool.data?.previewUrl && !(message.displayContent ?? message.content ?? '').includes(String(tool.data.previewUrl))) ?? []
 const hasRunningTool = (message: AgentUiMessage) => Boolean(message.toolEvents?.some((tool) => tool.status === 'running'))
 const toolTraceLabel = (message: AgentUiMessage) => {
@@ -642,6 +672,58 @@ watch(streamSignature, () => {
 watch(() => agent.running, (running) => {
   if (!running && shouldAutoScroll.value) void scrollToEnd(false)
 }, { flush: 'post' })
+const beginChatRename = (chat: AgentChatVO) => {
+  if (deletingChatId.value === chat.id || renamingChat.value) return
+  editingChatId.value = chat.id
+  editingChatTitle.value = chat.title || ''
+  void nextTick(() => {
+    const input = document.querySelector<HTMLInputElement>('.conversation-rename-input')
+    input?.focus()
+    input?.select()
+  })
+}
+const cancelChatRename = () => {
+  editingChatId.value = null
+  editingChatTitle.value = ''
+}
+const saveChatTitle = async (chat: AgentChatVO) => {
+  if (editingChatId.value !== chat.id || renamingChat.value) return
+  const nextTitle = editingChatTitle.value.trim()
+  const currentTitle = chat.title || ''
+  editingChatId.value = null
+  editingChatTitle.value = ''
+  if (!nextTitle || nextTitle === currentTitle) return
+  renamingChat.value = true
+  try {
+    await agent.renameChat(chat.id, nextTitle)
+  } catch (error: unknown) {
+    message.error(errorText(error, localeStore.ll('Unable to rename conversation', '重命名会话失败')))
+  } finally {
+    renamingChat.value = false
+  }
+}
+const removeChat = (chat: AgentChatVO) => {
+  Modal.confirm({
+    title: localeStore.ll('Delete this conversation?', '删除这个会话？'),
+    content: localeStore.entity(chat.title) || localeStore.ll('This conversation will be removed from your history.', '该会话会从历史记录中移除。'),
+    okText: localeStore.ll('Delete', '删除'),
+    cancelText: localeStore.ll('Cancel', '取消'),
+    centered: true,
+    okButtonProps: { danger: true },
+    async onOk() {
+      deletingChatId.value = chat.id
+      try {
+        await agent.deleteChat(chat.id)
+        if (editingChatId.value === chat.id) cancelChatRename()
+      } catch (error: unknown) {
+        message.error(errorText(error, localeStore.ll('Unable to delete conversation', '删除会话失败')))
+        throw error
+      } finally {
+        deletingChatId.value = null
+      }
+    },
+  })
+}
 const changeChat = async (chatId: number) => {
   try {
     await agent.openChat(chatId)
@@ -940,7 +1022,7 @@ onMounted(async () => {
 }
 .conversation-item {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) 22px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -959,6 +1041,26 @@ onMounted(async () => {
   box-shadow: inset 2px 0 0 var(--ty-ink);
 }
 .conversation-item:disabled { cursor: wait; opacity: 0.56; }
+.conversation-item:focus-visible { outline: 1px solid var(--ty-ink); outline-offset: 1px; }
+.conversation-item.deleting { opacity: 0.55; pointer-events: none; }
+.conversation-delete {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--ty-muted);
+  font-size: 11px;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+  background: transparent;
+  cursor: pointer;
+  place-items: center;
+  transition: opacity 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+.conversation-item:hover .conversation-delete,
+.conversation-item.active .conversation-delete { opacity: 0.55; }
+.conversation-delete:hover { color: var(--ty-danger); opacity: 1; background: rgba(127, 63, 56, 0.08); }
 .conversation-number {
   align-self: start;
   padding-top: 2px;
@@ -985,6 +1087,19 @@ onMounted(async () => {
 .conversation-copy small {
   color: var(--ty-muted-light);
   font-size: 9px;
+}
+.conversation-rename-input {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  color: var(--ty-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid var(--ty-ink);
+  border-radius: 3px;
+  outline: 0;
+  background: #fff;
 }
 .conversation-arrow {
   color: var(--ty-muted-light);
@@ -1321,10 +1436,10 @@ onMounted(async () => {
 }
 .assistant-text :deep(img) {
   display: block;
-  width: min(100%, 860px);
-  max-height: 260px;
-  margin: 14px 0;
-  border-radius: 10px;
+  width: min(72%, 560px);
+  max-height: 190px;
+  margin: 12px 0;
+  border-radius: 8px;
   object-fit: contain;
   background: #f3f2ef;
 }
@@ -1389,8 +1504,12 @@ onMounted(async () => {
 .tool-trace[open] .tool-trace-toggle { transform: rotate(180deg); }
 .tool-trace-list {
   display: grid;
+  max-height: 180px;
   gap: 7px;
-  padding: 10px 0 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 8px 2px 0;
+  scrollbar-width: thin;
 }
 .tool-event {
   display: grid;
@@ -1423,14 +1542,14 @@ onMounted(async () => {
 
 .edit-preview-section {
   display: grid;
-  max-width: 900px;
-  gap: 12px;
-  margin: 10px 0 20px;
+  max-width: 720px;
+  gap: 10px;
+  margin: 10px 0 18px;
 }
 
 .edit-preview-card {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 170px;
+  grid-template-columns: minmax(0, 1fr) 154px;
   overflow: hidden;
   border: 1px solid rgba(17, 17, 15, 0.1);
   border-radius: 12px;
@@ -1441,8 +1560,8 @@ onMounted(async () => {
 .edit-preview-image :deep(.ant-image-img) {
   display: block;
   width: 100%;
-  min-height: 120px;
-  max-height: 220px;
+  min-height: 100px;
+  max-height: 180px;
   object-fit: contain;
   background: #f3f2ef;
 }
@@ -1571,8 +1690,8 @@ onMounted(async () => {
 .edit-preview-image-link { display: block; }
 .candidate-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 12px;
 }
 .candidate-card {
   display: flex;
@@ -1602,7 +1721,7 @@ onMounted(async () => {
   display: block;
   width: 100%;
   overflow: hidden;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
   background: var(--ty-paper-deep);
 }
 .candidate-media img {
@@ -2008,6 +2127,9 @@ onMounted(async () => {
   .message-thread { padding-inline: 28px; }
   .composer-area { padding-inline: 28px; }
 }
+@media (max-width: 900px) {
+  .candidate-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 780px) {
   .starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .agent-page { height: calc(100dvh - var(--ty-header-height)); min-height: 0; overflow: hidden; padding-top: 0; padding-bottom: 10px; }
@@ -2027,8 +2149,13 @@ onMounted(async () => {
   .stage-progress { display: none; }
   .message-thread { padding: 20px 16px 16px; }
   .composer-area { padding: 8px 16px 10px; }
-  .candidate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
   .message-row.user { width: 84%; }
+}
+@media (max-width: 700px) {
+  .candidate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .assistant-text :deep(img) { width: 100%; max-width: 100%; max-height: 180px; }
 }
 @media (max-width: 520px) {
   .candidate-guidance { flex-wrap: wrap; gap: 7px 10px; }
@@ -2038,7 +2165,7 @@ onMounted(async () => {
   .intro-monogram { display: none; }
   .intro-copy h1 { font-size: 24px; }
   .intro-copy p { max-width: none; font-size: 11px; line-height: 1.55; }
-  .candidate-grid { grid-template-columns: 1fr; }
+
   .message-row.user { width: 92%; }
   .thread-empty { padding-top: 2px; padding-bottom: 24px; }
   .starter-shell { margin-top: 16px; }
@@ -2047,6 +2174,10 @@ onMounted(async () => {
   .empty-copy h2 { font-size: 24px; }
   .composer-note { flex-direction: column; gap: 3px; }
   .confirmation-note { padding: 16px; }
+}
+@media (max-width: 420px) {
+  .candidate-grid { grid-template-columns: 1fr; }
+
 }
 @media (prefers-reduced-motion: reduce) {
   .ambient-path,

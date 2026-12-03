@@ -1,6 +1,7 @@
 package com.RQ.tuyunthinktank.agent.api.controller;
 
 import com.RQ.tuyunthinktank.agent.api.dto.AgentChatCreateRequest;
+import com.RQ.tuyunthinktank.agent.api.dto.AgentChatTitleRequest;
 import com.RQ.tuyunthinktank.agent.api.dto.AgentConfirmationRequest;
 import com.RQ.tuyunthinktank.agent.api.dto.AgentSelectionRequest;
 import com.RQ.tuyunthinktank.agent.api.dto.AgentTurnRequest;
@@ -62,6 +63,21 @@ public class AgentChatController {
     @AuthCheck(mustRole = "user")
     public BaseResponse<AgentChatDetailVO> detail(@PathVariable Long chatId, HttpServletRequest request) {
         return ResultUtils.success(chatService.detail(chatId, userService.getLoginUser(request).getId()));
+    }
+
+    @PatchMapping("/chat/{chatId}/title")
+    @AuthCheck(mustRole = "user")
+    public BaseResponse<AgentChatVO> renameChat(@PathVariable Long chatId,
+                                                @RequestBody AgentChatTitleRequest body,
+                                                HttpServletRequest request) {
+        User user = userService.getLoginUser(request);
+        return ResultUtils.success(chatService.renameChat(chatId, user.getId(), body == null ? null : body.getTitle()));
+    }
+
+    @DeleteMapping("/chat/{chatId}")
+    @AuthCheck(mustRole = "user")
+    public BaseResponse<Boolean> deleteChat(@PathVariable Long chatId, HttpServletRequest request) {
+        return ResultUtils.success(chatService.deleteChat(chatId, userService.getLoginUser(request).getId()));
     }
 
     @GetMapping("/chat/{chatId}/candidate-batches/latest")

@@ -30,7 +30,7 @@ public class CorsConfig implements WebMvcConfigurer {
                 // 使用 allowedOriginPatterns 以支持通配符域名与 allowCredentials 共存
                 .allowedOriginPatterns(tuyunProperties.getCors().getAllowedOriginPatterns().toArray(new String[0]))
                 // 支持常见的 HTTP 方法
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 // 允许所有请求头
                 .allowedHeaders("*")
                 // 暴露所有响应头给前端

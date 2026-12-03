@@ -46,6 +46,11 @@ export const createAgentChat = (body: { title?: string; contextSpaceId?: number 
 export const listAgentChats = () => request('/api/agent/chat/list')
 
 export const getAgentChat = (chatId: number) => request(`/api/agent/chat/${chatId}`)
+export const renameAgentChat = (chatId: number, title: string) =>
+  request(`/api/agent/chat/${chatId}/title`, { method: 'PATCH', data: { title } })
+
+export const deleteAgentChat = (chatId: number) =>
+  request(`/api/agent/chat/${chatId}`, { method: 'DELETE' })
 
 export const getAgentFollowups = (chatId: number) => request(`/api/agent/chat/${chatId}/followups`)
 export const getLatestAgentBatch = (chatId: number) => request(`/api/agent/chat/${chatId}/candidate-batches/latest`)

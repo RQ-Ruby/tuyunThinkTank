@@ -23,7 +23,7 @@ public class DeletePictureTool implements AgentTool {
                         "pictureId", AgentSchema.property("integer", "图片编号"),
                         "confirmed", AgentSchema.property("boolean", "用户确认"),
                         "expectedRevision", AgentSchema.property("integer", "图片版本")), "pictureId"))
-                .readOnly(false).requiresConfirmation(true).timeoutMs(12000).sortOrder(210).build();
+                .readOnly(false).requiresConfirmation(true).timeoutMs(12000).sortOrder(210).maxCallsPerTurn(1).build();
     }
     @Override public ToolResult execute(ToolContext context, Map<String, Object> args) {
         Long id = AgentToolArguments.longValue(args, "pictureId");

@@ -1,6 +1,7 @@
 package com.RQ.tuyunthinktank.agent.application.engine;
 
 import com.RQ.tuyunthinktank.agent.application.service.AgentChatService;
+import com.RQ.tuyunthinktank.agent.application.service.AgentTitleService;
 import com.RQ.tuyunthinktank.agent.application.service.AgentToolRegistry;
 import com.RQ.tuyunthinktank.agent.domain.enums.AgentResultStatus;
 import com.RQ.tuyunthinktank.agent.domain.enums.AgentTurnStatus;
@@ -52,6 +53,7 @@ public class AgentReActEngine implements ReActEngine {
     @Resource private AgentModelClient modelClient;
     @Resource private AgentPromptBuilder promptBuilder;
     @Resource private AgentChatService chatService;
+    @Resource private AgentTitleService titleService;
     @Resource private AgentToolRegistry registry;
     @Resource private AgentToolReporter reporter;
     @Resource private AgentEventPublisher eventPublisher;
@@ -77,19 +79,27 @@ public class AgentReActEngine implements ReActEngine {
         boolean followupsWritten = false;
         int modelCalls = 0;
         int steps = 0;
+        Map<String, Integer> perToolCalls = new LinkedHashMap<>();
+        boolean toolLimitNoticeAdded = false;
         try {
             eventPublisher.publish(turn.getId(), "turn.started", Map.of(
                     "chatId", context.getChat().getId(), "turnId", turn.getId(), "turnNo", turn.getTurnNo()));
             while (modelCalls < properties.getAgent().getMaxModelCalls()
-                    && steps < properties.getAgent().getMaxToolSteps()
                     && System.currentTimeMillis() < deadline) {
+                boolean canUseTools = steps < properties.getAgent().getMaxToolSteps();
+                if (!canUseTools && !toolLimitNoticeAdded) {
+                    messages.add(Map.of("role", "system", "content",
+                            "本轮工具调用已达到 " + properties.getAgent().getMaxToolSteps()
+                                    + " 次上限。请停止继续调用工具，基于已有结果直接给出最终回答。"));
+                    toolLimitNoticeAdded = true;
+                }
                 String progressLabel = context.getGenerationMode() != null
                         && !context.getGenerationMode().isBlank()
                         && !"auto".equalsIgnoreCase(context.getGenerationMode())
                         ? "正在生成图片" : "正在查找合适的图片";
                 eventPublisher.publish(turn.getId(), "progress", Map.of("label", progressLabel, "phase", "MODEL"));
                 if (isCancelled(turn.getId())) { eventPublisher.complete(turn.getId()); return; }
-                ModelResponse response = modelClient.complete(messages, tools);
+                ModelResponse response = modelClient.complete(messages, canUseTools ? tools : List.of());
                 modelCalls++;
                 if (isCancelled(turn.getId())) { eventPublisher.complete(turn.getId()); return; }
                 turn.setModelCallCount(modelCalls);
@@ -101,8 +111,16 @@ public class AgentReActEngine implements ReActEngine {
                 if (response.hasToolCalls()) {
                     messages.add(assistantToolCallMessage(response));
                     for (ModelToolCall call : response.getToolCalls()) {
-                        steps++;
-                        ToolResult result = executeToolCall(context, call, steps, tools);
+                        ToolResult result;
+                        if (steps >= properties.getAgent().getMaxToolSteps()) {
+                            result = ToolResult.denied("本轮工具调用已达到 "
+                                            + properties.getAgent().getMaxToolSteps()
+                                            + " 次上限，请基于已有结果完成回答。",
+                                    "TURN_TOOL_BUDGET_EXHAUSTED");
+                        } else {
+                            steps++;
+                            result = executeToolCall(context, call, steps, tools, perToolCalls);
+                        }
                         messages.add(toolMessage(call.getId(), result));
                         if (AgentResultStatus.isSuccess(result.getStatus())
                                 && "set_followups".equals(call.getName())) followupsWritten = true;
@@ -122,12 +140,18 @@ public class AgentReActEngine implements ReActEngine {
                 turn.setStepCount(steps);
                 turn.setFinishedAt(new Date());
                 turnMapper.updateById(turn);
+                if (Integer.valueOf(1).equals(turn.getTurnNo())) {
+                    titleService.generateAfterFirstTurn(context.getChat(), context.getUserMessage(), finalText);
+                }
                 eventPublisher.publish(turn.getId(), "turn.completed", Map.of(
                         "turnId", turn.getId(), "steps", steps, "modelCalls", modelCalls));
                 eventPublisher.complete(turn.getId());
                 return;
             }
-            fail(context, "TURN_BUDGET_EXHAUSTED", "本轮工具或模型调用次数已达上限，请缩小范围后重试");
+            String message = System.currentTimeMillis() >= deadline
+                    ? "本轮处理时间较长，请缩小范围后重试"
+                    : "本轮模型调用次数已达上限，请缩小范围后重试";
+            fail(context, "TURN_BUDGET_EXHAUSTED", message);
         } catch (Exception e) {
             log.warn("Agent 轮次执行失败，turnId={}", turn.getId(), e);
             fail(context, "TURN_FAILED", SAFE_TURN_FAILURE_MESSAGE);
@@ -135,7 +159,7 @@ public class AgentReActEngine implements ReActEngine {
     }
 
     private ToolResult executeToolCall(AgentTurnContext context, ModelToolCall call, int step,
-                                            List<AgentTool> tools) {
+                                            List<AgentTool> tools, Map<String, Integer> perToolCalls) {
         String name = call.getName();
         Map<String, Object> args = parseArgs(call.getArguments());
         AgentTool tool = tools.stream().filter(item -> item.descriptor().getName().equals(name)).findFirst().orElse(null);
@@ -143,6 +167,13 @@ public class AgentReActEngine implements ReActEngine {
             return ToolResult.denied("工具不可用或当前账号无权使用：" + name);
         }
         ToolDescriptor descriptor = tool.descriptor();
+        int used = perToolCalls.getOrDefault(name, 0);
+        if (descriptor.getMaxCallsPerTurn() > 0 && used >= descriptor.getMaxCallsPerTurn()) {
+            return ToolResult.denied("工具「" + descriptor.getDisplayName() + "」本轮最多调用 "
+                            + descriptor.getMaxCallsPerTurn() + " 次，请基于已有结果继续，不要重复调用。",
+                    "TOOL_CALL_LIMIT_EXCEEDED");
+        }
+        perToolCalls.put(name, used + 1);
         if ("upload_draft".equals(name) && context.getAttachments() != null && !context.getAttachments().isEmpty()
                 && (args.get("attachmentId") == null || String.valueOf(args.get("attachmentId")).isBlank())) {
             Map<String, Object> enriched = new LinkedHashMap<>(args);
