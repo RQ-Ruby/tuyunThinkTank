@@ -29,11 +29,12 @@ src/
 
 ## 本地启动
 
-本地只启动前端和后端，不需要 Docker Desktop、本地 Neo4j、本地 Flowable 或 SSH 隧道。运行配置从远程 Nacos 配置中心读取。
+本地只启动前端和后端，不需要 Docker Desktop、本地 Neo4j、本地 Flowable 或 SSH 隧道。运行配置从远程 Nacos 配置中心读取；Nacos 已启用鉴权，AI/COS 密钥通过本地环境变量注入。启动前先加载私有 `env.ps1`。
 
 启动后端：
 
 ```powershell
+. C:\Users\DRC99\.codex\secrets\tuyun-think-tank\env.ps1
 $env:JAVA_HOME = "C:\Users\DRC99\.jdks\ms-21.0.12.1"
 $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 cd D:\project\tuyunThinkTank\tuyun-think-tank-server

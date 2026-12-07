@@ -35,3 +35,7 @@ logs/
 **/nacos-*.yaml
 **/nacos-*.yml
 **/.codex/
+**/nacos-auth.env
+**/tuyun-nacos-*.env
+**/runtime.env
+**/nacos-login.json
