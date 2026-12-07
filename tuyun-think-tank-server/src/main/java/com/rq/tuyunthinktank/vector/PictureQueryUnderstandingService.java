@@ -19,7 +19,7 @@ import java.util.Set;
 /**
  * 把用户自然语言整理成视觉检索计划，再交给多模态向量模型编码。
  *
- * <p>主模型使用 DeepSeek 中转站，失败时回退阿里云百炼。任何配置缺失、
+ * <p>主模型使用 DeepSeek 官方 API，失败时回退阿里云百炼。任何配置缺失、
  * 超时、请求异常或返回内容不合法都静默使用用户原文，不把检索请求变成系统错误。</p>
  */
 @Slf4j
@@ -71,7 +71,7 @@ public class PictureQueryUnderstandingService {
             return fallbackPlan(query);
         }
 
-        PictureQueryPlan primaryPlan = tryUnderstand(ai.getChat(), "DeepSeek 中转站", query);
+        PictureQueryPlan primaryPlan = tryUnderstand(ai.getChat(), "DeepSeek 官方 API", query);
         if (primaryPlan != null) {
             return primaryPlan;
         }

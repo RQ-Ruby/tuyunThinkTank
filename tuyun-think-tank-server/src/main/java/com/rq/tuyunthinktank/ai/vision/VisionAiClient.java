@@ -130,7 +130,7 @@ public class VisionAiClient {
             return callVisionModelWith(primary.getBaseUrl(), primary.getApiKey(), primary.getModel(),
                     imageUrl, prompt, maxTokens);
         } catch (BusinessException primaryError) {
-            log.warn("DeepSeek 视觉中转站调用失败，尝试阿里云百炼视觉模型: {}", primaryError.getMessage());
+            log.warn("DeepSeek 官方视觉 API 调用失败，尝试阿里云百炼视觉模型: {}", primaryError.getMessage());
             TuyunProperties.VisionFallback fallback = tuyunProperties.getAi().getVisionFallback();
             if (fallback == null || StrUtil.isBlank(fallback.getBaseUrl())
                     || StrUtil.isBlank(fallback.getApiKey()) || StrUtil.isBlank(fallback.getModel())) {
